@@ -42,6 +42,8 @@ node --check dev/smoke.mjs
 Rscript --vanilla dev/check-cases.R dev/required-cases.txt \
   "$out/reviewr.Rcheck/tests/testthat.Rout" "$out/cases.csv"
 Rscript --vanilla dev/prepare-trial.R "$out/practice" 2>&1 | tee "$out/practice.log"
+Rscript --vanilla dev/restore.R "$out/practice/Backups/"* "$out/recovered" 2>&1 | tee "$out/restore.log"
+cmp "$out/practice/"*/plan.json "$out/recovered/"*/plan.json
 Rscript --vanilla dev/record-replay.R --check 2>&1 | tee "$out/replay.log"
 Rscript --vanilla dev/measure-import.R 2>&1 | tee "$out/import.log"
 QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"

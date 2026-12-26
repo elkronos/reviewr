@@ -14,6 +14,7 @@ window.reviewrWorkflow = (() => {
       Number.isFinite(pages)?pages+(pages===1?" page":" pages"):"Page count pending",
       included+" of "+n+" matched",included+(included===1?" passage":" passages"),
       count+" of "+targets.length+" "+(place.kind==="finding"?"findings":"claims")+" reviewed"];
+    if (job.coded) metrics[3]=included+(included===1?" source checked":" sources checked");
     const notes=["No API calls","Read local text",n-included+" for manual review","Checked wording","Human decisions"];
     const current=job.step===k+1;
     const ready=k<job.completed && (k!==4 || job.state==="complete");

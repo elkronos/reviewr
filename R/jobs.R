@@ -36,7 +36,12 @@ checked_output <- function(dir, step, file) {
   read_json(path)
 }
 
-checked_draft <- function(dir) checked_output(dir,5L,"stage-5.json")
+checked_draft <- function(dir) {
+  draft <- checked_output(dir,5L,"stage-5.json")
+  papers <- check_plan(dir)$papers
+  for (row in draft$claims) check_coded_source(row,papers[[row$index]])
+  draft
+}
 
 checked_pages <- function(dir,claim) {
   pages <- checked_output(dir,2L,paste0("pages-",claim$index,".json"))
@@ -75,6 +80,7 @@ verify_steps <- function(dir, plan, legacy = FALSE) {
       paper <- plan$papers[[row$index]]
       if (!identical(row$file, paper$file) || !identical(row$hash, paper$hash))
         stop("This checkpoint belongs to another source version.")
+      check_coded_source(row,paper)
     }
     extra <- if (step == 2L) paste0("pages-",seq_along(plan$papers),".json") else
       if (step == 3L) unlist(lapply(rows, function(r) {

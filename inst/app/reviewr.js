@@ -92,14 +92,30 @@
     resetPanel();
     return true;
   }
+  function alignCitation() {
+    if (!target || $("companion").hidden || matchMedia("(max-width: 800px)").matches) return;
+    const draft=$("document");
+    const text=$("text-"+target.id);
+    if (!text) return;
+    const row=text.getBoundingClientRect(),bounds=draft.getBoundingClientRect();
+    const available=Math.min(draft.clientHeight,innerHeight);
+    if (row.top<bounds.top+12 || row.bottom>bounds.top+available-36)
+      draft.scrollTop+=row.top-bounds.top-Math.max(16,(available-row.height)/3);
+  }
+  window.addEventListener("resize",alignCitation);
   function closeSource() {
     if (busy) return;
     const id=target?.id;
+    restoring=true;
     resetPanel();
     place.source=null;
     refreshCoverage();
+    const changed=id && place.draft.focus!=="open-"+id;
     if (id) place.draft.focus="open-"+id;
     reading.restoreDraft(place.draft.focus);
+    if (changed) $(place.draft.focus)?.scrollIntoView({block:"nearest"});
+    restoring=false;
+    remember();
     reading.write();
   }
   function returnToWork() {
@@ -112,6 +128,7 @@
       $("work").classList.add("split");
       $("open-"+target.id)?.setAttribute("aria-current","true");
       reading.restoreSource(form,src);
+      alignCitation();
     } else if (src) {
       const claim=items().find(c=>c.id===src.id);
       if (claim) citation(claim,src);
@@ -245,7 +262,9 @@
     let label = i === 1 ? (job.coded?"Local citation trial":"Your proposed review") : names[i-1];
     if (i === 2 && job.completed>=2) label = papers.length + (papers.length===1?" source gathered":" sources gathered");
     if (i === 3 && job.completed>=3) label = matched+" of "+papers.length+(papers.length===1?" source matched":" sources matched");
-    if (i === 4 && job.completed>=4) label = matched+(matched===1?" excerpt checked":" excerpts checked");
+    if (i === 4 && job.completed>=4) label = job.coded?
+      matched+(matched===1?" source checked":" sources checked"):
+      matched+(matched===1?" excerpt checked":" excerpts checked");
     box.append(heading(label),el("p",desc[i-1],"lede"));
     if (job.completed < i) box.append(el("p","Waiting for this step to finish.","tag"));
     for (const p of papers) {
@@ -849,9 +868,9 @@
     if (src) reading.restoreSource(form,src);
     else {
       close.focus({preventScroll:true});
-      if (matchMedia("(max-width: 800px)").matches || panel.getBoundingClientRect().top<0)
-        panel.scrollIntoView({block:"start"});
+      panel.scrollIntoView({block:"start"});
     }
+    alignCitation();
     if (draft && draft.revision!==data.review.revision) compare(data.review);
     restoring=false;
     remember();

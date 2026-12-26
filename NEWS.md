@@ -3,6 +3,9 @@
 * Compare supplied statements with their individual excerpts in a local citation trial. Preserve paper and record IDs, separate decisions and original wording in exports.
 * Open unmatched papers in place. Link directly to a local project and return to the draft.
 * Check two-column text in reading order on the cited page and handle punctuation following a PDF highlight.
+* Reject partial measurements and ambiguous readings. Check the saved statement and record against the current paper before reusing a decision.
+* Keep the active statement beside its source when moving through a long draft.
+* Restore backups from the checkout without installing the app package.
 
 # reviewr 0.0.1.9005
 

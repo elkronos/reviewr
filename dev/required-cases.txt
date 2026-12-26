@@ -39,3 +39,7 @@ RV38 test-coded.R 5
 RV39 test-coded.R 27
 RV40 test-coded.R 11
 RV41 test-coded.R 4
+RV42 test-sweep-coded.R 15
+RV43 test-sweep-coded.R 11
+RV44 test-sweep-coded.R 4
+RV45 test-sweep-coded.R 6

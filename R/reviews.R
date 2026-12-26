@@ -34,6 +34,7 @@ check_decisions <- function(dir, rows, plan=check_plan(dir)) {
     if (!isTRUE(row$kind %in% c("claim","finding")) || length(idx)!=1L || is.na(idx) ||
         !identical(row$source_version,plan$papers[[idx]]$hash))
       stop("A review refers to different source evidence. Restore the correct database.")
+    check_coded_decision(row,plan$papers[[idx]])
   }
   invisible(TRUE)
 }

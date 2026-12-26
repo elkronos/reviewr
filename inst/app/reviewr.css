@@ -257,3 +257,8 @@ mark{background:#f7e3a5;color:#282c20}
 .claim .trial-assessment p,.manual-text{font:16px/1.55 system-ui,sans-serif;margin:12px 0}
 .manual-image{width:100%;height:auto;margin-top:16px;border:1px solid var(--edge)}
 .manual-text{white-space:pre-wrap}
+
+@media(min-width:801px){
+  #work.split #document{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-gutter:stable}
+  .claim:has(.citation[aria-current]){box-shadow:inset 3px 0 var(--green);padding-left:16px}
+}

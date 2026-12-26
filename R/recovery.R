@@ -57,7 +57,8 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
   if (trimws(sqlite(dir,sql,TRUE,db)) != "0") stop("Review history belongs to a different project.")
   bindings <- review_rows(sqlite(dir,"SELECT DISTINCT json_object(
       'project',json_extract(body,'$.project'),'item_id',target,
-      'kind',json_extract(body,'$.kind'),'source_version',json_extract(body,'$.source_version'))
+      'kind',json_extract(body,'$.kind'),'source_version',json_extract(body,'$.source_version'),
+      'context',json_extract(body,'$.context'))
       FROM history;",TRUE,db))
   check_decisions(dir,bindings,plan)
   as.integer(trimws(sqlite(dir,"SELECT count(*) FROM history;",TRUE,db)))

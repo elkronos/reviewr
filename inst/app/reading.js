@@ -67,7 +67,9 @@ window.reviewrReading = (() => {
     write();
   }
   function restoreDraft(id) {
-    const d=place.draft;
+    // Returning focus can synchronously trigger a save of the narrower
+    // layout's scroll position. Keep the pre-citation coordinates intact.
+    const d={...place.draft};
     if ($("excluded")) $("excluded").open=!!d.exclusions;
     const b=$(id || d.focus);
     if (b && $("document").contains(b)) b.focus({preventScroll:true});

@@ -425,6 +425,15 @@ try{
   assert.equal(planned.papers[10].file,"11.pdf");
   assert.equal(readdirSync(join(root,"Imports")).filter(x=>!x.startsWith(".")).length,0);
   console.log("PASS  sequential file uploads, duplicate warning, large text, reload, removal and mixed plan");
+  const visibleStatement=()=>js('(()=>{const t=document.querySelector(".citation[aria-current]").closest(".claim").querySelector(".claim-text");const r=t.getBoundingClientRect(),d=t.closest("article").getBoundingClientRect();return r.top>=Math.max(0,d.top)&&r.bottom<=Math.min(innerHeight,d.bottom)})()');
+  await click("#controls .primary");
+  await until('document.querySelector("#open-claim-11")');
+  await click("#open-claim-10");
+  await until('document.querySelector("#open-claim-10[aria-current]")');
+  await click("#nextClaim");
+  await until('document.querySelector("#open-claim-11[aria-current]") && document.querySelector(".pdf-hit")');
+  assert(await visibleStatement(),"Keep the last statement in view when switching to its PDF");
+  await click("#backToDraft");
   await click("#tools");await click("#citationTrial");await click("#prepareTrial");
   await until('document.querySelector("#document h2")?.textContent==="Local citation trial"');
   await click("#controls .primary");
@@ -434,6 +443,17 @@ try{
   await until('document.querySelector(".pdf-hit") && document.querySelector("mark")?.textContent.includes("450 to 523")');
   assert.equal(await js('document.querySelector("#verdict").value'),"unreviewed");
   await screenshot("trial");
+  // The source should always sit next to the selected statement, even
+  // when narrowing the draft has pushed later rows below the fold.
+  await resize(850);
+  await click("#nextClaim");
+  await until('document.querySelector("#companion h2").textContent==="Maple.txt"');
+  assert(await visibleStatement(),"Keep the active statement beside its source");
+  await click("#step-3");await click("#controls .quiet");
+  assert(await visibleStatement(),"Restore the active statement on return");
+  await click("#previousClaim");
+  await until('document.querySelector("#companion h2").textContent==="Harbor.pdf"');
+  await resize(1200);
   await choose("verdict","incorrect");
   await js('document.querySelector("#note").value="Visits count entries";document.querySelector("#note").dispatchEvent(new Event("input"))');
   await click("#save");await until('document.querySelector("#flag-claim-1").textContent==="Incorrect"');

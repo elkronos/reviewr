@@ -58,3 +58,25 @@ manual_page <- function(dir,index,page) {
   list(project=basename(dir),index=index,page=page,count=length(pages),name=paper$name,
        reason=screen$reason,text=pages[[page]],image=view,pdf=pdf)
 }
+
+# A file digest alone cannot distinguish two different statements about
+# the same page. Bind saved judgments to the supplied record and wording.
+check_coded_decision <- function(row,paper) {
+  code <- paper[["coding"]]
+  context <- row[["context"]]
+  if (is.null(code) && is.null(context[["record_id"]])) return(invisible(TRUE))
+  record <- code[[row$kind]]
+  fold <- function(x) chartr("\u2019","'",trimws(gsub("[[:space:]]+"," ",x)))
+  if (is.null(record) || !identical(context[["record_id"]],record$id) ||
+      !identical(context[["paper_id"]],code$paper) ||
+      !identical(context[["statement"]],record$text) ||
+      !identical(context[["page"]],code$page) ||
+      !identical(fold(context[["quote"]]),fold(record$quote)))
+    stop("A saved review describes different coded evidence. Restore the correct database.")
+  invisible(TRUE)
+}
+
+check_coded_source <- function(row,paper) {
+  if (!identical(row[["coding"]],paper[["coding"]]))
+    stop("The coded statement changed. Restore the matching project.")
+}
