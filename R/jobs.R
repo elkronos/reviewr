@@ -53,10 +53,7 @@ checked_pages <- function(dir,claim) {
   pages
 }
 
-# A checkpoint covers both the stage result and the side files that later
-# stages consume. A receipt without its final stage file can be safely retried.
-verify_steps <- function(dir, plan, legacy = FALSE) {
-  identity <- file.path(dir,"recipe.json")
+workflow_recipe <- function(plan) {
   recipe <- list(version=1L,engine=plan$engine,manual=isTRUE(plan$manual),
                  question=plan$question,papers=plan$papers)
   if (!is.null(plan[["settings"]])) {
@@ -64,6 +61,17 @@ verify_steps <- function(dir, plan, legacy = FALSE) {
     recipe$settings_history <- plan$settings_history
   }
   if (!is.null(plan[["lineage"]])) recipe$lineage <- plan$lineage
+  recipe
+}
+
+# A linked plan is frozen at publication. Only original plans from the
+# previous storage format can need an upgrade of their existing outputs.
+verify_steps <- function(dir, plan, legacy = FALSE) {
+  identity <- file.path(dir,"recipe.json")
+  linked <- !is.null(flow_link(plan))
+  if (linked && !file.exists(identity)) stop("The linked run definition is missing.")
+  legacy <- legacy && !linked
+  recipe <- workflow_recipe(plan)
   if (file.exists(identity)) {
     if (!identical(read_json(identity),recipe))
       stop("The question, workflow or input list has changed. Create a new project.")
@@ -99,10 +107,13 @@ verify_steps <- function(dir, plan, legacy = FALSE) {
     hashes <- as.list(vapply(file.path(dir, files), file_hash, "", USE.NAMES = FALSE))
     names(hashes) <- files
     if (legacy && !file.exists(receipt)) write_json(receipt, hashes)
+    if (linked && !file.exists(receipt)) stop("A linked checkpoint is missing.")
     if (!file.exists(receipt) || !identical(read_json(receipt), hashes))
       stop("A completed step changed. Restore a verified backup before resuming.")
     last <- step
   }
+  if (file.exists(file.path(dir,"status.json")))
+    flow_check_receipts(dir,job_status(dir),last)
   last
 }
 
@@ -155,7 +166,7 @@ start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) pr
   if (!is.null(version) && !identical(workflow_version(plan),version))
     stop("Settings changed. Reopen the plan before starting.")
   if (old$state == "planned" && !is.null(manual)) {
-    if (file.exists(file.path(dir,"recipe.json"))) stop("Run settings are fixed.")
+    if (!is.null(flow_link(plan)) || file.exists(file.path(dir,"recipe.json"))) stop("Run settings are fixed.")
     if (!is.null(plan[["settings"]]) && !identical(plan$manual,manual))
       stop("Use a settings preview to change this plan.")
     plan$manual <- isTRUE(manual)

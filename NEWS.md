@@ -2,6 +2,7 @@
 
 * Preview a revision of the local workflow. Reuse matching steps, preserve the original and compare evidence across runs.
 * Save settings templates, revisit step discussions and keep one simulated allowance across linked runs.
+* Refuse inconsistent checkpoints, isolate broken templates and preserve pending amounts when restoring a revision on its own.
 
 # reviewr 0.0.1.9009
 

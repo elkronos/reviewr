@@ -738,13 +738,16 @@ try{
   await click("#toolsBack");await until('document.querySelector("#templateName")');
   await js('document.querySelector("#templateName").closest("details").open=true');
   await typeIn("#templateName","Strict matching");await click("#saveTemplate");await until('document.querySelector("#loadTemplate")');
+  writeFileSync(join(root,"Workflow templates","00000000000000000000.json"),"{");
   await click("#returnParent");await until('document.getElementById("writeManuscript")');
   await reload();await until('document.getElementById("writeManuscript")');
   await click("#workflowRuns");await click(".compare-run");
   await until('document.querySelector("#toolsContent").textContent.includes("What changed at Screen?")');
   await click("#toolsDone");await click("#new");await until('!document.querySelector("#welcome").hidden');
   await click("#example");await until('document.querySelector("#manual")');
-  await click("#tools");await click("#runs");await click("#loadTemplate");await click("#saveRun");
+  await click("#tools");await click("#runs");
+  await until('document.querySelector("#toolsContent")?.textContent.includes("templates skipped")');
+  await click("#loadTemplate");await click("#saveRun");
   await until('document.getElementById("toolsMsg").textContent.includes("settings saved")');
   await click("#toolsDone");await click("#workflowSettings");await choose("settingsScope","3");
   await until('document.getElementById("minimumWords")?.value==="999"');

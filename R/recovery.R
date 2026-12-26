@@ -193,6 +193,11 @@ restore_project <- function(backup, root, as_copy=FALSE) {
   plan <- read_json(file.path(dir,"plan.json"))
   if (!identical(part_hashes(dir,snapshot_paths(dir,plan)),meta$hashes))
     stop("Backup changed during the restore.")
+  # A command line restore into an empty folder also needs to stand alone.
+  # Keep its project ID but detach the captured ledger from the absent root.
+  link <- flow_link(plan)
+  if (!as_copy && !is.null(link) && !dir.exists(job_path(root,link$family)))
+    plan$restored_from <- meta$id
   if (as_copy) {
     plan$id <- id
     plan$restored_from <- meta$id

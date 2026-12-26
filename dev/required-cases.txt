@@ -72,3 +72,9 @@ RV71 test-workflow.R 9
 RV72 test-workflow.R 8
 RV73 test-workflow.R 9
 RV74 test-workflow.R 9
+RV75 test-workflow-sweep.R 4
+RV76 test-workflow-sweep.R 4
+RV77 test-workflow-sweep.R 6
+RV78 test-workflow-sweep.R 4
+RV79 test-workflow-sweep.R 5
+RV80 test-workflow-sweep.R 5

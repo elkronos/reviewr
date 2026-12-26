@@ -14,9 +14,11 @@ flow_overview <- function(dir) {
     other <- check_plan(path)
     if (p$id!=item$id && identical(flow_family(other),family)) flow_summary(path,other)
   },error=function(e) NULL))
+  templates <- flow_templates(root)
   list(run=flow_summary(dir,p),editable=workflow_info(dir,p)$editable,
        papers=lapply(p$papers,function(x) list(index=x$index,name=x$name,coded=!is.null(x$coding))),
-       others=Filter(Negate(is.null),others),templates=flow_templates(root),budget=allowance_view(dir)$remaining)
+       others=Filter(Negate(is.null),others),templates=Filter(Negate(is.null),templates),
+       unavailable=sum(vapply(templates,is.null,logical(1))),budget=allowance_view(dir)$remaining)
 }
 
 flow_results <- function(dir,p) {
@@ -55,7 +57,7 @@ flow_discussion <- function(dir,run,peer) {
              identical(ctx$version,run$version))
     identical(ctx$type,"step") || (!is.null(t[["step"]]) && identical(t$method,"scripted"))
   },read_thread(dir))
-  lapply(entries,function(x) c(list(run=run$id),x[c("label","created","question","answer")]))
+  lapply(entries,function(x) c(list(run=run$id),x[intersect(names(x),c("id","label","created","question","answer"))]))
 }
 
 flow_compare <- function(dir,id,ask=NULL) {
@@ -92,5 +94,8 @@ flow_compare <- function(dir,id,ask=NULL) {
     sqlite(dir,paste0("INSERT INTO conversation(body) VALUES(",sql_text(as_json(row)),");"))
   }
   list(before=a$summary,after=b$summary,rows=rows,
+       settings=if (identical(a$summary$values,b$summary$values)) list()
+                else settings_diff(a$summary$values,b$summary$values),
+       asked=if (!is.null(ask)) row$id,
        thread=c(flow_discussion(other,a$summary,b$summary),flow_discussion(dir,b$summary,a$summary)))
 }

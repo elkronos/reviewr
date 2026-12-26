@@ -57,6 +57,7 @@ window.reviewrRuns = options=>{
     }
     const section=el("details",null,"run-section");
     section.append(el("summary","Workflow templates"),el("p","Save the step order and settings only. Papers, questions, costs and reviews stay in this project."));
+    if (data.unavailable) section.append(el("p","Unreadable or incompatible templates skipped · "+data.unavailable));
     section.open=!!data.saved || !!data.applied || (editable && !!templates.length);
     const name=field(section,"Template name",input("text",""),"templateName");
     name.maxLength=80;
@@ -142,7 +143,7 @@ window.reviewrRuns = options=>{
     content.append(el("p","Open this revision to check the plan and run the revised steps. The original is unchanged."),
       group(action("Open revision","openRevision",()=>go(id),"primary"),action("Stay here","stayHere",()=>dialog.close())));
   }
-  function runComparison({before:a,after:b,rows,thread}) {
+  function runComparison({before:a,after:b,rows,thread,settings,asked}) {
     show("comparison","Compare runs",refresh);
     const pair=(left,right)=>{
       const item=el("div",null,"run-pair");
@@ -154,6 +155,7 @@ window.reviewrRuns = options=>{
       const text=r=>steps[i]+" · "+r.metrics[i]+(i && i+1<r.first?" · reused":"");
       pair(text(a),text(b));
     }
+    for (const s of settings) content.append(el("p",s.label+" · "+s.before+" → "+s.after));
     content.append(el("h3","Evidence by paper"));
     for (const r of rows) {
       const box=el("details",null,"run-section");
@@ -168,6 +170,11 @@ window.reviewrRuns = options=>{
       const item=el("article",null,"tool-item");
       item.append(el("small",short(entry.run)+" · "+entry.label),el("strong",entry.question),el("p",entry.answer));
       content.append(item);
+      if (asked && entry.id===asked) {
+        item.tabIndex=-1;
+        item.focus();
+        item.scrollIntoView({block:"nearest"});
+      }
     }
   }
   return {runs,runPreview,runSaved,runComparison};

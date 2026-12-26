@@ -81,7 +81,8 @@ workflow_info <- function(dir,plan=check_plan(dir)) {
   list(values=values,effective=as.list(workflow_effective(values)),
        revision=length(plan[["settings_history"]]),history=plan[["settings_history"]],
        uncoded=has_uncoded(plan),
-       editable=job_status(dir)$state=="planned" && !file.exists(file.path(dir,"recipe.json")),
+       editable=job_status(dir)$state=="planned" && is.null(flow_link(plan)) &&
+         !file.exists(file.path(dir,"recipe.json")),
        version=workflow_version(plan))
 }
 

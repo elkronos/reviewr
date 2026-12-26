@@ -175,7 +175,17 @@ main <- function() {
   if (!identical(job[["version"]],version)) stop("The plan changed before the worker started.")
   if (!identical(plan$engine, as.character(utils::packageVersion("harnessr"))))
     stop("The package version changed. Create a new plan.")
-  for (file in names(job$pipeline$runtime$worker)) {
+  runtime <- job$pipeline$runtime
+  if (!is.null(runtime)) {
+    engine <- system.file("R","harnessr.rdb",package="harnessr",mustWork=TRUE)
+    if (!identical(runtime$engineCode,digest::digest(file=engine,algo="sha256")) ||
+        !identical(runtime$poppler,pdftools::poppler_config()$version) ||
+        !identical(runtime$locale,Sys.getlocale("LC_CTYPE")) ||
+        !all(vapply(names(runtime$packages),function(p)
+          identical(runtime$packages[[p]],as.character(utils::packageVersion(p))),logical(1))))
+      stop("The local runtime changed before startup. Reopen the workflow.")
+  }
+  for (file in names(runtime$worker)) {
     path <- file.path(dirname(script),file)
     if (!identical(digest::digest(file=path,algo="sha256"),job$pipeline$runtime$worker[[file]]))
       stop("The workflow code changed before startup.")

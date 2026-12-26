@@ -14,6 +14,8 @@ flow_runtime <- function() {
   versions <- c("harnessr","pdftools","jsonlite","digest")
   list(format=1L,policy="local-only",client="scripted",r=R.version.string,
        locale=Sys.getlocale("LC_CTYPE"),platform=R.version$platform,
+       engineCode=file_hash(system.file("R","harnessr.rdb",package="harnessr",mustWork=TRUE)),
+       poppler=pdftools::poppler_config()$version,
        packages=as.list(vapply(versions,function(pkg) as.character(utils::packageVersion(pkg)),"")),
        worker=as.list(vapply(files,function(file) file_hash(assets("worker",file)),"")))
 }
@@ -43,14 +45,35 @@ flow_receipts <- function(dir,last) {
 flow_link <- function(plan) {
   link <- plan[["lineage"]]
   if (is.null(link)) return(NULL)
-  if (!valid_id(link[["parent"]]) || !valid_id(link[["family"]]) ||
+  hash <- function(x) is.character(x) && length(x)==1L && !is.na(x) && grepl("^[0-9a-f]{64}$",x)
+  invalid <- function() stop("The linked workflow definition is invalid.")
+  if (!is.list(link) || !valid_id(link[["parent"]]) || !valid_id(link[["family"]]) ||
+      !hash(link[["parentVersion"]]) || !hash(link[["familyVersion"]]) ||
+      !hash(link[["contract"]]) || !is.integer(link[["first"]]) ||
       !isTRUE(link[["first"]] %in% 2:5) || !identical(link[["graph"]],flow_graph()) ||
-      !is.list(link[["receipts"]]) || length(link[["receipts"]])!=link$first-2L)
-    stop("The linked workflow definition is invalid.")
+      !is.list(link[["indices"]]) || !is.list(link[["receipts"]])) invalid()
+  indices <- unlist(link$indices,use.names=FALSE)
+  files <- if (link$first>2L) paste0("receipt-",2:(link$first-1L),".json")
+  if (!is.integer(indices) || length(indices)!=length(plan$papers) ||
+      !all(indices %in% seq_len(source_limits()$files)) || is.unsorted(indices,strictly=TRUE) ||
+      !identical(names(link$receipts),files) || length(link$receipts)!=length(files) ||
+      !all(vapply(link$receipts,hash,logical(1)))) invalid()
   link
 }
 
+# A stage and its sidecar can be restored together from another attempt.
+# Check the hashes committed by the worker as well as the sidecar contents.
+flow_check_receipts <- function(dir,old,last) {
+  saved <- old[["receipts"]]
+  if (is.null(saved) && is.null(old[["pipeline"]])) return(invisible(NULL))
+  if (!is.list(saved) || length(saved)>last-1L ||
+      (old$state %in% c("complete","paused") && length(saved)!=last-1L) ||
+      !identical(saved,flow_receipts(dir,length(saved)+1L)))
+    stop("A saved checkpoint no longer matches its attempt. Restore a verified backup.")
+}
+
 flow_start <- function(dir,plan,old,last) {
+  flow_check_receipts(dir,old,last)
   link <- flow_link(plan)
   contract <- flow_contract(plan)
   if (!is.null(link)) {
@@ -110,7 +133,10 @@ flow_template <- function(root,id) {
   if (!file.exists(path)) stop("Select a saved template.")
   x <- read_json(path)
   if (!identical(names(x),c("id","name","graph","values","created")) ||
-      !identical(id,x$id) || !identical(x$graph,flow_graph()))
+      !identical(id,x$id) || !identical(x$graph,flow_graph()) ||
+      !is.character(x$name) || length(x$name)!=1L || !nzchar(trimws(x$name)) ||
+      nchar(x$name)>80L || grepl("[[:cntrl:]]",x$name) ||
+      !is.character(x$created) || length(x$created)!=1L)
     stop("The template has incompatible steps or inputs.")
   x$values <- flow_values(list(papers=list(list())),x$values)
   x
@@ -118,7 +144,8 @@ flow_template <- function(root,id) {
 
 flow_templates <- function(root) {
   ids <- list.files(file.path(root,"Workflow templates"),pattern="^[0-9a-f]{20}[.]json$")
-  unname(lapply(ids,function(name) flow_template(root,substr(name,1L,20L))))
+  unname(lapply(ids,function(name) tryCatch(flow_template(root,substr(name,1L,20L)),
+                                         error=function(e) NULL)))
 }
 
 flow_save_template <- function(dir,version,name) {
