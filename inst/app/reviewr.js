@@ -72,6 +72,7 @@
     target=null;
     form=null;
     $("companion").hidden=true;
+    $("companion").removeAttribute("aria-busy");
     $("work").classList.remove("split");
     $("companion").replaceChildren();
     document.querySelector(".citation[aria-current]")?.removeAttribute("aria-current");
@@ -279,6 +280,11 @@
     if (busy || !c || !c.available) return;
     if (!target && !src) reading.captureDraft("open-"+c.id);
     if (target?.id===c.id && form) {
+      // A click on the already visible citation can supersede an in-flight
+      // source or page change. Ignore its response even if no new load follows.
+      request++;
+      incoming=null;
+      $("companion").removeAttribute("aria-busy");
       if (form.current!==c.page) form.load(c.page);
       else centerQuote();
       return;
@@ -575,7 +581,7 @@
       form.feedback.textContent="Draft saved · Review pending";
   });
   function discard(own,token) {
-    if (busy || !confirm("Discard this unfinished review? Your saved decision will stay in place.")) return;
+    if (busy || incoming || !confirm("Discard this unfinished review? Your saved decision will stay in place.")) return;
     clearTimeout(drafts.get(target.id)?.timer);
     lockForm(true);
     send("discard",{id:target.id,own,recovered:token});

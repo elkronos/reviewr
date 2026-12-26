@@ -1,7 +1,7 @@
 Package: reviewr
 Type: Package
 Title: Review Local Evidence with a Scripted Workflow
-Version: 0.0.1.9003
+Version: 0.0.1.9004
 Authors@R: person("Reviewr", "Maintainers", role = c("aut", "cre"),
     email = "maintainers@example.invalid")
 Description: A local workspace for reviewing an extractive draft against

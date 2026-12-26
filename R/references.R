@@ -75,7 +75,7 @@ preview_reference <- function(dir,index,revision,fields,reason) {
   changes <- names(limits)[!vapply(names(limits),function(k)
     identical(view$fields[[k]],next_fields[[k]]),logical(1))]
   if (!length(changes)) stop("Edit a reference field before previewing.")
-  linked <- Filter(function(x) x$index==index,stage_data(dir,5L)$claims)
+  linked <- Filter(function(x) x$index==index,checked_draft(dir)$claims)
   list(project=basename(dir),index=view$index,file=view$file,hash=view$hash,
        original=view$original,before=view$fields,fields=next_fields,reason=reason,
        revision=view$revision+1L,changes=as.list(changes),

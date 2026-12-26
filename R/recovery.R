@@ -30,13 +30,29 @@ part_hashes <- function(dir, files) {
   out
 }
 
-verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3")) {
+verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), plan=check_plan(dir)) {
+  tables <- review_tables(dir,db)
+  if ("project_info" %in% tables &&
+      !identical(trimws(sqlite(dir,"SELECT project FROM project_info;",TRUE,db)),project))
+    stop("Review database belongs to a different project.")
+  optional <- intersect(tables,c("conversation","drafts","reference_history"))
+  if (length(optional)) {
+    checks <- vapply(optional,function(tbl) paste0("SELECT count(*) FROM ",tbl,
+      " WHERE json_extract(body,'$.project') IS NOT ",sql_text(project)),"")
+    if (trimws(sqlite(dir,paste0("SELECT ",paste0("(",checks,")",collapse="+"),";"),TRUE,db))!="0")
+      stop("A saved record belongs to a different project.")
+  }
   if (trimws(sqlite(dir,"PRAGMA integrity_check;",TRUE,db)) != "ok")
     stop("The review database did not pass its integrity check.")
   sql <- paste0("SELECT count(*) FROM history WHERE json_extract(body,'$.project') IS NOT ",
     sql_text(project), " OR json_extract(body,'$.item_id') IS NOT target",
     " OR json_extract(body,'$.revision') IS NOT revision;")
   if (trimws(sqlite(dir,sql,TRUE,db)) != "0") stop("Review history belongs to a different project.")
+  bindings <- review_rows(sqlite(dir,"SELECT DISTINCT json_object(
+      'project',json_extract(body,'$.project'),'item_id',target,
+      'kind',json_extract(body,'$.kind'),'source_version',json_extract(body,'$.source_version'))
+      FROM history;",TRUE,db))
+  check_decisions(dir,bindings,plan)
   as.integer(trimws(sqlite(dir,"SELECT count(*) FROM history;",TRUE,db)))
 }
 
@@ -132,7 +148,7 @@ open_project <- function(dir) project_lock(dir, {
     if (status$state=="complete" && last!=5L) stop("The draft is incomplete. Restore a backup.")
   }
   if (!legacy && file.exists(file.path(dir,"reviews.sqlite3")) &&
-      trimws(sqlite(dir,"SELECT count(*) FROM sqlite_schema WHERE name='reference_history';",TRUE))=="0") {
+      !"reference_history" %in% review_tables(dir)) {
     if (status$state=="running" ||
         !all(vapply(plan$papers,function(p) original_unchanged(dir,p),logical(1)))) {
       preserve_reviews(dir,plan)
@@ -166,6 +182,8 @@ restore_project <- function(backup, root, as_copy=FALSE) {
                        "\n",fixed=TRUE)[[1L]]
     sql <- vapply(intersect(c("history","conversation","drafts","reference_history"),tables),function(tbl)
       paste0("UPDATE ",tbl," SET body=json_set(body,'$.project',",sql_text(id),");"),"")
+    if ("project_info" %in% tables)
+      sql <- c(sql,paste0("UPDATE project_info SET project=",sql_text(id),";"))
     sqlite(dir,paste0("BEGIN IMMEDIATE;",paste(sql,collapse=" "),"COMMIT;"))
   }
   if (plan$schema == 1L) {

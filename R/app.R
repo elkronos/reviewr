@@ -9,7 +9,7 @@ catalogue <- function(dir) {
   p <- read_json(file.path(dir, "plan.json"))
   status <- job_status(dir)
   screen <- stage_data(dir, 3L)
-  draft <- if (status$state == "complete") stage_data(dir, 5L) else NULL
+  draft <- if (status$state == "complete") checked_draft(dir) else NULL
   pending <- if (length(draft$claims))
     strsplit(sqlite(dir, "SELECT DISTINCT target FROM drafts;"), "\n", fixed = TRUE)[[1L]]
   targets <- review_targets(dir, draft, pending, latest_references(dir))
@@ -30,13 +30,13 @@ catalogue <- function(dir) {
 }
 
 resolve_claim <- function(dir, key) {
-  claims <- stage_data(dir,5L)$claims
   if (!is.character(key) || length(key)!=1L || is.na(key) ||
-      !grepl("^(claim|finding)-[1-9][0-9]*$",key))
+      !grepl("^(claim|finding)-[1-9][0-9]*$",key) || !identical(job_status(dir)$state,"complete"))
     stop("Reopen the current draft to select a citation.")
+  claims <- checked_draft(dir)$claims
   kind <- sub("-.*","",key)
   found <- Filter(function(x) identical(x$id,sub("^finding-","claim-",key)),claims)
-  if (length(found)!=1L || !identical(job_status(dir)$state,"complete"))
+  if (length(found)!=1L)
     stop("Reopen the current draft to select a citation.")
   as_target(found[[1]],kind)
 }
@@ -44,7 +44,7 @@ resolve_claim <- function(dir, key) {
 source_view <- function(dir, claim, page, render_page = page_cache()) {
   if (!original_unchanged(dir, claim))
     stop("The source has changed. Start a new review to inspect this version.")
-  pages <- read_json(file.path(dir, paste0("pages-", claim$index, ".json")))
+  pages <- checked_pages(dir,claim)
   if (is.null(page)) page <- claim$page
   if (length(page) != 1L || !is.numeric(page) || !is.finite(page) || page < 1L ||
       page > length(pages) || page != floor(page)) stop("This page is unavailable.")

@@ -8,7 +8,7 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
   on.exit(unlink(work,recursive=TRUE),add=TRUE)
   db <- private_dir(file.path(work,plan$id))
   sqlite(dir,paste0("VACUUM INTO ",sql_text(file.path(db,"reviews.sqlite3")),";"))
-  revisions <- verify_database(db,plan$id)
+  revisions <- verify_database(db,plan$id,plan=plan)
   history <- review_rows(sqlite(db,"SELECT body FROM history ORDER BY rowid;",TRUE))
   saved <- review_rows(sqlite(db,"SELECT body FROM latest ORDER BY target;",TRUE))
   names(saved) <- vapply(saved,function(r) r$item_id,"")

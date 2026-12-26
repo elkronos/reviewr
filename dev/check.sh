@@ -39,6 +39,8 @@ node --check dev/smoke.mjs
   grep -F 'Status: OK' check.log
   grep -E 'FAIL 0 .*WARN 0 .*SKIP 0 .*PASS [1-9]' reviewr.Rcheck/tests/testthat.Rout
 )
+Rscript --vanilla dev/check-cases.R dev/required-cases.txt \
+  "$out/reviewr.Rcheck/tests/testthat.Rout" "$out/cases.csv"
 Rscript --vanilla dev/record-replay.R --check 2>&1 | tee "$out/replay.log"
 QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"
 manifest >"$out/after.sha256"

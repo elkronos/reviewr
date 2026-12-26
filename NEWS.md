@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9004
+
+* Keep the last citation selected when page requests overlap.
+* Refuse misplaced databases and inconsistent review records before they replace the local snapshot. Recheck the current draft and extracted page during review.
+* Read exact field names in coding summaries so a previous outcome cannot fill a missing verdict.
+* Track required test cases individually and record a bug sweep after each milestone.
+
 # reviewr 0.0.1.9003
 
 * Check finding accuracy separately from claim support on the same page. Filter the draft, see coverage and restore earlier decisions without deleting history.

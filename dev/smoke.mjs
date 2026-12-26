@@ -112,6 +112,14 @@ try{
   assert.match(await js('document.querySelector("mark").textContent'),/450 to 523/);
   await until('document.querySelector(".page-art img")?.naturalWidth>0 && document.querySelectorAll(".pdf-hit").length>5');
   await screenshot("quote");
+  // The last click wins even when the earlier page has not arrived yet.
+  await js('document.querySelector("#open-claim-2").click();document.querySelector("#open-claim-1").click()');
+  await until('!document.getElementById("companion").hasAttribute("aria-busy")');
+  assert.equal(await js('document.querySelector("#companion h2").textContent'),"Harbor.pdf");
+  await js('document.querySelector("#prevPage").click();document.querySelector("#open-claim-1").click()');
+  await until('!document.getElementById("companion").hasAttribute("aria-busy")');
+  assert.equal(await js('document.querySelector("#pageNumber").value'),"2");
+
   await click("#prevPage");
   await until('document.querySelector("#pageNumber")?.value==="1"');
   await click("#linkResult");

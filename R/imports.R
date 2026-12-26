@@ -102,15 +102,15 @@ coding_summary <- function(path) {
   label <- function(v, allowed) if (is.character(v) && length(v)==1L && v %in% allowed) v else "unknown"
   count <- function(n) if (is.numeric(n) && length(n)==1L && is.finite(n) &&
                             n>=0 && n==floor(n)) n else NULL
-  if (!is.list(x) || !is.character(x$run_id) || !is.character(x$status) ||
-      !is.list(x$rounds) || !("rounds" %in% names(x)) || length(x$rounds)>500L)
+  if (!is.list(x) || !is.character(x[["run_id"]]) || !is.character(x[["status"]]) ||
+      !is.list(x[["rounds"]]) || !("rounds" %in% names(x)) || length(x[["rounds"]])>500L)
     stop("Choose the result.json file from a saved harnessr coding run.")
   states <- c("passed","failed","submitted","budget","guard","stopped","error","denied")
-  rows <- lapply(x$rounds,function(r) {
+  rows <- lapply(x[["rounds"]],function(r) {
     if (!is.list(r)) stop("Incomplete attempt data.")
-    list(round=count(r$round),step=count(r$step),verdict=label(r$verdict,states),fails=count(r$fails))
+    list(round=count(r[["round"]]),step=count(r[["step"]]),verdict=label(r[["verdict"]],states),fails=count(r[["fails"]]))
   })
-  list(title="Saved coding run",example=FALSE,status=label(x$status,states),
-       steps=count(x$steps),calls=count(x$calls),rounds=rows,
-       applied=if (is.logical(x$applied) && length(x$applied)==1L) x$applied else NULL)
+  list(title="Saved coding run",example=FALSE,status=label(x[["status"]],states),
+       steps=count(x[["steps"]]),calls=count(x[["calls"]]),rounds=rows,
+       applied=if (is.logical(x[["applied"]]) && length(x[["applied"]])==1L) x[["applied"]] else NULL)
 }

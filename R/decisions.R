@@ -13,8 +13,10 @@ review_rows <- function(text) {
 }
 
 history_for <- function(dir, id) {
-  review_rows(sqlite(dir,paste0("SELECT body FROM history WHERE target=",sql_text(id),
-                               " ORDER BY revision DESC;"),TRUE))
+  rows <- review_rows(sqlite(dir,paste0("SELECT body FROM history WHERE target=",sql_text(id),
+                                       " ORDER BY revision DESC;"),TRUE))
+  check_decisions(dir,rows)
+  rows
 }
 
 restore_decision <- function(dir, claim, revision, prior) {
@@ -38,6 +40,7 @@ restore_decision <- function(dir, claim, revision, prior) {
 review_targets <- function(dir, draft, pending, references) {
   if (!length(draft$claims)) return(list(claims=list(),findings=list()))
   saved <- review_rows(sqlite(dir,"SELECT body FROM latest;",TRUE))
+  check_decisions(dir,saved)
   names(saved) <- vapply(saved,function(r) r$item_id,"")
   intact <- vapply(draft$claims,function(c) original_unchanged(dir,c),logical(1))
   entries <- function(kind) lapply(seq_along(draft$claims),function(i) {

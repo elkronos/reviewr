@@ -25,6 +25,27 @@ check_plan <- function(dir, plan = read_json(file.path(dir, "plan.json"))) {
   plan
 }
 
+# The session may have been open since the last full checkpoint check.
+# Recheck only the draft and the active paper, leaving other pages on disk.
+checked_output <- function(dir, step, file) {
+  path <- file.path(dir,file)
+  receipt <- file.path(dir,paste0("receipt-",step,".json"))
+  if (!file.exists(path) || !file.exists(receipt) ||
+      !identical(file_hash(path),read_json(receipt)[[file]]))
+    stop("A completed step changed. Restore a verified backup before reviewing.")
+  read_json(path)
+}
+
+checked_draft <- function(dir) checked_output(dir,5L,"stage-5.json")
+
+checked_pages <- function(dir,claim) {
+  pages <- checked_output(dir,2L,paste0("pages-",claim$index,".json"))
+  if (length(pages)!=claim$count || !isTRUE(claim$page %in% seq_along(pages)) ||
+      !grepl(claim$quote,pages[[claim$page]],fixed=TRUE))
+    stop("The cited evidence has changed. Reopen the project.")
+  pages
+}
+
 # A checkpoint covers both the stage result and the side files that later
 # stages consume. A receipt without its final stage file can be safely retried.
 verify_steps <- function(dir, plan, legacy = FALSE) {

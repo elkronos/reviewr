@@ -18,11 +18,35 @@ sql_text <- function(value) {
   paste0("CAST(X'", paste(format(charToRaw(enc2utf8(value))), collapse = ""), "' AS TEXT)")
 }
 
+review_tables <- function(dir, db=file.path(dir,"reviews.sqlite3")) {
+  tables <- strsplit(sqlite(dir,"SELECT name FROM sqlite_schema WHERE type='table';",TRUE,db),
+                     "\n",fixed=TRUE)[[1L]]
+  if (!"history" %in% tables) stop("Review history is missing or incomplete. Restore the database.")
+  tables
+}
+
+check_decisions <- function(dir, rows, plan=check_plan(dir)) {
+  if (!length(rows)) return(invisible(TRUE))
+  ids <- vapply(plan$papers,function(p) as.character(p$index),"")
+  for (row in rows) {
+    if (!identical(row$project,basename(dir))) stop("Review belongs to a different project.")
+    idx <- match(row$item_id,paste0(row$kind,"-",ids))
+    if (!isTRUE(row$kind %in% c("claim","finding")) || length(idx)!=1L || is.na(idx) ||
+        !identical(row$source_version,plan$papers[[idx]]$hash))
+      stop("A review refers to different source evidence. Restore the correct database.")
+  }
+  invisible(TRUE)
+}
+
 init_reviews <- function(dir) {
   if (!file.exists(file.path(dir, "reviews.sqlite3")) &&
       file.exists(file.path(dir, "reviews.jsonl")))
     stop("Review history is missing. Restore the database before continuing.")
-  sqlite(dir, "CREATE TABLE IF NOT EXISTS history (
+  if (file.exists(file.path(dir,"reviews.sqlite3"))) verify_database(dir,basename(dir))
+  sqlite(dir, paste0("CREATE TABLE IF NOT EXISTS project_info (
+    id INTEGER PRIMARY KEY CHECK(id=1), project TEXT NOT NULL);
+    INSERT OR IGNORE INTO project_info VALUES(1,",sql_text(basename(dir)),");
+    CREATE TABLE IF NOT EXISTS history (
     target TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
     PRIMARY KEY(target, revision));
     CREATE TABLE IF NOT EXISTS drafts (
@@ -39,7 +63,7 @@ init_reviews <- function(dir) {
       cost INTEGER, created TEXT NOT NULL, settled TEXT);
     CREATE TABLE IF NOT EXISTS conversation (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
-    (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);")
+    (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);"))
   publish_reviews(dir)
 }
 
@@ -47,7 +71,8 @@ publish_reviews <- function(dir) {
   text <- sqlite(dir, "SELECT body FROM latest ORDER BY target;")
   rows <- if (nzchar(text)) strsplit(text, "\n", fixed = TRUE)[[1]] else character()
   if (length(rows)) {
-    plan <- read_json(file.path(dir, "plan.json"))
+    plan <- check_plan(dir)
+    check_decisions(dir,review_rows(text),plan)
     intact <- vapply(plan$papers, function(p) original_unchanged(dir, p), logical(1))
     hashes <- vapply(plan$papers[intact], function(p) p$hash, "")
     rows <- vapply(rows, function(line) {
@@ -66,7 +91,7 @@ get_review <- function(dir, id) {
   x <- sqlite(dir, paste0("SELECT body FROM latest WHERE target=", sql_text(id), ";"))
   if (!nzchar(x)) return(list(revision = 0L, status = "unreviewed", notes = ""))
   row <- jsonlite::fromJSON(x, simplifyVector = FALSE)
-  if (!identical(row$project, basename(dir))) stop("Review belongs to another project.")
+  check_decisions(dir,list(row))
   row
 }
 
@@ -90,6 +115,9 @@ validate_review <- function(claim, status, notes, revision, result_page) {
 save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
                         slot = NULL, recovered = NULL, restored_from = NULL) {
   if (!original_unchanged(dir, claim)) stop("The source changed. Start a new review before saving.")
+  current <- resolve_claim(dir,claim$id)
+  if (!identical(current,claim)) stop("The cited evidence has changed. Reopen the project.")
+  checked_pages(dir,claim)
   old <- get_review(dir, claim$id)
   # A client that predates result links must not erase one by updating a note.
   if (missing(result_page)) result_page <- old$context$result_page

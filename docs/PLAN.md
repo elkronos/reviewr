@@ -1,7 +1,7 @@
 # One workspace for evidence, writing and coding
 
 **reviewr · Development plan · 26 December 2026**<br>
-Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9003 prototype includes separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner walkthrough, live provider setup and spending approval are pending. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
+Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9004 prototype includes separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner walkthrough, live provider setup and spending approval are pending. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
 
 ## 1. What the person sees
 
@@ -144,6 +144,17 @@ A person can decline it, request a repair, or review changes individually. A par
 
 **A test result belongs to the exact code that was tested.** This rule covers changes to harnessr, the app, scripts, migrations and dependencies, and code produced for a user's repository. It applies equally to human and assistant edits. It starts with the first implementation change.
 
+### Bug sweep after every milestone
+
+After completing each milestone, pause before starting the next one. This applies to every gate in section 9, including offline prototypes and shared changes in either repository. The sweep may run in a separate turn. Leave the milestone marked “Sweep pending” with its commit and check records until the sweep finishes.
+
+1. Pin the completed build and run its existing tests. Read the previous sweep, open issues, local defect register and earlier reader tests. Select related failure modes even when the original issue was fixed elsewhere.
+2. Inspect the changed code and the neighboring paths that share data or state. Exercise normal use, invalid input, rapid navigation, conflicting saves, interrupted work, recovery and export where relevant. Use offline fixtures.
+3. Reproduce each confirmed defect on the affected build. Preserve a failing regression before the fix. Repair it, compare individual cases with the baseline and rerun the complete applicable checks on the final tree. Check the rendered interface whenever user behavior changed.
+4. Record the tested revisions, results, remaining gaps and decisions in the sweep log. A missing check, unexplained regression, unresolved confirmed defect or incomplete retest keeps the milestone open. Recheck any subsequent edit before proceeding. Separate human and spending approvals still apply.
+
+See the [sweep log and regression cases](BUG-SWEEPS.md).
+
 ### From an edit to a decision
 
 1. **Pin the comparison.** Record the repository, base commit, proposed patch and resulting tree, test manifest and fixture versions, toolchain, dependencies, platform, options and seed where applicable. Resolve the actual source revision and validate isolation before execution. Identify any local work the pinned commit excludes.
@@ -237,6 +248,8 @@ The private reviewr repository owns this plan and its implementation backlog. Ke
 The master plan records the earlier [agreed order](../../harnessr/_plan/discussion/chat-app-brainstorm.md#L30). Local work has reached the offline portion of gate 4. C7, M1 and the formal A1 milestones remain under the master plan. Keep the study budgets and the live paper trial subject to separate decisions. No paid call is enabled.
 
 **Owner walkthrough before a trial.** Try the sample review. Check the Harbor figures and distinguish visits from unique visitors. Record two separate judgments, undo one, reopen it and compare the notes. Check the unmatched paper. Preview a corrected year, then export with notes off and check the contents. Close the app with a simulated cost outstanding. Reopen it, record the final cost and confirm the remaining balance. Record confusion, missing evidence and any loss of place or work. Resolve those issues before choosing a provider, data scope and budget.
+
+**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the offline work through gate 4. The owner walkthrough is still pending.
 
 | Gate and owner | Build | Evidence needed to proceed |
 |---|---|---|
