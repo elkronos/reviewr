@@ -3,11 +3,14 @@
 quote_boxes <- function(words, quote, size) {
   if (!nrow(words) || !nzchar(quote)) return(list())
   tokens <- strsplit(quote, " ", fixed = TRUE)[[1L]]
-  starts <- which(words$text == tokens[1L])
+  last <- length(tokens)
+  endings <- paste0(tokens[last],c("",",",".",";",":","!","?"))
+  starts <- if (last==1L) which(words$text %in% endings) else which(words$text == tokens[1L])
   if (length(starts) > 10000L) return(list())
   starts <- starts[starts + length(tokens) - 1L <= nrow(words)]
   hits <- starts[vapply(starts, function(start) {
-    identical(words$text[start + seq_along(tokens) - 1L], tokens)
+    actual <- words$text[start + seq_along(tokens) - 1L]
+    actual[last] %in% endings && identical(actual[-last],tokens[-last])
   }, logical(1))]
   if (length(hits) != 1L) return(list())
   box <- words[hits[1L] + seq_along(tokens) - 1L, ]

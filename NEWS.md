@@ -1,3 +1,9 @@
+# reviewr 0.0.1.9006
+
+* Compare supplied statements with their individual excerpts in a local citation trial. Preserve paper and record IDs, separate decisions and original wording in exports.
+* Open unmatched papers in place. Link directly to a local project and return to the draft.
+* Check two-column text in reading order on the cited page and handle punctuation following a PDF highlight.
+
 # reviewr 0.0.1.9005
 
 * Add up to 100 PDF and text files across batches, with a 50 MB file limit and 512 MB combined limit. Keep completed uploads and the question between sessions.

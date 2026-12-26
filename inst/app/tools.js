@@ -62,7 +62,8 @@ window.reviewrTools = options => {
     if (job) controls.menu(job);
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
     if (job) content.append(row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
-    content.append(row("Coding replay","Explore a two-attempt example or open a saved result.","coding",()=>request("coding")),
+    content.append(row("Citation trial","Practice checking claims and findings against three fictional reports.","citationTrial",trial),
+      row("Coding replay","Explore a two-attempt example or open a saved result.","coding",()=>request("coding")),
       row("Earlier reader","Import a database backup and browse its review history.","archives",()=>request("archives")));
   }
   $("tools").onclick=()=>{
@@ -72,9 +73,46 @@ window.reviewrTools = options => {
   };
   $("toolsDone").onclick=()=>dialog.close();
   dialog.oncancel=e=>{
-    if (view!=="menu" && !pending) { e.preventDefault(); $("toolsBack").click(); }
+    if (view!=="menu" && !pending && !$("toolsBack").hidden) { e.preventDefault(); $("toolsBack").click(); }
   };
   const time=v=>v?new Date(v).toLocaleString():"Time unavailable";
+  function trial() {
+    show("trial","Local citation trial");
+    content.append(el("p","Compare two claims and two findings with the Harbor and Maple reports. Check why Orchard was left out."),
+      el("p","You can reveal the assessment after each check. Only your own saved verdicts count toward progress.","hint"),
+      action("Create practice review","prepareTrial",()=>{
+        if (!ready()) return notice("Wait for your edits to finish saving, then try again.",true);
+        dialog.close();
+        options.trial();
+      },"primary"),el("p","Creates a separate project. No external calls or charges.","muted"));
+  }
+  function manualPage(data) {
+    if (data.project!==current()?.id || view!=="manualPage") return;
+    show("manualPage",data.name,null);
+    const bar=el("div",null,"bar");
+    const load=page=>request("manualPage",data.index,{page});
+    const previous=action("Previous","manualPrev",()=>load(data.page-1),"quiet");
+    const next=action("Next","manualNext",()=>load(data.page+1),"quiet");
+    previous.disabled=data.page===1;
+    next.disabled=data.page===data.count;
+    bar.append(previous,el("span","Page "+data.page+" of "+data.count),next);
+    const text=el("p",data.text || "No text on this page.","manual-text");
+    content.append(el("p",data.reason,"hint"),bar);
+    if (data.image?.png) {
+      const img=el("img",null,"manual-image");
+      img.src="data:image/png;base64,"+data.image.png;
+      img.alt=data.name+", page "+data.page+". Select Text view to read the extracted text.";
+      content.append(img);
+      text.hidden=true;
+      const mode=action("Text view","manualMode",()=>{
+        img.hidden=!img.hidden;
+        text.hidden=!img.hidden;
+        mode.textContent=img.hidden?"PDF view":"Text view";
+      },"quiet");
+      bar.append(mode);
+    } else if (data.pdf) content.append(el("small","PDF view unavailable. Showing extracted text."));
+    content.append(text);
+  }
   function backups(data) {
     show("backups","Backups");
     const job=current();
@@ -216,6 +254,12 @@ window.reviewrTools = options => {
     loading(false,"");
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);
-    else ({backups,restored,attempts,coding,archives,archive,...controls.views})[message.view](message.data);
+    else ({backups,restored,attempts,coding,archives,archive,manualPage,...controls.views})[message.view](message.data);
   });
+  return {manual(index) {
+    if (pending) return;
+    dialog.showModal();
+    show("manualPage","Unmatched paper",null);
+    request("manualPage",index,{page:1});
+  }};
 };

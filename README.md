@@ -22,6 +22,16 @@ The app uses R 4.1 or later, an installed harnessr package, the other packages i
 4. Go to the previous page and use **Go to quote** to return. Select **Text view** to read the extracted wording or **Enlarge** for a closer look at the PDF.
 5. Choose a verdict, enter a note such as “These are entrances. The same person can appear more than once.” and select **Save review**. **Back to draft** returns focus to the citation. Reopen it after a reload to check your saved decision.
 
+## Check the reasoning behind a citation
+
+Choose **Project tools** → **Citation trial** → **Create practice review**, then **Start review**. This creates a separate local project with two claims, two findings and three fictional reports. One statement deliberately goes beyond its source. Inspect the page and choose a verdict. **Compare with trial assessment** reveals a suggested interpretation without saving anything. Under **Needs manual review**, use **Read paper** to inspect the remaining report. Close it to return to your place.
+
+A local link ending in `/?project=<project ID>` opens that review on the running server. The ID is the 20-character project folder name. No document paths or notes go in the link.
+
+For a reproducible offline run, use `Rscript --vanilla dev/prepare-trial.R /path/to/new-folder` from this checkout. The script creates a project, checks each citation twice and saves a backup, an evidence export and `trial-report.json`. The report separates suggested assessments from human decisions. Use a new private folder outside the repository.
+
+An optional second argument names a trusted local JSON file containing a `question` and an array of `records`. Each record has `file` (local path), `label` (including the extension), `sha256` and `coding`. The coding supplies `paper` (ID), `page` (one-based), `claim`, `finding` and `assessment`. Each claim and finding needs its own `id`, `text` and `quote`. This adapter accepts one pair per paper on the same page. It retries two-column PDFs in reading order on that page. Missing or ambiguous pairs stay in the manual list. Inspect the report if a pair or PDF overlay cannot be located.
+
 ## Review claims and findings
 
 A paper can report the numbers correctly while the draft draws the wrong conclusion. Try this with Harbor.pdf. The counter recorded entries. It cannot tell you how many different people visited.

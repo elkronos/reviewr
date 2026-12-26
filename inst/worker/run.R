@@ -60,6 +60,8 @@ pages_of <- function(paper) {
   as.list(text)
 }
 
+source(file.path(dirname(script),"coding.R"),local=TRUE)
+
 # Select one complete, literal sentence per matching document. Leave weak or
 # unreadable items for the reviewer. These scores make no assertion of support.
 terms <- function(text) {
@@ -95,12 +97,27 @@ call_script <- function(value) {
 run_stage <- function(k, plan) {
   if (k == 2L) return(lapply(plan$papers, function(paper) {
     check_stop()
-    pages <- pages_of(paper)
+    gathered <- coded_page(paper,pages_of(paper))
+    pages <- gathered$pages
+    if (!is.null(gathered$matched)) paper$matched <- gathered$matched
     put(paste0("pages-", paper$index, ".json"), pages)
     c(paper, list(count = length(pages), readable = any(nzchar(unlist(pages)))))
   }))
   if (k == 3L) return(lapply(read("stage-2.json"), function(doc) {
     check_stop()
+    if (!is.null(doc$coding)) {
+      if (is.null(doc$matched)) {
+        doc$decision <- "unclear"
+        doc$reason <- "Could not uniquely locate both coded passages on the cited page. Check the source manually."
+        return(doc)
+      }
+      doc$quote <- doc$matched$quote
+      doc$page <- doc$matched$page
+      doc$decision <- "include"
+      doc$reason <- "Both coded passages located on the cited page. Support needs human review."
+      writeLines(enc2utf8(doc$quote),file.path(dir,paste0("excerpt-",doc$index,".txt")),useBytes=TRUE)
+      return(doc)
+    }
     picked <- choose(read(paste0("pages-", doc$index, ".json")), plan$question)
     if (!picked$hits) {
       doc$decision <- "unclear"
@@ -136,6 +153,8 @@ run_stage <- function(k, plan) {
       page <- read(paste0("pages-", doc$index, ".json"))[[doc$page]]
       if (!isTRUE(ex$evidence$verified[1]) || !identical(ex$table$finding[1], doc$quote) ||
           !grepl(doc$quote, page, fixed = TRUE)) stop("An excerpt could not be verified against its page.")
+      if (!is.null(doc$coding) && !grepl(doc$matched$finding,page,fixed=TRUE))
+        stop("The coded finding could not be verified against its page.")
       doc$id <- paste0("claim-", doc$index)
       doc
     }))

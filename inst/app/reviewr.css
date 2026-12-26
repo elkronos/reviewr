@@ -251,3 +251,9 @@ mark{background:#f7e3a5;color:#282c20}
 #fileIssues summary{color:var(--rust)}
 #fileIssues p{font-size:14px;margin:6px 0}
 @media(max-width:480px){#start>.bar{flex-wrap:wrap}.file-row button{min-height:40px}#start .spacer{display:none}}
+
+.trial-assessment{font-size:14px;margin-top:12px;overflow-wrap:anywhere}
+.trial-assessment summary{color:var(--green);cursor:pointer}
+.claim .trial-assessment p,.manual-text{font:16px/1.55 system-ui,sans-serif;margin:12px 0}
+.manual-image{width:100%;height:auto;margin-top:16px;border:1px solid var(--edge)}
+.manual-text{white-space:pre-wrap}

@@ -65,10 +65,15 @@ new_plan <- function(root, question, files, id=short_id()) {
     hash <- file_hash(to)
     if (!is.null(files[["hash"]]) && !identical(files[["hash"]][i],hash))
       stop("A saved import changed. Remove the affected file and add it again.")
-    list(index = i, name = basename(files$name[i]), file = filename, hash = hash)
+    entry <- list(index = i, name = basename(files$name[i]), file = filename, hash = hash)
+    if (!is.null(files[["coding"]][[i]]))
+      entry$coding <- do.call(coded_pair,files[["coding"]][[i]])
+    entry
   })
   if (anyDuplicated(vapply(papers, function(p) p$hash, "")))
     stop("Two files have the same contents. Remove the duplicate and try again.")
+  ids <- unlist(lapply(papers,function(p) c(p$coding$claim$id,p$coding$finding$id)),use.names=FALSE)
+  if (anyDuplicated(ids)) stop("Duplicate coded record ID.")
   plan <- list(id = id, question = trimws(question), papers = papers, created = stamp(),
                schema = 2L, engine = as.character(utils::packageVersion("harnessr")))
   write_json(file.path(temp, "plan.json"), plan)

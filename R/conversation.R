@@ -28,6 +28,14 @@ ask_step <- function(dir, step, prompt) {
               matched, if (matched == 1) "" else "s"),
       sprintf("The draft shows %d quoted passage%s. It makes no synthesis or statistical comparison. Your notes and verdicts stay attached to each passage.",
               length(job$claims), if (length(job$claims) == 1) "" else "s"))
+    if (job$coded && step==1L)
+      answer <- "The worker will look for each supplied claim and finding on its cited page. The entire check runs locally."
+    if (job$coded && step==4L)
+      answer <- "The worker checks both excerpts against the same page, preserving numbers and signs. The wording alone cannot establish support."
+    if (job$coded && step==3L)
+      answer <- "Each coded pair must match its own page. A missing or ambiguous pair stays in the manual list. Uncoded papers use question terms."
+    if (job$coded && step==5L)
+      answer <- "The draft shows supplied statements. Compare each with the actual page. Claim support and finding accuracy are separate decisions."
   } else {
     question <- "What should I check?"
     answer <- c(

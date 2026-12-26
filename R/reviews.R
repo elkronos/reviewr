@@ -141,6 +141,12 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
               context = list(document = claim$name, page = claim$page, quote = claim$quote,
                              result_page = result_page,
                              question = read_json(file.path(dir, "plan.json"))$question))
+  if (!is.null(claim$coding)) {
+    row$context$statement <- claim$statement
+    row$context$record_id <- claim$record
+    row$context$paper_id <- claim$coding$paper
+    row$context$exercise <- claim$coding$exercise
+  }
   key <- sql_text(claim$id)
   result <- sqlite(dir, paste0("BEGIN IMMEDIATE; INSERT INTO history SELECT ", key,
     ",", next_rev, ",", sql_text(as_json(row)), " WHERE (SELECT COALESCE(MAX(revision),0)

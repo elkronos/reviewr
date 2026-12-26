@@ -1,7 +1,7 @@
 # One workspace for evidence, writing and coding
 
 **reviewr · Development plan · 26 December 2026**<br>
-Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9005 prototype includes resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner walkthrough, live provider setup and spending approval are pending. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
+Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9006 prototype includes resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. First-time user testing is still ahead.
 
 ## 1. What the person sees
 
@@ -245,19 +245,19 @@ The private reviewr repository owns this plan and its implementation backlog. Ke
 
 ## 9. Delivery sequence and acceptance
 
-The master plan records the earlier [agreed order](../../harnessr/_plan/discussion/chat-app-brainstorm.md#L30). Local work has reached the offline portion of gate 4. C7, M1 and the formal A1 milestones remain under the master plan. Keep the study budgets and the live paper trial subject to separate decisions. No paid call is enabled.
+The master plan records the earlier [agreed order](../../harnessr/_plan/discussion/chat-app-brainstorm.md#L30). Local work has reached the offline portion of gate 5. C7, M1 and the formal A1 milestones remain under the master plan. Keep the study budgets and the live paper trial subject to separate decisions. No paid call is enabled.
 
 **Owner walkthrough before a trial.** Try the sample review. Check the Harbor figures and distinguish visits from unique visitors. Record two separate judgments, undo one, reopen it and compare the notes. Check the unmatched paper. Preview a corrected year, then export with notes off and check the contents. Close the app with a simulated cost outstanding. Reopen it, record the final cost and confirm the remaining balance. Record confusion, missing evidence and any loss of place or work. Resolve those issues before choosing a provider, data scope and budget.
 
-**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the original offline work through gate 4. The larger import extension has a separate sweep recorded in the log. The owner walkthrough is still pending.
+**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the original offline work through gate 4. The larger import extension has a separate sweep recorded in the log. The owner reported no issues in the gate 4 walkthrough. The gate 5 trial uses the fictional reports, with a separate local check of three already-coded papers. Only people can record verdicts.
 
 | Gate and owner | Build | Evidence needed to proceed |
 |---|---|---|
 | 1 · reviewr · A1.01 · Offline prototype | A working, scripted literature review in the background. Plan, gather supplied papers, screen, extract and draft. Include one conversation, live diagram, scope, pauses, Stop and minimal saved identities. | Run from question to one cited paragraph and save one judgment. Inspect a step, stop and recover without losing work or spending. This tests the riskiest interaction first. |
 | 2 · reviewr · A1.01 · Offline prototype | Reusable viewer, return history and accessible step list. | Follow a citation, switch pages, view a separate result and return to the exact text position. One window throughout. |
 | 3 · reviewr · A1.01 · Offline prototype | Project migration, durable worker, job reconciliation, backup and restoration. Include a read-only fixture with repeated coding attempts. | Reopen after simulated interruption with complete history, the correct attempt and no duplicate submission. Restore to a clean folder. |
-| 4 · reviewr · A1.01 · Offline prototype, owner walkthrough pending | Review controls, metadata corrections, exports and a simulated project budget. Live provider selection, consent and enforced limits still need implementation and testing. | Confirm offline that an independent reader can recover decisions. Test stale saves and cost recovery. Owner completes the scripted walkthrough before any live trial. |
-| 5 · Owner and app · A1.02 | One separately approved, bounded review using supplied papers. | Trace any sampled claim unaided. Include a correctly located quote that fails to support the sentence. Review exclusions, uncertainty, omissions, cost, errors, time and friction. Correct critical issues before proceeding. |
+| 4 · reviewr · A1.01 · Offline prototype, walkthrough complete | Review controls, metadata corrections, exports and a simulated project budget. Live provider selection, consent and enforced limits still need implementation and testing. | Confirm offline that an independent reader can recover decisions. Test stale saves and cost recovery. Owner completes the scripted walkthrough before any live trial. |
+| 5 · Owner and app · A1.02 · Local trial | Check supplied claim and finding pairs against the original pages. Keep assessments separate from human decisions. The formal live trial still requires provider safeguards, data scope and separate approval. | Trace any sampled claim unaided. Include a correctly located quote that fails to support the sentence. Review exclusions, uncertainty, omissions, cost, errors, time and friction. Correct critical issues before proceeding. |
 | 6 · App · A1.03 | Structured editor, always-on tracking, evidence links and proposal history. | Move a citation, accept part of a suggestion, reject another, resolve an overlapping edit and reopen with links and decisions intact. |
 | 7 · Owner and app · A1.03 | Review the settings list, then enable scoped conversation, manual settings and proposed changes. | Owner approves the labels and scope first. Equivalent changes through the form and chat produce the same validated diff. Overrides and locked values survive. |
 | 8 · App · A1.03 | Coding replay, isolated execution, trusted test comparison and patch review. | Detect a new failure even when totals match. Reject a stale receipt after partial selection. Deliver only the tested patch with explicit approval. |
@@ -268,7 +268,7 @@ The master plan records the earlier [agreed order](../../harnessr/_plan/discussi
 
 ## 10. Proving the interface works for people
 
-These are **proposed acceptance targets**, to be measured on the actual build. No human usability sessions have been conducted for this revision. Use the initial owner's walkthrough to discover problems early. Before release, recruit at least five first-time research users and five first-time coding users. Include less technical users and people who use keyboard or assistive navigation. Give them tasks without naming any controls.
+These are **proposed acceptance targets**, to be measured on the actual build. The owner completed the sample walkthrough. First-time user sessions remain outstanding. Before release, recruit at least five first-time research users and five first-time coding users. Include less technical users and people who use keyboard or assistive navigation. Give them tasks without naming any controls.
 
 | Ask the participant to… | Observe |
 |---|---|

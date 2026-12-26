@@ -2,6 +2,11 @@
 # target IDs so each judgment keeps its own history, drafts and result link.
 as_target <- function(claim, kind) {
   if (!isTRUE(kind %in% c("claim","finding"))) stop("Unknown review target.")
+  if (!is.null(claim$coding)) {
+    claim$statement <- claim$coding[[kind]]$text
+    claim$record <- claim$coding[[kind]]$id
+    claim$quote <- if (kind=="claim") claim$matched$quote else claim$matched$finding
+  }
   claim$kind <- kind
   claim$id <- paste0(kind,"-",claim$index)
   claim
@@ -49,6 +54,8 @@ review_targets <- function(dir, draft, pending, references) {
     verdict <- if (!intact[i]) "needs_investigation" else if (is.null(row)) "unreviewed" else row$status
     ref <- references[[as.character(c$index)]]
     list(id=c$id,kind=kind,index=c$index,quote=c$quote,name=c$name,page=c$page,
+         statement=c$statement,record=c$record,assessment=c$coding$assessment,
+         exercise=c$coding$exercise,layout=c$matched$layout,
          count=c$count,version=c$hash,available=intact[i],pending=c$id %in% pending,
          noted=isTRUE(nzchar(trimws(row$notes))),verdict=verdict,
          label=if (!is.null(ref)) citation_label(ref$fields,c$name) else c$name)

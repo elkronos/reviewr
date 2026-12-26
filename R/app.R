@@ -20,11 +20,13 @@ catalogue <- function(dir) {
                      logical(1))
   list(id = p$id, question = p$question, state = status$state, step = status$step,
     attempt = if (status$state=="planned") "planned" else status$attempt,
+    coded = any(vapply(p$papers,function(x) !is.null(x$coding),logical(1))),
+    exercise = any(vapply(p$papers,function(x) isTRUE(x$coding$exercise),logical(1))),
     restored = !is.null(p$restored_from), message = status$message, completed = 1L + sum(complete),
     stopping = identical(status$state, "running") &&
       file.exists(file.path(dir, status$attempt, "requested")),
     manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
-      paper[intersect(names(paper), c("name", "count", "decision", "reason", "page", "hits"))]
+      paper[intersect(names(paper), c("index", "name", "count", "decision", "reason", "page", "hits"))]
     }),
     claims = targets$claims, findings = targets$findings)
 }
@@ -79,6 +81,8 @@ reviewr_server <- function(root, workers) {
     session$onFlushed(function() {
       tryCatch({
         recent()
+        requested <- shiny::parseQueryString(shiny::isolate(session$clientData$url_search))[["project"]]
+        if (valid_id(requested)) return(open(requested))
         last <- file.path(root, "last")
         pending <- file.path(intake_dir(root),"pending.json")
         resume <- file.exists(pending) && length(intake_state(root)$items)>0L &&
@@ -108,6 +112,10 @@ reviewr_server <- function(root, workers) {
           recent()
         } else if (x$op == "open") {
           open(x$id)
+        } else if (x$op == "trial") {
+          id <- citation_trial(root)
+          open(id)
+          recent()
         } else if (x$op == "plan") {
           id <- if (isTRUE(x$demo)) new_plan(root,x$question,example_files()) else
             intake_update(root,x$revision,"plan",x$question)

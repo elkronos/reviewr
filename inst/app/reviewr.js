@@ -61,10 +61,11 @@
     e.preventDefault();
     e.returnValue = "";
   });
-  window.reviewrTools({
+  const projectTools=window.reviewrTools({
     current:()=>job,
-    ready:()=>!busy && !needsBackup() && !incoming,
-    open:id=>{if (leaveProject()) send("open",{id});}
+    ready:()=>!busy && !needsBackup() && !incoming && !intake.active(),
+    open:id=>{if (leaveProject()) send("open",{id});},
+    trial:()=>{if (leaveProject()) send("trial");}
   });
   function resetPanel() {
     request++;
@@ -137,7 +138,15 @@
     $("document").querySelector("h2")?.focus();
     remember();
   }
+  function syncLink(id) {
+    const url=new URL(location.href);
+    if (!url.searchParams.has("project")) return;
+    if (id) url.searchParams.set("project",id);
+    else url.searchParams.delete("project");
+    history.replaceState(history.state,"",url);
+  }
   function home(data) {
+    syncLink(null);
     job = null;
     selected = 0;
     manual = false;
@@ -228,7 +237,12 @@
       "Each selected excerpt is checked against its source. You decide whether the words support the conclusion.",
       "The draft is assembled from literal passages. Check each one against its source."
     ];
-    let label = i === 1 ? "Your proposed review" : names[i-1];
+    if (job.coded) {
+      desc[0]="Check each claim and finding against its cited page. The trial runs locally. Only you can save a verdict.";
+      desc[2]="Each coded source needs both passages on its cited page. Open unmatched papers for manual review.";
+      desc[4]="Compare each statement with the original page. Save claim and finding decisions separately.";
+    }
+    let label = i === 1 ? (job.coded?"Local citation trial":"Your proposed review") : names[i-1];
     if (i === 2 && job.completed>=2) label = papers.length + (papers.length===1?" source gathered":" sources gathered");
     if (i === 3 && job.completed>=3) label = matched+" of "+papers.length+(papers.length===1?" source matched":" sources matched");
     if (i === 4 && job.completed>=4) label = matched+(matched===1?" excerpt checked":" excerpts checked");
@@ -324,7 +338,10 @@
     next.onclick=()=>{if(info.next)citation(info.next);};
   }
   function displayDraft(box) {
-    box.append(heading("Evidence for your review"));
+    box.append(heading(job.coded?"Check the statements":"Evidence for your review"));
+    if (job.coded) box.append(el("p",job.exercise?
+      "One practice claim goes beyond the evidence. Check each statement before opening the assessment.":
+      "Open a citation to compare the statement with the paper. Claims and findings have separate verdicts.","muted"));
     const missing=job.papers.filter(p=>p.decision!=="include");
     const coverage=el("details",null,"coverage");
     const summary=el("summary");summary.id="coverage";
@@ -344,7 +361,7 @@
     box.append(coverage,bar,notice);
     const list=visible();
     if (!job.claims.length) {
-      box.append(el("p","No matching passage was located. Try a question that uses the words in your source, or check the document manually.","lede"));
+      box.append(el("p",job.coded?"No pair could be located. Check the papers below.":"No matching passage was located. Try a question that uses the words in your source, or check the document manually.","lede"));
     } else if (!list.length) {
       box.append(el("p","No items match this filter.","lede"),button("Show all items",()=>filterTo("all"),"quiet"));
     }
@@ -358,9 +375,15 @@
       b.id="open-"+c.id;
       const badge=el("span",verdict[c.verdict],"decision "+c.verdict);
       badge.id="flag-"+c.id;
-      const text=el("p","“"+c.quote+"”","claim-text");
+      const text=el("p",c.statement || "“"+c.quote+"”","claim-text");
       text.id="text-"+c.id;
       row.append(text,b,badge);
+      if (c.assessment) {
+        const comparison=el("details",null,"trial-assessment");
+        comparison.append(el("summary","Compare with trial assessment"),el("p",c.assessment),
+          el("small","Record "+c.record+" · Your verdict is independent."));
+        row.append(comparison);
+      }
       box.append(row);
       badgeFor(c);
     });
@@ -370,7 +393,12 @@
       details.id="excluded";details.open=!!place.draft.exclusions;
       details.ontoggle=()=>{if(details.isConnected) remember();};
       details.append(el("summary","Needs manual review ("+missing.length+")"));
-      for (const p of missing) details.append(el("p",p.name+" · "+p.reason,"muted"));
+      for (const p of missing) {
+        const read=button("Read paper",()=>projectTools.manual(p.index),"quiet");
+        read.id="read-unmatched-"+p.index;
+        read.setAttribute("aria-label","Read "+p.name);
+        details.append(el("p",p.name+" · "+p.reason,"muted"),read);
+      }
       box.append(details);
     }
   }
@@ -420,6 +448,7 @@
     if (noChange) return;
     job=data;
     if (entering) {
+      syncLink(job.id);
       place=reading.open(job);
       selected=place.step;
       manual=!!job.manual;
@@ -797,7 +826,7 @@
     const actions=el("div",null,"bar");actions.append(save,feedback,revert);
     const scope=kindSelect("reviewType");
     scope.className="scope";
-    const vlabel=el("label",target.kind==="finding"?"Is this excerpt accurate in context?":"Does this passage support the draft?");
+    const vlabel=el("label",target.statement?"Does the evidence support this "+target.kind+"?":target.kind==="finding"?"Is this excerpt accurate in context?":"Does this passage support the draft?");
     vlabel.htmlFor=status.id;
     const undo=button("Undo last save",()=>restoreRevision(form.revision-1),"quiet");
     undo.id="undo";
@@ -812,7 +841,7 @@
       viewport,overlay,mode,zoom,caption,preferPDF:src?.preferPDF!==false,large:src?.large===true,
       resultPage:draft ? draft.resultPage : data.review.context?.result_page ?? null,
       goResult,link,load,revert,conflict,recovery,recovered:draft?.recovered,saved:data.review};
-    const quote=el("p","“"+target.quote+"”","compact-quote");
+    const quote=el("p",target.statement || "“"+target.quote+"”","compact-quote");
     panel.replaceChildren(top,heading(target.name),quote,nav,tools,viewport,recovery,scope,vlabel,status,nlabel,note,actions,conflict,history);
     showPage(data);
     recoveryOptions(data.backups);

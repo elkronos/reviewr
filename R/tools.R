@@ -30,7 +30,9 @@ project_tools <- function(input, output, session, root, current) {
       } else {
         if (!identical(x$project,current())) stop("Reopen the selected review.")
         dir <- job_path(root,current())
-        if (x$op=="references") {
+        if (x$op=="manualPage") {
+          reply("manualPage",manual_page(dir,x$id,x$page))
+        } else if (x$op=="references") {
           reply("references",list(rows=reference_list(dir)))
         } else if (x$op=="reference") {
           reply("reference",reference_view(dir,x$id))

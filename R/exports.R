@@ -41,6 +41,13 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
                    quote=item$quote,result_page=row$context$result_page,
                    revision=if (is.null(row)) 0L else row$revision,saved_status=state,
                    status=if (current) state else "needs_investigation",draft_pending=item$id %in% pending)
+    if (!is.null(item$coding)) {
+      record$record_id <- item$record
+      record$statement <- item$statement
+      record$paper_id <- item$coding$paper
+      record$exercise <- item$coding$exercise
+      record$reading_order <- item$matched$layout
+    }
     if (isTRUE(include_notes)) record$notes <- row$notes
     evidence[[length(evidence)+1L]] <- record
   }
