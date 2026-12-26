@@ -28,6 +28,15 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS drafts (
       target TEXT NOT NULL, slot TEXT NOT NULL, token TEXT NOT NULL, body TEXT NOT NULL,
       PRIMARY KEY(target, slot));
+    CREATE TABLE IF NOT EXISTS reference_history(
+      source INTEGER NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
+      PRIMARY KEY(source,revision));
+    CREATE TABLE IF NOT EXISTS allowance(
+      id INTEGER PRIMARY KEY CHECK(id=1), cap INTEGER NOT NULL, revision INTEGER NOT NULL);
+    INSERT OR IGNORE INTO allowance VALUES(1,0,0);
+    CREATE TABLE IF NOT EXISTS reservations(
+      request TEXT PRIMARY KEY, purpose TEXT NOT NULL, amount INTEGER NOT NULL,
+      cost INTEGER, created TEXT NOT NULL, settled TEXT);
     CREATE TABLE IF NOT EXISTS conversation (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
     (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);")
@@ -79,7 +88,7 @@ validate_review <- function(claim, status, notes, revision, result_page) {
 }
 
 save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
-                        slot = NULL, recovered = NULL) {
+                        slot = NULL, recovered = NULL, restored_from = NULL) {
   if (!original_unchanged(dir, claim)) stop("The source changed. Start a new review before saving.")
   old <- get_review(dir, claim$id)
   # A client that predates result links must not erase one by updating a note.
@@ -88,7 +97,7 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
   cleanup <- draft_cleanup(claim$id, slot, recovered)
   if (old$revision > 0 && !identical(old$source_version, claim$hash))
     stop("The evidence has changed. Recheck the source.")
-  if (identical(old$status, status) && identical(old$notes, notes) &&
+  if (is.null(restored_from) && identical(old$status, status) && identical(old$notes, notes) &&
       identical(old$context$result_page, result_page) && old$revision > 0) {
     if (nzchar(cleanup)) sqlite(dir, cleanup)
     return(old)
@@ -96,9 +105,11 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
   if (!identical(as.numeric(revision), as.numeric(old$revision)))
     stop("Another window changed this review. Copy your note and reopen the citation to compare.")
   next_rev <- old$revision + 1L
-  row <- list(schema_version = 1L, project = basename(dir), kind = "claim",
+  row <- list(schema_version = 1L, project = basename(dir),
+              kind = if (identical(claim$kind,"finding")) "finding" else "claim",
               item_id = claim$id, status = status, notes = notes, revision = next_rev,
-              reason = "human", updated_at = stamp(), source_version = claim$hash,
+              reason = if (is.null(restored_from)) "human" else "restored", actor = "human",
+              restored_from = restored_from, updated_at = stamp(), source_version = claim$hash,
               context = list(document = claim$name, page = claim$page, quote = claim$quote,
                              result_page = result_page,
                              question = read_json(file.path(dir, "plan.json"))$question))

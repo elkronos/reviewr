@@ -30,14 +30,14 @@ part_hashes <- function(dir, files) {
   out
 }
 
-verify_database <- function(dir, project) {
-  if (trimws(sqlite(dir,"PRAGMA integrity_check;",TRUE)) != "ok")
+verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3")) {
+  if (trimws(sqlite(dir,"PRAGMA integrity_check;",TRUE,db)) != "ok")
     stop("The review database did not pass its integrity check.")
   sql <- paste0("SELECT count(*) FROM history WHERE json_extract(body,'$.project') IS NOT ",
     sql_text(project), " OR json_extract(body,'$.item_id') IS NOT target",
     " OR json_extract(body,'$.revision') IS NOT revision;")
-  if (trimws(sqlite(dir,sql,TRUE)) != "0") stop("Review history belongs to a different project.")
-  as.integer(trimws(sqlite(dir,"SELECT count(*) FROM history;",TRUE)))
+  if (trimws(sqlite(dir,sql,TRUE,db)) != "0") stop("Review history belongs to a different project.")
+  as.integer(trimws(sqlite(dir,"SELECT count(*) FROM history;",TRUE,db)))
 }
 
 verify_snapshot <- function(backup) {
@@ -100,10 +100,26 @@ list_backups <- function(root) {
   unname(rows[order(vapply(rows,function(r) r$created,""),decreasing=TRUE)])
 }
 
+# Keep a pre-upgrade database even when a project cannot provide a complete
+# backup. A database-only copy never appears in the restorable project list.
+preserve_reviews <- function(dir,plan) {
+  dest <- file.path(dir,"before-controls.sqlite3")
+  if (file.exists(dest)) {
+    verify_database(dir,plan$id,db=dest)
+    return(invisible(TRUE))
+  }
+  tmp <- tempfile(".before-controls-",dir)
+  on.exit(unlink(tmp))
+  sqlite(dir,paste0("VACUUM INTO ",sql_text(tmp),";"))
+  verify_database(dir,plan$id,db=tmp)
+  if (!file.rename(tmp,dest)) stop("Unable to preserve the earlier database.")
+}
+
 open_project <- function(dir) project_lock(dir, {
   plan <- check_plan(dir)
   status <- reconcile_job(dir)
-  if (plan$schema == 1L && status$state != "running") {
+  legacy <- plan$schema == 1L
+  if (legacy && status$state != "running") {
     if (!file.exists(file.path(dir,"reviews.sqlite3"))) init_reviews(dir)
     path <- snapshot_locked(dir,"upgrade")
     verify_steps(dir,plan,legacy=TRUE)
@@ -114,6 +130,13 @@ open_project <- function(dir) project_lock(dir, {
   if (plan$schema==2L && status$state!="running") {
     last <- verify_steps(dir,plan)
     if (status$state=="complete" && last!=5L) stop("The draft is incomplete. Restore a backup.")
+  }
+  if (!legacy && file.exists(file.path(dir,"reviews.sqlite3")) &&
+      trimws(sqlite(dir,"SELECT count(*) FROM sqlite_schema WHERE name='reference_history';",TRUE))=="0") {
+    if (status$state=="running" ||
+        !all(vapply(plan$papers,function(p) original_unchanged(dir,p),logical(1)))) {
+      preserve_reviews(dir,plan)
+    } else snapshot_locked(dir,"upgrade")
   }
   init_reviews(dir)
   invisible(TRUE)
@@ -138,10 +161,10 @@ restore_project <- function(backup, root, as_copy=FALSE) {
     plan$id <- id
     plan$restored_from <- meta$id
     plan$created <- stamp()
-    # Old projects can predate both optional tables.
+    # Old projects can predate optional tables.
     tables <- strsplit(sqlite(dir,"SELECT name FROM sqlite_schema WHERE type='table';",TRUE),
                        "\n",fixed=TRUE)[[1L]]
-    sql <- vapply(intersect(c("history","conversation","drafts"),tables),function(tbl)
+    sql <- vapply(intersect(c("history","conversation","drafts","reference_history"),tables),function(tbl)
       paste0("UPDATE ",tbl," SET body=json_set(body,'$.project',",sql_text(id),");"),"")
     sqlite(dir,paste0("BEGIN IMMEDIATE;",paste(sql,collapse=" "),"COMMIT;"))
   }

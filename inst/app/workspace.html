@@ -33,16 +33,20 @@
       <textarea id="question" maxlength="600" rows="3" placeholder="Ask a question about your papers…" required></textarea>
       <div id="filenames"></div>
       <div class="bar">
-        <button id="choose" type="button" class="quiet">+ Add papers</button>
+        <button id="choose" aria-describedby="limits" type="button" class="quiet">+ Add papers</button>
         <span class="spacer"></span>
         <button class="primary" id="plan" disabled>Preview plan →</button>
       </div>
     </form>
-    <p class="hint" id="limits">Up to 6 PDF or TXT files, 10 MB each. Text-based PDFs only.</p>
+    <details id="limits">
+      <summary>Up to 6 PDF or TXT files, 10 MB each</summary>
+      <p class="hint">Use a PDF with selectable text or a UTF-8 text file. Each file can contain up to 800,000 characters. PDFs can have up to 150 pages.</p>
+      <p class="hint">This preview copies each file, then reads its full text. These limits keep uploads, text processing and backups small in this early version.</p>
+    </details>
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9002" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9003" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>

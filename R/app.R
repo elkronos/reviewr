@@ -12,6 +12,7 @@ catalogue <- function(dir) {
   draft <- if (status$state == "complete") stage_data(dir, 5L) else NULL
   pending <- if (length(draft$claims))
     strsplit(sqlite(dir, "SELECT DISTINCT target FROM drafts;"), "\n", fixed = TRUE)[[1L]]
+  targets <- review_targets(dir, draft, pending, latest_references(dir))
   papers <- screen
   if (is.null(papers)) papers <- stage_data(dir, 2L)
   if (is.null(papers)) papers <- p$papers
@@ -25,22 +26,19 @@ catalogue <- function(dir) {
     manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
       paper[intersect(names(paper), c("name", "count", "decision", "reason", "page", "hits"))]
     }),
-    claims = lapply(draft$claims, function(claim) {
-      review <- get_review(dir, claim$id)
-      intact <- original_unchanged(dir, claim)
-      list(id = claim$id, quote = claim$quote, name = claim$name, page = claim$page,
-           count = claim$count, version = claim$hash, available = intact,
-           pending = claim$id %in% pending,
-           verdict = if (intact) review$status else "needs_investigation")
-    }))
+    claims = targets$claims, findings = targets$findings)
 }
 
 resolve_claim <- function(dir, key) {
-  claims <- stage_data(dir, 5L)$claims
-  found <- Filter(function(x) identical(x$id, key), claims)
-  if (length(found) != 1L || !identical(job_status(dir)$state, "complete"))
+  claims <- stage_data(dir,5L)$claims
+  if (!is.character(key) || length(key)!=1L || is.na(key) ||
+      !grepl("^(claim|finding)-[1-9][0-9]*$",key))
     stop("Reopen the current draft to select a citation.")
-  found[[1]]
+  kind <- sub("-.*","",key)
+  found <- Filter(function(x) identical(x$id,sub("^finding-","claim-",key)),claims)
+  if (length(found)!=1L || !identical(job_status(dir)$state,"complete"))
+    stop("Reopen the current draft to select a citation.")
+  as_target(found[[1]],kind)
 }
 
 source_view <- function(dir, claim, page, render_page = page_cache()) {
@@ -64,7 +62,7 @@ reviewr_server <- function(root, workers) {
     current <- shiny::reactiveVal(NULL)
     render_page <- page_cache()
     slot <- short_id()
-    project_tools(input,session,root,current)
+    project_tools(input,output,session,root,current)
     dispatch <- function(type, data) session$sendCustomMessage(type, data)
     message_user <- function(text) dispatch("problem", list(message = text))
     recent <- function() dispatch("recent", list(reviews = recent_plans(root)))
@@ -132,6 +130,15 @@ reviewr_server <- function(root, workers) {
             if (nzchar(cleanup)) sqlite(dir, cleanup)
             dispatch("discarded", list(project = current(), id = x$id, own = x$own,
               backups = draft_list(dir, claim)))
+          } else if (x$op == "history") {
+            claim <- resolve_claim(dir,x$id)
+            dispatch("history",list(project=current(),id=claim$id,rows=history_for(dir,claim$id)))
+          } else if (x$op == "restoreDecision") {
+            claim <- resolve_claim(dir,x$id)
+            row <- restore_decision(dir,claim,x$revision,x$prior)
+            exported <- tryCatch(publish_reviews(dir),error=function(e) FALSE)
+            dispatch("saved",list(project=current(),id=claim$id,review=row,exported=exported,
+                                  backups=draft_list(dir,claim)))
           } else if (x$op == "save") {
             claim <- resolve_claim(dir, x$id)
             row <- if (isTRUE(x$editLink)) {
@@ -145,7 +152,7 @@ reviewr_server <- function(root, workers) {
       }, error = function(e) {
         detail <- list(message = conditionMessage(e), op = x$op, id = x$id,
                        project = x$project, request = x$request)
-        if (identical(x$op, "save") && identical(current(), x$project)) {
+        if (x$op %in% c("save","restoreDecision") && identical(current(), x$project)) {
           detail$latest <- tryCatch({
             claim <- resolve_claim(job_path(root, current()), x$id)
             get_review(job_path(root, current()), claim$id)
@@ -185,10 +192,13 @@ reviewr_app <- function(root) {
     ),
     shiny::includeHTML(assets("app", "workspace.html")),
     shiny::tags$div(style = "display:none",
+      shiny::downloadLink("exportDownload","Download ZIP"),
       shiny::fileInput("papers", "Papers", multiple = TRUE, accept = c(".pdf", ".txt")),
       shiny::fileInput("legacyFile", "Import a reader database copy", accept = ".sqlite3"),
       shiny::fileInput("codingFile", "Read a saved coding result", accept = ".json")),
+    shiny::includeScript(assets("app", "controls.js")),
     shiny::includeScript(assets("app", "tools.js")),
+    shiny::includeScript(assets("app", "queue.js")),
     shiny::includeScript(assets("app", "reading.js")),
     shiny::includeScript(assets("app", "workflow.js")),
     shiny::includeScript(assets("app", "reviewr.js"))

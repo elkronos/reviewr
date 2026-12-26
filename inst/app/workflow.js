@@ -8,11 +8,12 @@ window.reviewrWorkflow = (() => {
     const n=job.papers.length;
     const included=job.papers.filter(p=>p.decision==="include").length;
     const pages=job.papers.reduce((sum,p)=>sum+p.count,0);
-    const count=job.claims.filter(c=>c.available && c.verdict!=="unreviewed").length;
+    const targets=window.reviewrQueue.items(job,place);
+    const count=targets.filter(c=>c.available && c.verdict!=="unreviewed").length;
     const metrics=[n+(n===1?" file":" files"),
       Number.isFinite(pages)?pages+(pages===1?" page":" pages"):"Page count pending",
       included+" of "+n+" matched",included+(included===1?" passage":" passages"),
-      count+" of "+job.claims.length+" reviewed"];
+      count+" of "+targets.length+" "+(place.kind==="finding"?"findings":"claims")+" reviewed"];
     const notes=["No API calls","Read local text",n-included+" for manual review","Checked wording","Human decisions"];
     const current=job.step===k+1;
     const ready=k<job.completed && (k!==4 || job.state==="complete");

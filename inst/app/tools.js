@@ -38,11 +38,11 @@ window.reviewrTools = options => {
     $("toolsBack").disabled=state;
     notice(message);
   }
-  function request(op,id) {
+  function request(op,id,fields={}) {
     if(pending) return;
     loading(true,op==="snapshot"?"Saving and verifying a local backup…":
       op==="restore"?"Verifying and restoring a new copy…":"Loading…");
-    Shiny.setInputValue("utility",{op,id,project:current()?.id},{priority:"event"});
+    Shiny.setInputValue("utility",{op,id,...fields,project:current()?.id},{priority:"event"});
   }
   function show(name,title,back=menu) {
     view=name;
@@ -54,10 +54,12 @@ window.reviewrTools = options => {
     $("toolsTitle").focus({preventScroll:true});
     notice("");
   }
+  const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
   function menu() {
     show("menu","Project tools",null);
     const job=current();
     if (job) content.append(el("p",job.question,"tool-question"));
+    if (job) controls.menu(job);
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
     if (job) content.append(row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
     content.append(row("Coding replay","Explore a two-attempt example or open a saved result.","coding",()=>request("coding")),
@@ -214,6 +216,6 @@ window.reviewrTools = options => {
     loading(false,"");
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);
-    else ({backups,restored,attempts,coding,archives,archive})[message.view](message.data);
+    else ({backups,restored,attempts,coding,archives,archive,...controls.views})[message.view](message.data);
   });
 };

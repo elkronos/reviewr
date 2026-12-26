@@ -95,6 +95,7 @@
     const id=target?.id;
     resetPanel();
     place.source=null;
+    refreshCoverage();
     if (id) place.draft.focus="open-"+id;
     reading.restoreDraft(place.draft.focus);
     reading.write();
@@ -110,7 +111,7 @@
       $("open-"+target.id)?.setAttribute("aria-current","true");
       reading.restoreSource(form,src);
     } else if (src) {
-      const claim=job.claims.find(c=>c.id===src.id);
+      const claim=items().find(c=>c.id===src.id);
       if (claim) citation(claim,src);
     } else if (job.state==="complete") reading.restoreDraft();
     else $("step-"+job.step)?.focus();
@@ -221,7 +222,7 @@
       if (target?.id===data.id && form) form.feedback.textContent="Draft save failed · Save review or copy your note";
     }
     if (data.op==="discard" && form && data.id===target?.id) lockForm(false);
-    if (data.op==="save" && form && data.id===target?.id && data.project===job?.id) {
+    if (["save","restoreDecision"].includes(data.op) && form && data.id===target?.id && data.project===job?.id) {
       lockForm(false);
       form.feedback.textContent="Save failed · Retry";
       if (data.latest && data.latest.revision!==form.revision) {
@@ -293,19 +294,84 @@
     badge.textContent=!c.available?"Source changed":unsaved?"Review pending":c.pending?"Draft available":verdict[c.verdict];
     badge.className="decision "+(unsaved?"needs_investigation":c.verdict);
   }
+  const queue=window.reviewrQueue;
+  const items=()=>queue.items(job,place);
+  const visible=()=>queue.visible(job,place);
+  function filterTo(filter) {
+    if (busy || incoming || target) return;
+    queue.filter(job,place,drafts,filter);
+    render();
+    $("filter").focus({preventScroll:true});
+    reading.write();
+  }
+  function chooseKind(kind) {
+    if (busy || incoming || kind===place.kind) return;
+    if (target) {
+      reading.captureSource(target,form);
+      const other=(kind==="finding"?job.findings:job.claims).find(c=>c.index===target.index);
+      if (other) citation(other,{...place.source,id:other.id,focus:"reviewType",revision:-1});
+      return;
+    }
+    place.kind=kind;
+    queue.filter(job,place,drafts,"all");
+    place.draft={};
+    render();
+    $("reviewKind").focus({preventScroll:true});
+    reading.write();
+  }
+  function kindSelect(id) {
+    const select=el("select");
+    select.id=id;
+    select.setAttribute("aria-label","Review target");
+    select.append(new Option("Claim support","claim"),new Option("Finding accuracy","finding"));
+    select.value=place.kind;
+    select.onchange=()=>{const kind=select.value;select.value=place.kind;chooseKind(kind);};
+    return select;
+  }
+  function refreshCoverage() {
+    if (!$("coverage") || !job || !place) return;
+    const info=queue.summary(job,place,drafts);
+    $("coverage").textContent=info.headline;
+    $("coverageDetail").textContent=info.detail;
+    const status=$("queueNotice");
+    status.hidden=place.filter==="all";
+    status.textContent=place.filter==="open" && !info.waiting?"No remaining items in this queue.":
+      visible().length+" in this list. Refresh to include the latest changes.";
+    for(const id of ["filter","reviewKind","refreshFilter"]) $(id).disabled=!!target;
+    const next=$("nextUnresolved");
+    next.hidden=!info.next || !!target;
+    next.onclick=()=>{if(info.next)citation(info.next);};
+  }
   function displayDraft(box) {
     box.append(heading("Evidence for your review"));
-    const missing = job.papers.filter(p => p.decision !== "include");
-    box.append(el("p",job.claims.length+(job.claims.length===1?" quoted passage":" quoted passages")+" · "+
-      missing.length+(missing.length===1?" source needs manual review":" sources need manual review"), "muted"));
+    const missing=job.papers.filter(p=>p.decision!=="include");
+    const coverage=el("details",null,"coverage");
+    const summary=el("summary");summary.id="coverage";
+    const detail=el("p",null,"muted");detail.id="coverageDetail";
+    const next=button("Open first unresolved",null,"quiet");
+    next.id="nextUnresolved";
+    coverage.append(summary,detail,next);
+    const filter=el("select");filter.id="filter";filter.setAttribute("aria-label","Filter review items");
+    for (const [value,label] of Object.entries(queue.filters)) filter.append(new Option(label,value));
+    filter.value=place.filter;
+    filter.onchange=()=>filterTo(filter.value);
+    const notice=el("small");notice.id="queueNotice";
+    const refresh=button("Refresh",()=>filterTo(place.filter),"quiet");refresh.id="refreshFilter";
+    refresh.hidden=place.filter==="all";
+    const bar=el("div",null,"bar queue-bar");
+    bar.append(kindSelect("reviewKind"),filter,refresh);
+    box.append(coverage,bar,notice);
+    const list=visible();
     if (!job.claims.length) {
       box.append(el("p","No matching passage was located. Try a question that uses the words in your source, or check the document manually.","lede"));
+    } else if (!list.length) {
+      box.append(el("p","No items match this filter.","lede"),button("Show all items",()=>filterTo("all"),"quiet"));
     }
-    job.claims.forEach((c,i)=>{
+    list.forEach((c,i)=>{
       const row=el("div",null,"claim");
-      const b=button(c.name+"  ·  p. "+c.page,()=>citation(c),"citation");
+      const b=button(c.label+"  ·  p. "+c.page,()=>citation(c),"citation");
       b.disabled=!c.available;
-      b.setAttribute("aria-label","Open claim "+(i+1)+", "+c.name+", page "+c.page);
+      b.setAttribute("aria-label","Open "+c.kind+" "+(i+1)+", "+c.name+", page "+c.page);
       b.setAttribute("aria-controls","companion");
       if (!selected && target?.id===c.id) b.setAttribute("aria-current","true");
       b.id="open-"+c.id;
@@ -317,6 +383,7 @@
       box.append(row);
       badgeFor(c);
     });
+    refreshCoverage();
     if (missing.length) {
       const details=el("details");
       details.id="excluded";details.open=!!place.draft.exclusions;
@@ -326,6 +393,16 @@
       box.append(details);
     }
   }
+  Shiny.addCustomMessageHandler("referenceLabels",data=>{
+    if (job?.id!==data.project) return;
+    for (const c of [...job.claims,...job.findings]) {
+      const p=data.rows.find(r=>r.index===c.index);
+      if (!p) continue;
+      c.label=p.label;
+      const b=$("open-"+c.id);
+      if (b) b.textContent=c.label+"  ·  p. "+c.page;
+    }
+  });
   function render() {
     const running=job.state==="running", done=job.state==="complete", planned=job.state==="planned";
     const i=selected || (done ? 5 : planned ? 1 : job.state==="paused" ? job.completed : job.step);
@@ -336,7 +413,7 @@
     const bar=$("controls");
     bar.replaceChildren();
     if (selected && i!==(done ? 5 : job.step))
-      bar.append(button(done?(place.source?"← Back to claim "+(job.claims.findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
+      bar.append(button(done?(place.source?"← Back to "+place.kind+" "+(visible().findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
     if (!done) {
       bar.append(el("span",planned?"No cost · "+job.papers.length+(job.papers.length===1?" source":" sources"):
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
@@ -355,6 +432,7 @@
   }
   Shiny.addCustomMessageHandler("job", data => {
     if (!Array.isArray(data.claims)) data.claims=[];
+    if (!Array.isArray(data.findings)) data.findings=[];
     const entering=job?.id!==data.id || !place;
     const noChange=!entering && JSON.stringify(job)===JSON.stringify(data);
     if (noChange) return;
@@ -373,7 +451,7 @@
       if (entering && selected) window.scrollTo(0,place.stepY);
       else if (entering && place.source) {
         restoring=true;
-        citation(job.claims.find(c=>c.id===place.source.id),place.source);
+        citation(items().find(c=>c.id===place.source.id),place.source);
       } else if (entering && keyReady()) reading.restoreDraft();
       else if (entering) window.scrollTo(0,0);
     }
@@ -514,6 +592,7 @@
     recovery.hidden=!rows.length || drafts.has(target.id);
     target.pending=!!rows.length;
     badgeFor(target);
+    refreshCoverage();
     if (recovery.hidden) return;
     recovery.append(el("strong","Unfinished review"),el("p","Your saved verdict stays in place until you save the review."));
     for (const row of rows) {
@@ -538,7 +617,7 @@
   }
   function lockForm(state) {
     busy=state;
-    for (const name of ["save","status","note","revert","link"]) form[name].disabled=state;
+    for (const name of ["save","status","note","revert","link","scope","undo"]) form[name].disabled=state;
   }
   function dirty() {
     form.recovery.hidden=true;
@@ -546,6 +625,9 @@
       resultPage:form.resultPage,recovered:form.recovered});
     form.feedback.textContent="Saving draft…";
     form.revert.hidden=false;
+    form.undo.hidden=true;
+    form.history.open=false;
+    refreshCoverage();
     badgeFor(target);
     remember();
   }
@@ -572,6 +654,9 @@
     clearTimeout(drafts.get(target.id)?.timer);
     drafts.delete(target.id);
     target.verdict=row.status;
+    target.noted=!!row.notes?.trim();
+    refreshCoverage();
+    refreshHistory();
     badgeFor(target);
     linkControls();
     workflow.render(job,5,inspect);
@@ -594,29 +679,74 @@
         form.feedback.textContent="Your edits are ready to save";
       }));
     box.hidden=false;
+    refreshHistory();
     box.focus();
   }
+  function openHistory() {
+    if (!target || !form || busy) return;
+    send("history",{id:target.id});
+  }
+  function restoreRevision(prior) {
+    if (!target || busy || incoming || drafts.has(target.id) || !form.conflict.hidden) return;
+    lockForm(true);
+    form.feedback.textContent="Restoring…";
+    send("restoreDecision",{id:target.id,revision:form.revision,prior});
+  }
+  function refreshHistory() {
+    if (!form || !target) return;
+    const editing=drafts.has(target.id) || !form.conflict.hidden;
+    form.undo.hidden=!form.revision || editing;
+    form.history.hidden=!form.revision;
+    if (form.history.open) openHistory();
+  }
+  Shiny.addCustomMessageHandler("history",data=>{
+    if (data.project!==job?.id || data.id!==target?.id || !form) return;
+    const body=form.historyRows;
+    body.replaceChildren();
+    for(const r of data.rows) {
+      const item=el("div",null,"decision-row");
+      item.append(el("strong","Revision "+r.revision+" · "+verdict[r.status]),
+        el("small",new Date(r.updated_at).toLocaleString()+
+          (r.reason==="restored"?" · Restored revision "+r.restored_from:" · Human review")),
+        el("p",r.notes||"No notes","stored-note"));
+      if (r.context.result_page) item.append(el("small","Linked result · p. "+r.context.result_page));
+      if (r.revision<form.revision && !drafts.has(target.id))
+        item.append(button("Restore this revision",()=>restoreRevision(r.revision),"quiet"));
+      body.append(item);
+    }
+  });
   function showSource(data,claim,src) {
     resetPanel();
+    if (place.kind!==claim.kind) {
+      place.kind=claim.kind;
+      queue.filter(job,place,drafts,"all");
+      place.draft.focus="open-"+claim.id;
+      render();
+    }
     target=claim;
+    target.verdict=data.review.status;
+    target.noted=!!data.review.notes?.trim();
     const panel=$("companion");
     panel.hidden=false;
     $("work").classList.add("split");
     $("open-"+target.id).setAttribute("aria-current","true");
     const close=button("← Back to draft",closeSource,"quiet");
     close.id="backToDraft";
-    const index=job.claims.indexOf(target);
+    const list=visible(), noun=target.kind;
+    const index=list.findIndex(c=>c.id===target.id);
+    const before=list.slice(0,index).reverse().find(c=>c.available);
+    const after=list.slice(index+1).find(c=>c.available);
     const claimBar=el("div",null,"claim-bar");
-    const previousClaim=button("‹",()=>citation(job.claims[index-1]));
-    const nextClaim=button("Next claim ›",()=>citation(job.claims[index+1]));
+    const previousClaim=button("‹",()=>citation(before));
+    const nextClaim=button("Next "+noun+" ›",()=>citation(after));
     previousClaim.id="previousClaim";
     nextClaim.id="nextClaim";
-    previousClaim.setAttribute("aria-label","Previous claim");
-    nextClaim.setAttribute("aria-label","Next claim");
-    previousClaim.disabled=!job.claims[index-1]?.available;
-    nextClaim.disabled=!job.claims[index+1]?.available;
-    claimBar.append(previousClaim,el("span","Claim "+(index+1)+" of "+job.claims.length),nextClaim);
-    claimBar.hidden=job.claims.length<2;
+    previousClaim.setAttribute("aria-label","Previous "+noun);
+    nextClaim.setAttribute("aria-label","Next "+noun);
+    previousClaim.disabled=!before?.available;
+    nextClaim.disabled=!after?.available;
+    claimBar.append(previousClaim,el("span",(noun==="claim"?"Claim ":"Finding ")+(index+1)+" of "+list.length),nextClaim);
+    claimBar.hidden=list.length<2;
     const top=el("div",null,"source-top");
     top.append(close,claimBar);
     const number=el("input");number.type="number";number.min=1;number.max=target.count;
@@ -683,16 +813,28 @@
     },"primary");
     save.id="save";
     const actions=el("div",null,"bar");actions.append(save,feedback,revert);
-    const vlabel=el("label","Does this passage support the draft?");vlabel.htmlFor=status.id;
+    const scope=kindSelect("reviewType");
+    scope.className="scope";
+    const vlabel=el("label",target.kind==="finding"?"Is this excerpt accurate in context?":"Does this passage support the draft?");
+    vlabel.htmlFor=status.id;
+    const undo=button("Undo last save",()=>restoreRevision(form.revision-1),"quiet");
+    undo.id="undo";
+    actions.append(undo);
+    const history=el("details",null,"review-history");
+    const historyRows=el("div");
+    history.id="versions";
+    history.append(el("summary","Review history"),historyRows);
+    history.ontoggle=()=>{if(history.isConnected&&history.open)openHistory();};
     const nlabel=el("label","Notes");nlabel.htmlFor=note.id;
-    form={page,number,prev,next,jump,save,status,note,feedback,revision:draft?.revision ?? data.review.revision,
+    form={scope,undo,history,historyRows,page,number,prev,next,jump,save,status,note,feedback,revision:draft?.revision ?? data.review.revision,
       viewport,overlay,mode,zoom,caption,preferPDF:src?.preferPDF!==false,large:src?.large===true,
       resultPage:draft ? draft.resultPage : data.review.context?.result_page ?? null,
       goResult,link,load,revert,conflict,recovery,recovered:draft?.recovered,saved:data.review};
     const quote=el("p","“"+target.quote+"”","compact-quote");
-    panel.replaceChildren(top,heading(target.name),quote,nav,tools,viewport,recovery,vlabel,status,nlabel,note,actions,conflict);
+    panel.replaceChildren(top,heading(target.name),quote,nav,tools,viewport,recovery,scope,vlabel,status,nlabel,note,actions,conflict,history);
     showPage(data);
     recoveryOptions(data.backups);
+    refreshHistory();
     if (src) reading.restoreSource(form,src);
     else {
       close.focus({preventScroll:true});

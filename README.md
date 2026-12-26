@@ -1,10 +1,10 @@
 # reviewr
 
-A local Shiny workspace for checking a draft against the papers behind it. The first three offline milestones in the [development plan](docs/PLAN.md) cover the scripted workflow, evidence viewer, project recovery and a read-only coding replay. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
+A local Shiny workspace for checking a draft against the papers behind it. The [development plan](docs/PLAN.md) covers both repositories. The current offline prototype includes the scripted workflow, evidence viewer, recovery, coding replay, independent reviews, citation corrections, local exports and a budget simulation. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
 
 ## Open the app
 
-On this Mac, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens reviewr in your browser and reuses the running version. It tries port 8776 first, then 8777 if another build is open. Finish saving in an older version before switching. Use just the current build for edits. To launch from a terminal instead, run the following from this directory.
+On this Mac, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens reviewr in your browser and reuses the running version. It tries port 8776 first, then 8777 and 8778 if other builds are open. Your browser remembers a separate reading position at each address. Finish saving in an older version before switching. Use just the current build for edits. To launch from a terminal instead, run the following from this directory.
 
 ```sh
 Rscript --vanilla run.R
@@ -22,13 +22,23 @@ The app uses R 4.1 or later, an installed harnessr package, the other packages i
 4. Go to the previous page and use **Go to quote** to return. Select **Text view** to read the extracted wording or **Enlarge** for a closer look at the PDF.
 5. Choose a verdict, enter a note such as “These are entrances. The same person can appear more than once.” and select **Save review**. **Back to draft** returns focus to the citation. Reopen it after a reload to check your saved decision.
 
+## Review claims and findings
+
+A paper can report the numbers correctly while the draft draws the wrong conclusion. Try this with Harbor.pdf. The counter recorded entries. It cannot tell you how many different people visited.
+
+- Select **Finding accuracy** below the page to judge the quoted result in context. Choose **Verified**, add a note and select **Save review**.
+- Switch to **Claim support** on the same page. Judge whether the draft uses that evidence correctly. Each choice has a separate verdict, note, linked page, recoverable draft and history. You can save a note with **Unreviewed**.
+- **Undo last save** records a new revision. **Review history** lets you read and restore earlier versions. Save or discard any unfinished edits first.
+- Choose **Back to draft**. Filter by **Needs review**, **Flagged**, **With notes** or **Verified**. **Needs review** includes pending drafts, unavailable sources and any item without a verified verdict. A filtered list keeps its members while you save. Select **Refresh** to update it. Switching review types starts a fresh list.
+- Expand the count above the list to see coverage for that type across the full draft. The count includes incorrect decisions. It measures review activity. Check the separate list of sources without a match.
+
 ## Follow the evidence without losing your place
 
 - **Expand workflow** shows the state and counts for each step. On a wide screen, zoom in for more detail and scroll sideways to pan. **Fit** returns to the overview. On a narrow screen, the same steps form a vertical list. Use the arrow keys to move between steps and Enter to inspect one.
 - **Back to claim** returns from a step to the page you were checking. **Back to draft** restores the selected words, scroll position and citation focus. Escape goes back one layer when you are outside an editing control. On small screens the selected sentence stays above the source.
 - **Previous claim** and **Next claim** change the cited passage. The arrows beside the page number move within the current file. You can type a page number.
-- For a result on another page, navigate there and choose **Link as result** followed by **Save review**. Use **View result** and **Go to quote** to compare them. For example, link page 1 of Harbor.pdf to keep the eight-week observation period with the figures quoted from page 2. Each claim can have one extra result page in its source. You choose that page.
-- Wait for **Draft saved** before leaving unfinished notes. Reopen the citation and choose **Restore draft** to continue. Only **Save review** commits a verdict and updates the export. If another window saved first, compare the notes. **Keep my edits** lets you revise your copy before saving. **Load saved review** keeps the other window's version.
+- For a result on another page, navigate there and choose **Link as result** followed by **Save review**. Use **View result** and **Go to quote** to compare them. For example, link page 1 of Harbor.pdf to keep the eight-week observation period with the figures quoted from page 2. Each decision can have one extra result page in its source. You choose that page.
+- Wait for **Draft saved** before leaving unfinished notes. Reopen the citation and choose **Restore draft** to continue. **Save review** commits the verdict and updates the local snapshot. If another window saved first, compare the notes. **Keep my edits** lets you revise your copy before saving. **Load saved review** keeps the other window's version.
 
 Navigation coordinates, item IDs and source version hashes are kept in local browser storage. Clearing it removes the stored positions. Decisions, notes and recoverable drafts stay in the project folder. A changed or missing source disables its citation until the original file is restored or a new review is started. Positions are approximate after screen size changes.
 
@@ -36,11 +46,19 @@ Navigation coordinates, item IDs and source version hashes are kept in local bro
 
 Choose **New review**, type a question, then select **Add papers**. Choose one to six files together. Each must be a PDF or UTF-8 text file of at most 10 MB and 800,000 characters. PDFs can contain up to 150 pages. **Preview plan** copies your files into a new project. **Start review** starts a separate worker. Stop and resume reuse completed stages.
 
+The six-file and 10 MB limits are conservative settings for this prototype. The browser uploads each batch, the project stores its own copies and the worker reads each document's full text. A backup copies those files again. These thresholds have not been benchmarked. The plan describes how to test larger batches.
+
 The worker selects at most one passage per paper by matching words from the question. It uses harnessr screening and extraction with scripted clients, checks the passage against its page, and assembles a draft of quotations. Read the context yourself. Keyword matching can miss evidence and cannot establish that a conclusion is true.
 
 The viewer renders one page at a time and keeps up to three rendered pages per session. Page numbers count from the first PDF page. A highlight requires a unique mapping to words on the page. Check **Text view** if the wording repeats or the layout prevents a reliable position. Scanned documents need a text layer. This version does not perform OCR.
 
 ## Project tools
+
+**Source details** lets you correct the title, authors, publication year, edition or DOI after the draft is ready. Reviewr uses the PDF title and author when available and leaves the year for you to check. Give a reason, preview the affected passages and save. The original file, screening outcome, page links and reviews stay unchanged. To reverse a correction, select **Use these values** in the history and preview a new correction.
+
+**Export evidence** creates a local folder and offers a ZIP. It includes source names, citation details, the question, quoted passages, page links, current decisions, review history, unresolved items and attempt summaries. Saved review notes and correction reasons are optional and off by default. Including them also includes older revisions. Unfinished text, chat, original files and raw logs stay out. Keep the bundle private.
+
+**Spending limits** is a simulation. The starting test limit is zero. Set a test limit, reserve a maximum for a review or chat and close the dialog. Reopen it and enter the final simulated cost. Both share one project limit. A pending cost blocks another reservation, even across a restart. A cost above the limit remains visible and blocks more requests. This exercise cannot authorize spending. All scripts still run offline.
 
 **Backups** saves a complete, private copy of the selected review inside `Backups` in the projects folder. Pause or stop a running job first. Wait for any pending note to show **Draft saved**. The backup includes source files, the database with notes and drafts, conversation, plan, completed steps and attempt records. The browser's reading position stays in that browser. Copy the whole backup folder to separate storage to protect against a lost drive.
 
@@ -52,7 +70,7 @@ To recover the original identity from trusted local storage into a clean project
 Rscript --vanilla dev/restore.R "/path/to/backup-folder" "/path/to/new-projects"
 ```
 
-The first time you open an idle project from an earlier reviewr release, the app makes a verified rollback backup before upgrading it. Close previous versions of the app before editing an upgraded project. Backups contain private files in plain text. Only use trusted local copies.
+The first time you open an intact, idle project from an earlier reviewr release, the app makes a verified rollback backup before upgrading it. For the upgrade from 0.0.1.9002, an active job or unavailable source allows only a verified database copy in `before-controls.sqlite3`. That file alone cannot restore the project. Close previous versions of the app before editing an upgraded project. Backups contain private files in plain text. Only use trusted local copies.
 
 **Run history** lists separate attempts, including stops, pauses and interruptions. The app records a launch before creating the worker. Reopening does not start another run. If the worker is gone, **Resume review** starts a new attempt and reuses verified steps. The same project cannot launch twice from the same action. A changed question, step output or missing checkpoint can block reuse. Restore a clean copy or create a new review. A new attempt can repeat the unfinished step.
 
@@ -77,15 +95,25 @@ root="$HOME/Documents/reviewr-projects"
 cat "$root/$(cat "$root/last")/reviews.jsonl"
 ```
 
+### Read a portable export
+
+Use the folder shown after **Create local export**, or unzip the download first. This example selects findings marked incorrect. The reader checks the six JSONL files against the counts and SHA-256 hashes in `manifest.json`. It runs without opening the application or editing the database.
+
+```sh
+Rscript --vanilla dev/read-export.R "$HOME/Documents/reviewr-projects/Exports/EXPORT_ID" kind=finding status=incorrect
+```
+
+Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all evidence. The reader also accepts `item_id=claim-1` and `source_version=HASH`. The exported snapshot stays fixed when the project changes. Create a new export to pick up later edits. A checksum checks for file changes relative to the manifest. Use bundles from trusted sources.
+
 ## Development and scope
 
 Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
 
 | Area | Current scope | Planned work |
 |---|---|---|
-| Evidence | Local sources, cited excerpts, verdicts and notes | Multiple citations, separate findings, cross-page matches and richer review queues |
+| Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Larger source sets, multiple citations and cross-page matches |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
 | Workflow | Expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
-| Writing and coding | Scripted step explanations and read-only coding replay | Live conversation with consent, tracked edits, metadata corrections and tested code proposals |
+| Writing and coding | Scripted step explanations and read-only coding replay | Live conversation with consent, tracked edits and tested code proposals |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

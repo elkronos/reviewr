@@ -23,7 +23,7 @@ fi
   node --version
   sqlite3 --version
   Rscript --vanilla -e 'print(R.version.string); print(R.version$platform)
-  for (p in c("harnessr","shiny","processx","ps","pdftools","png","jsonlite","digest","testthat"))
+  for (p in c("harnessr","shiny","processx","ps","pdftools","png","jsonlite","digest","zip","testthat"))
     cat(p,as.character(packageVersion(p)),"\n")'
 } >"$out/versions.txt"
 

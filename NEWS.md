@@ -1,3 +1,11 @@
+# reviewr 0.0.1.9003
+
+* Check finding accuracy separately from claim support on the same page. Filter the draft, see coverage and restore earlier decisions without deleting history.
+* Preview citation corrections and their affected passages. Keep the original source and every version.
+* Export a local evidence bundle with optional saved notes. Read it independently using `dev/read-export.R`.
+* Simulate shared review and chat costs offline. Keep pending costs through a restart.
+* Preserve the review database when upgrading a project from 0.0.1.9002 with a missing source. Keep the citation flagged until the original is restored.
+
 # reviewr 0.0.1.9002
 
 * Use Project tools to save verified backups, restore separate copies and inspect run attempts. Upgrade older reviewr projects with a rollback copy.

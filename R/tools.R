@@ -1,4 +1,15 @@
-project_tools <- function(input, session, root, current) {
+project_tools <- function(input, output, session, root, current) {
+  preview <- NULL
+  bundle <- NULL
+  output$exportDownload <- shiny::downloadHandler(
+    filename=function() "reviewr-evidence.zip",
+    content=function(file) {
+      if (is.null(bundle) || !identical(bundle$manifest$project,shiny::isolate(current())))
+        stop("Create an export for the current project first.")
+      files <- verify_bundle(bundle)
+      zip::zipr(file,files,root=bundle$folder,include_directories=FALSE)
+    })
+  shiny::outputOptions(output,"exportDownload",suspendWhenHidden=FALSE)
   reply <- function(view, payload) session$sendCustomMessage("utility",list(view=view,data=payload))
   problem <- function(e) reply("problem", list(message=conditionMessage(e)))
   shiny::observeEvent(input$utility, {
@@ -19,7 +30,33 @@ project_tools <- function(input, session, root, current) {
       } else {
         if (!identical(x$project,current())) stop("Reopen the selected review.")
         dir <- job_path(root,current())
-        if (x$op=="snapshot") {
+        if (x$op=="references") {
+          reply("references",list(rows=reference_list(dir)))
+        } else if (x$op=="reference") {
+          reply("reference",reference_view(dir,x$id))
+        } else if (x$op=="preview") {
+          proposal <- preview_reference(dir,x$id,x$revision,x$fields,x$reason)
+          preview <<- list(token=short_id(),proposal=proposal)
+          reply("preview",preview)
+        } else if (x$op=="correct") {
+          if (is.null(preview) || !identical(preview$token,x$id)) stop("Preview this correction again.")
+          result <- commit_reference(dir,preview$proposal)
+          preview <<- NULL
+          rows <- reference_list(dir)
+          session$sendCustomMessage("referenceLabels", list(project=current(),rows=rows))
+          reply("references",list(rows=rows,changed=result$file))
+        } else if (x$op=="export") {
+          bundle <<- export_bundle(dir,isTRUE(x$notes))
+          reply("exported",bundle$manifest)
+        } else if (x$op %in% c("allowance","cap","reserve","settle")) {
+          totals <- switch(x$op,
+            allowance=allowance_view(dir),
+            cap=set_allowance(dir,x$cents,x$revision),
+            reserve=reserve_cost(dir,x$id,x$purpose,x$cents,x$revision),
+            settle=settle_cost(dir,x$id,x$cents))
+          totals$nextId <- short_id()
+          reply("allowance",totals)
+        } else if (x$op=="snapshot") {
           path <- backup_project(dir)
           reply("backups",list(backups=list_backups(root),saved=basename(path)))
         } else if (x$op=="attempts") {
