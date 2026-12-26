@@ -16,7 +16,11 @@ patch_engine <- function() {
 
 patch_request <- function(pin,state) {
   cnd <- state$candidate
-  list(id=state$id,revision=state$revision,pin=state$pin,baseCommit=pin$base,baseTree=pin$tree,
+  # The completed attempt was not present when the request was recorded.
+  prior <- state$history
+  n <- length(prior)
+  if (n && identical(prior[[n]]$revision,state$revision)) prior <- prior[-n]
+  list(previous=patch_hash(as_json(prior)),id=state$id,revision=state$revision,pin=state$pin,baseCommit=pin$base,baseTree=pin$tree,
        contract=pin$contract,patch=cnd$hash,tree=cnd$tree,selected=cnd$selected,
        engine=patch_engine(),base=pin$sources,candidate=cnd$sources,
        inputs=lapply(pin$manifest$cases,function(r) r[c("id","file","fn","input")]))
@@ -41,9 +45,19 @@ patch_compare <- function(cases,result) {
     return(unavailable("Missing, duplicate or unexpected case IDs."))
   verdict <- function(row,expected) {
     value <- row[["value"]]
+    if (is.list(value) && identical(names(value),"number")) {
+      raw <- value[["number"]]
+      if (!is.character(raw) || length(raw)!=1L || !isTRUE(grepl(
+          "^-?[0-9]+([.][0-9]+)?(e[+-]?[0-9]+)?$",raw))) return("unavailable")
+      value <- as.numeric(raw)
+    }
     if (!identical(sort(names(row)),c("id","value")) || length(value)!=1L ||
         !(is.numeric(value) || is.logical(value)) || !is.finite(value)) return("unavailable")
     if (is.logical(value)==is.logical(expected) && value==expected) "pass" else "fail"
+  }
+  display <- function(row) {
+    value <- row[["value"]]
+    if (is.list(value)) value[["number"]] else value
   }
   rows <- lapply(seq_along(cases),function(i) {
     r <- cases[[i]]
@@ -55,7 +69,7 @@ patch_compare <- function(cases,result) {
       "unstable" else if ("unavailable" %in% c(before,after)) "unavailable" else
       if (after=="pass") if (before=="fail") "fixed" else "passed" else
         if (before=="pass") "new failure" else "existing failure"
-    list(id=r$id,before=before,after=after,base=b[["value"]],candidate=a[["value"]],
+    list(id=r$id,before=before,after=after,base=display(b),candidate=display(a),
          outcome=outcome,expectedBase=identical(before,r$base))
   })
   outcomes <- vapply(rows,function(r) r$outcome,"")

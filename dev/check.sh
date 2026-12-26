@@ -28,6 +28,7 @@ fi
 } >"$out/versions.txt"
 
 bash -n "Open reviewr.command"
+bash dev/check-launcher.sh
 for file in inst/app/*.js; do node --check "$file"; done
 release=$(awk '/^Version: / {print $2}' DESCRIPTION)
 grep -Fq "data-reviewr-build=\"$release\"" inst/app/workspace.html
@@ -44,6 +45,7 @@ Rscript --vanilla dev/check-cases.R dev/required-cases.txt \
 Rscript --vanilla dev/prepare-trial.R "$out/practice" 2>&1 | tee "$out/practice.log"
 Rscript --vanilla dev/restore.R "$out/practice/Backups/"* "$out/recovered" 2>&1 | tee "$out/restore.log"
 cmp "$out/practice/"*/plan.json "$out/recovered/"*/plan.json
+Rscript --vanilla dev/check-registration.R 2>&1 | tee "$out/registration.log"
 Rscript --vanilla dev/record-replay.R --check 2>&1 | tee "$out/replay.log"
 Rscript --vanilla dev/measure-import.R 2>&1 | tee "$out/import.log"
 QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"

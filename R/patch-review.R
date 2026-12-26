@@ -94,6 +94,8 @@ patch_start <- function(dir,pin,state) {
 patch_certify <- function(dir,pin,state) {
   if (!identical(state$status,"passed") || !identical(state$revision,state$attempt$revision))
     stop("Only the current checked version can be approved.")
+  if (!length(state$history) || !identical(state$attempt,state$history[[length(state$history)]]))
+    stop("Incomplete check history. Run the checks again.")
   candidate <- patch_rebuild(pin,state)
   verdict <- patch_evidence(dir,pin,state)
   if (!identical(verdict$status,"passed") || !identical(verdict,state$attempt$verdict))
@@ -146,8 +148,7 @@ patch_change <- function(dir,op,revision,fields=list()) patch_lock(dir,revision,
 
 # Approval records a decision only. A download separately rebuilds the tree,
 # verifies the old receipt and emits precisely the tested UTF-8 bytes.
-patch_download <- function(dir,revision,file) patch_lock(dir,revision,{
-  x <- patch_read(dir)
+patch_approved <- function(dir,revision,x) {
   s <- x$state
   decision <- s$decision
   if (!identical(s$revision,revision) || !identical(s$status,"approved") ||
@@ -156,7 +157,11 @@ patch_download <- function(dir,revision,file) patch_lock(dir,revision,{
       !identical(decision$tree,s$candidate$tree)) stop("Approve the current patch before downloading.")
   s$revision <- decision$revision
   s$status <- "passed"
-  candidate <- patch_certify(dir,x$pin,s)
+  patch_certify(dir,x$pin,s)
+}
+
+patch_download <- function(dir,revision,file) patch_lock(dir,revision,{
+  candidate <- patch_approved(dir,revision,patch_read(dir))
   writeBin(charToRaw(enc2utf8(candidate$patch)),file)
   if (!identical(file_hash(file),candidate$hash)) stop("The download differs from the checked patch.")
   invisible(TRUE)
@@ -166,8 +171,16 @@ patch_view <- function(dir) project_lock(dir,{
   x <- patch_read(dir)
   s <- patch_finish(dir,x$pin,x$state)
   p <- x$pin
-  if (s$status=="passed") {
-    valid <- tryCatch(identical(patch_evidence(dir,p,s),s$attempt$verdict),error=function(e) FALSE)
+  if (s$status=="approved") {
+    ok <- tryCatch({patch_approved(dir,s$revision,x);TRUE},error=function(e) FALSE)
+    if (!ok) {
+      s$status <- "incomplete"
+      s$attempt$verdict <- list(status="incomplete",
+        message="Evidence for this approval changed. Download blocked. Restore the original records or register a new task.",
+        rows=list())
+    }
+  } else if (s$status=="passed") {
+    valid <- tryCatch({patch_certify(dir,p,s);TRUE},error=function(e) FALSE)
     if (!valid) {
       s$status <- "incomplete"
       s$attempt$verdict <- list(status="incomplete",message="The check evidence changed. Run the checks again.",rows=list())

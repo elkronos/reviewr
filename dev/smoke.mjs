@@ -688,7 +688,27 @@ try{
   await click("#tools");await click("#patches");await click('[id^="task-"]');
   await click("#reviewPatch");await click("#cancelApproval");
   assert(!await js('document.querySelector("#downloadPatch")'));
-  await click("#reviewPatch");await screenshot("patch-approval");await click("#approvePatch");
+  // A second window alters the selection while the approval sheet is open.
+  await click("#reviewPatch");await screenshot("patch-approval");
+  const firstReview=sessionId;
+  sessionId=undefined;
+  const otherReview=await call("Target.createTarget",{url:"about:blank"});
+  sessionId=(await call("Target.attachToTarget",{targetId:otherReview.targetId,flatten:true})).sessionId;
+  await call("Runtime.enable");await call("Page.enable");await call("Page.navigate",{url});
+  await until('window.Shiny?.shinyapp?.isConnected() && !document.getElementById("project").hidden');
+  await click("#tools");await click("#patches");await click('[id^="task-"]');
+  await click("#patch-h2");
+  await until('document.getElementById("patchStatus")?.textContent==="Not checked"');
+  sessionId=undefined;
+  await call("Target.closeTarget",{targetId:otherReview.targetId});
+  sessionId=firstReview;
+  await click("#approvePatch");
+  await until('document.getElementById("toolsMsg").textContent.includes("another window")');
+  assert(!await js('document.querySelector("#downloadPatch")'));
+  await click("#toolsDone");await click("#tools");await click("#patches");await click('[id^="task-"]');
+  await click("#patch-h2");
+  await until('!document.querySelector("#toolsContent").inert && document.getElementById("patch-h1").disabled');
+  await click("#checkPatch");await click("#reviewPatch");await click("#approvePatch");
   await until('document.querySelector("#downloadPatch")');
   const delivered=await js('fetch(document.querySelector("#patchDownload").href).then(r=>r.text())');
   assert(delivered.includes("+f <- function(x) x + 1") && !delivered.includes("b.R"));
@@ -697,7 +717,7 @@ try{
   await until('document.querySelector("#downloadPatch")');
   assert.equal(await js('fetch(document.querySelector("#patchDownload").href).then(r=>r.text())'),delivered);
   await click("#toolsDone");
-  console.log("PASS  isolated comparison, equal totals, partial selection, explicit approval and exact patch after reopen");
+  console.log("PASS  isolated comparison, equal totals, stale approval, partial selection and exact patch after reopen");
   assert.deepEqual(errors,[]);
   console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");

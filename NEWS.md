@@ -2,6 +2,7 @@
 
 * Review Git patches for scalar R functions from Project tools. Keep the original checkout untouched and select individual changes.
 * Compare independent case results twice in fresh restricted processes. Catch swapped failures, preserve retries and require explicit approval for an exact patch download.
+* Retain numerical precision across checks. Verify patch coordinates, file identities and prior results before delivery. Find the current build when older app sessions occupy the original ports.
 
 # reviewr 0.0.1.9008
 

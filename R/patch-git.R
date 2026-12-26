@@ -42,6 +42,11 @@ patch_contract <- function(manifest) {
         !(scalar(r[["input"]]) || identical(r[["input"]],"NA")) ||
         !identical(sort(names(r)),sort(c("id","label","file","fn","input","expected","base"))))
       stop("Check case IDs, R source names, scalar values and expected base outcomes.")
+    for (key in c("input","expected")) {
+      value <- r[[key]]
+      if (is.numeric(value) && !isTRUE(value==jsonlite::fromJSON(as_json(value))))
+        stop("This case would lose precision in the saved manifest. Use an exact numeric value.")
+    }
     r$id
   },"")
   if (anyDuplicated(ids) || anyDuplicated(names(manifest)) ||
@@ -68,7 +73,11 @@ patch_split <- function(text) {
     check(grepl("^R/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]R$",file) &&
           identical(part[1],paste0("diff --git a/",file," b/",file)) && !file %in% files)
     files <- c(files,file)
-    if (grepl("^index [a-f0-9]+[.][.][a-f0-9]+ 100644$",part[2])) part <- part[-2]
+    blobs <- NULL
+    if (grepl("^index [a-f0-9]{4,40}[.][.][a-f0-9]{4,40} 100644$",part[2])) {
+      blobs <- strsplit(sub(" 100644$","",substring(part[2],7L)),"..",fixed=TRUE)[[1L]]
+      part <- part[-2]
+    }
     check(identical(part[2:3],c(paste0("--- a/",file),paste0("+++ b/",file))))
     offsets <- which(startsWith(part,"@@ "))
     check(length(offsets)>0L && offsets[1]==4L)
@@ -76,12 +85,48 @@ patch_split <- function(text) {
       h <- part[offsets[j]:(c(offsets,length(part)+1L)[j+1L]-1L)]
       check(length(h)>1L && grepl("^@@ -[0-9]+(,[0-9]+)? [+][0-9]+(,[0-9]+)? @@",h[1]) &&
             all(grepl("^[ +\\-]",h[-1],perl=TRUE)) && any(grepl("^[+-]",h[-1])))
-      chunks <- append(chunks,list(list(id=paste0("h",length(chunks)+1L),file=file,
+      chunks <- append(chunks,list(list(id=paste0("h",length(chunks)+1L),file=file,blobs=as.list(blobs),
                                         text=paste0(paste(h,collapse="\n"),"\n"))))
     }
   }
   check(length(chunks)<=100L)
   chunks
+}
+
+# Git apply can relocate a hunk to matching text at a different offset.
+# Reconstruct it at its declared original lines, then use Git to produce
+# and independently replay the final diff for the selected subset.
+patch_lines <- function(source,hunks,complete) {
+  lines <- strsplit(source,"\n",fixed=TRUE)[[1L]]
+  taken <- 0L
+  shift <- 0L
+  out <- character()
+  for (h in hunks) {
+    raw <- strsplit(h$text,"\n",fixed=TRUE)[[1L]]
+    header <- strsplit(raw[1]," ",fixed=TRUE)[[1L]]
+    span <- function(field) {
+      parts <- as.numeric(strsplit(substring(field,2L),",",fixed=TRUE)[[1]])
+      n <- if (length(parts)>1L) parts[2] else 1
+      list(start=parts[1]-as.integer(n>0),size=n)
+    }
+    a <- span(header[2])
+    b <- span(header[3])
+    body <- raw[-1]
+    old <- substring(body[!startsWith(body,"+")],2L)
+    new <- substring(body[!startsWith(body,"-")],2L)
+    if (!isTRUE(a$start>=taken && a$start+a$size<=length(lines) &&
+                length(old)==a$size && length(new)==b$size &&
+                (!complete || b$start==a$start+shift) &&
+                identical(lines[a$start+seq_along(old)],old)))
+      stop("Hunk coordinates or contents differ from the pinned source.")
+    if (a$start>taken) out <- c(out,lines[(taken+1):a$start])
+    out <- c(out,new)
+    taken <- a$start+a$size
+    shift <- shift+b$size-a$size
+  }
+  if (taken<length(lines)) out <- c(out,lines[(taken+1):length(lines)])
+  if (!length(out)) stop("A selected file would be empty.")
+  paste0(paste(out,collapse="\n"),"\n")
 }
 
 patch_index <- function(pin,selected) {
@@ -91,11 +136,6 @@ patch_index <- function(pin,selected) {
       !identical(ids[ids %in% selected],selected)) stop("Select one or more current changes in order.")
   chosen <- hunks[ids %in% selected]
   changes <- unique(vapply(chosen,function(h) h$file,""))
-  patch <- paste(vapply(changes,function(file) {
-    body <- vapply(Filter(function(h) h$file==file,chosen),function(h) h$text,"")
-    paste0("diff --git a/",file," b/",file,"\n--- a/",file,"\n+++ b/",file,"\n",
-           paste(body,collapse=""))
-  },""),collapse="")
   sandbox <- private_dir(tempfile())
   on.exit(unlink(sandbox,recursive=TRUE))
   git <- function(...) patch_git(sandbox,...)
@@ -108,16 +148,32 @@ patch_index <- function(pin,selected) {
     entry <- paste0("100644 blob ",oid,"\t",file,"\n")
     if (!grepl(entry,pin$index,fixed=TRUE)) stop("The selected source differs from its pinned blob.")
   }
-  git(c("apply","--cached","--whitespace=nowarn","-"),patch)
+  source <- pin$sources
+  for (file in changes) {
+    pieces <- Filter(function(h) h$file==file,chosen)
+    complete <- length(pieces)==sum(vapply(hunks,function(h) h$file==file,logical(1)))
+    next_text <- patch_lines(source[[file]],pieces,complete)
+    blobs <- pieces[[1]]$blobs
+    oid <- trimws(git(c("hash-object","-w","--stdin"),next_text))
+    if (length(blobs)) {
+      old <- trimws(git(c("hash-object","--stdin"),source[[file]]))
+      if (!startsWith(old,blobs[[1]]) || (complete && !startsWith(oid,blobs[[2]])))
+        stop("Patch blob identifiers differ from the pinned files.")
+    }
+    git(c("update-index","--cacheinfo",paste("100644",oid,file,sep=",")))
+    source[[file]] <- next_text
+  }
   diff <- function(extra) git(c("diff","--cached","--no-ext-diff","--no-textconv","--no-renames",
                                 extra,pin$tree,"--"))
   touched <- strsplit(diff("--name-only"),"\n",fixed=TRUE)[[1]]
   if (!setequal(touched,changes)) stop("The resulting files differ from the selection.")
-  source <- pin$sources
-  for (file in changes) source[[file]] <- git(c("show",paste0(":",file)))
+  expected <- tree()
   final <- diff("--full-index")
   if (!length(patch_split(final))) stop("The candidate is empty.")
-  list(selected=as.list(selected),tree=tree(),patch=final,hash=patch_hash(final),sources=source)
+  git(c("update-index","--index-info"),pin$index)
+  git(c("apply","--cached","--whitespace=nowarn","-"),final)
+  if (!identical(tree(),expected)) stop("Patch replay produced a different tree.")
+  list(selected=as.list(selected),tree=expected,patch=final,hash=patch_hash(final),sources=source)
 }
 
 register_patch <- function(root,repo,ref,manifest,patch,example=FALSE) {

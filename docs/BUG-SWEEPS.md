@@ -87,3 +87,19 @@ The owner reported a successful gate 4 walkthrough and chose an offline trial. T
 **Verification.** [RV56 to RV59](../tests/testthat/test-context-sweep.R) produced 18 failing assertions on the candidate. The [browser test](../dev/smoke.mjs) reproduced the reselected excerpts separately. The corrected version passed 672 assertions across 60 cases, retaining all 634 prior assertions in their original cases. Full checks include the package build, local replay, backup and restore, 100-source import and browser walkthrough.
 
 **Limits.** Number matching and wording rules cannot establish source support or preserve meaning automatically. The outline is a template. Unsent questions last only in the current tab and version. The checks cover the offline build on this Mac. Provider calls, spending and editing running workflows remain disabled.
+
+## 26 December 2026 · Gate 8 · Independent checks and patch delivery
+
+**Scope.** Candidate `6a35343` passed 731 assertions in 64 cases. [RV61 to RV64](../tests/testthat/test-patch.R) cover changed case membership despite equal totals, expected failures, missing and unstable cases, staged and uncommitted work, stale decisions, stopped checks and exact downloads. The sweep revisited the earlier reader's stale writes, previous sweeps, harnessr's [error register](../../harnessr/_plan/analysis/ERROR-REGISTER.csv) and the distinction between an aggregate run status and independent evidence.
+
+| Risk | Reproduction and retained check |
+|---|---|
+| Numeric precision, E86 to E88 | A return value just above 1 was rounded to 1 on its way to the independent comparison. That candidate passed incorrectly. RV65 retains 17 significant digits and checks that lossy manifest values are refused. |
+| Wrong source, E01, E19, E32 and E54 | The first version discarded the patch's blob IDs. Git could relocate identical text from a different line. RV66 verifies both supplied blob IDs and hunk ranges. RV68 omits a prior insertion and verifies the selected hunk against its original coordinates. Replaying the delivered diff in a separate index must yield the same tree. |
+| Missing or stale evidence, E71, E75, E89 and E91 | A deleted history could leave a download enabled. Changed results blocked delivery but still appeared approved. RV67 checks the current attempt, its predecessor history and saved results on reopen and download. The browser changes a selection in a second window while approval is open in the first. A fresh check is required even after returning to identical bytes. |
+| Isolation and test coverage | RV69 blocks an unsupported call and a changed file with an untested function. The [registration check](../dev/check-registration.R) exercises the local command, refuses a contract in the checkout and checks the original index afterward. |
+| Multiple local builds | Four older listeners left no port for this build. The [launcher check](../dev/check-launcher.sh) substitutes local test responses and verifies that the launcher finds and reuses the new build without stopping earlier sessions. |
+
+**Verification.** The first [sweep cases](../tests/testthat/test-patch-sweep.R) produced 11 failing assertions on the pinned candidate. The final suite passed 758 assertions in 69 cases, retaining all 731 prior assertions. The browser checks cover desktop and narrow views, closing during a check, interrupted approval, two windows and byte-for-byte delivery after reopening. All projects were disposable. The full checks also covered the package build, scripted harnessr replay, a 100-source import, the reader, writing, settings, export and restore.
+
+**Limits.** The tested runner is for trusted local registration and the documented scalar R subset on this Mac. The restricted processes use the macOS sandbox and evaluate only validated expressions. This does not certify a general repository, package build or arbitrary test command. No model, externally hosted service, branch update or push was used.

@@ -34,7 +34,8 @@ execute <- function(side) {
   lapply(lines,function(line) {
     x <- strsplit(line,"\t",fixed=TRUE)[[1L]]
     if (length(x)!=2L) stop("output")
-    value <- switch(x[2], "true"=TRUE, "false"=FALSE,"error"="error",as.numeric(x[2]))
+    # Preserve all 17 significant digits. The JSON writer rounds doubles.
+    value <- switch(x[2], "true"=TRUE, "false"=FALSE,"error"="error",list(number=x[2]))
     list(id=x[1],value=value)
   })
 }

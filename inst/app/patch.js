@@ -12,7 +12,8 @@ window.reviewrPatch=options=>{
     return box;
   }
   const short=hash=>hash.slice(0,10);
-  const value=x=>x==null?"Unavailable":String(x);
+  const value=x=>x==null || x==="error"?"Unavailable":
+    typeof x==="string" && Number.isFinite(Number(x))?String(Number(x)):String(x);
   function patches(data) {
     show("patches","Review a patch");
     content.append(el("p","Check a saved proposal against a pinned Git revision. Only an approved patch can be downloaded. Your checkout stays untouched.","muted"));

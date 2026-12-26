@@ -62,3 +62,8 @@ RV61 test-patch.R 18
 RV62 test-patch.R 22
 RV63 test-patch.R 12
 RV64 test-patch.R 7
+RV65 test-patch-sweep.R 5
+RV66 test-patch-sweep.R 4
+RV67 test-patch-sweep.R 10
+RV68 test-patch-sweep.R 4
+RV69 test-patch-sweep.R 4
