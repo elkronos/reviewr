@@ -22,6 +22,7 @@ check_plan <- function(dir, plan = read_json(file.path(dir, "plan.json"))) {
         !isTRUE(grepl("^[a-f0-9]{64}$", doc$hash)))
       stop("The source list is inconsistent.")
   }
+  check_settings(plan)
   plan
 }
 
@@ -57,6 +58,10 @@ verify_steps <- function(dir, plan, legacy = FALSE) {
   identity <- file.path(dir,"recipe.json")
   recipe <- list(version=1L,engine=plan$engine,manual=isTRUE(plan$manual),
                  question=plan$question,papers=plan$papers)
+  if (!is.null(plan[["settings"]])) {
+    recipe$settings <- plan$settings
+    recipe$settings_history <- plan$settings_history
+  }
   if (file.exists(identity)) {
     if (!identical(read_json(identity),recipe))
       stop("The question, workflow or input list has changed. Create a new project.")
@@ -136,7 +141,7 @@ attempt_history <- function(dir) {
                     decreasing=TRUE)])
 }
 
-start_worker <- function(dir, manual = NULL, expected = NULL) project_lock(dir, {
+start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) project_lock(dir, {
   plan <- check_plan(dir)
   old <- reconcile_job(dir)
   actual <- if (old$state == "planned") "planned" else old$attempt
@@ -145,7 +150,11 @@ start_worker <- function(dir, manual = NULL, expected = NULL) project_lock(dir, 
   if (!old$state %in% c("planned","paused","stopped","failed","interrupted"))
     stop("This review is already running or finished.")
   if (plan$schema != 2L) stop("Reopen this project to upgrade it before starting.")
+  if (!is.null(version) && !identical(file_hash(file.path(dir,"plan.json")),version))
+    stop("Settings changed. Reopen the plan before starting.")
   if (old$state == "planned" && !is.null(manual)) {
+    if (!is.null(plan[["settings"]]) && !identical(plan$manual,manual))
+      stop("Use a settings preview to change this plan.")
     plan$manual <- isTRUE(manual)
     write_json(file.path(dir,"plan.json"),plan)
   }

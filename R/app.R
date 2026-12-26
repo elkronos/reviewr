@@ -25,7 +25,7 @@ catalogue <- function(dir) {
     restored = !is.null(p$restored_from), message = status$message, completed = 1L + sum(complete),
     stopping = identical(status$state, "running") &&
       file.exists(file.path(dir, status$attempt, "requested")),
-    manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
+    settings = workflow_info(dir,p), manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
       paper[intersect(names(paper), c("index", "name", "count", "decision", "reason", "page", "hits"))]
     }),
     manuscript=if (status$state=="complete") writing_read(dir),
@@ -67,6 +67,7 @@ reviewr_server <- function(root, workers) {
     slot <- short_id()
     project_tools(input,output,session,root,current)
     writing_server(input,output,session,root,current)
+    context_server(input,session,root,current)
     dispatch <- function(type, data) session$sendCustomMessage(type, data)
     message_user <- function(text) dispatch("problem", list(message = text))
     recent <- function() dispatch("recent", list(reviews = recent_plans(root)))
@@ -127,7 +128,8 @@ reviewr_server <- function(root, workers) {
           if (!identical(x$project, current())) stop("This review has changed. Reopen it.")
           dir <- job_path(root, current())
           if (x$op == "run") {
-            workers[[current()]] <- start_worker(dir, manual=x$manual, expected=x$expected)
+            if (is.null(x[["version"]])) stop("Reopen the plan to confirm the settings.")
+            workers[[current()]] <- start_worker(dir, expected=x$expected,version=x[["version"]])
             tick(tick() + 1L)
             dispatch("job", catalogue(dir))
           } else if (x$op == "stop") {
@@ -211,7 +213,8 @@ reviewr_app <- function(root) {
       shiny::tags$title("reviewr | Evidence workspace"),
       shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
       shiny::includeCSS(assets("app", "reviewr.css")),
-      shiny::includeCSS(assets("app", "writing.css"))
+      shiny::includeCSS(assets("app", "writing.css")),
+      shiny::includeCSS(assets("app", "context.css"))
     ),
     shiny::includeHTML(assets("app", "workspace.html")),
     shiny::tags$div(style = "display:none",
@@ -226,6 +229,7 @@ reviewr_app <- function(root) {
     shiny::includeScript(assets("app", "reading.js")),
     shiny::includeScript(assets("app", "workflow.js")),
     shiny::includeScript(assets("app", "intake.js")),
+    shiny::includeScript(assets("app", "context.js")),
     shiny::includeScript(assets("app", "writing.js")),
     shiny::includeScript(assets("app", "reviewr.js"))
   )

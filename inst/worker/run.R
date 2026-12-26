@@ -119,6 +119,12 @@ run_stage <- function(k, plan) {
       return(doc)
     }
     picked <- choose(read(paste0("pages-", doc$index, ".json")), plan$question)
+    minimum <- plan[["settings"]][["minimum"]]
+    if (!is.null(minimum) && picked$hits<minimum && minimum>1L) {
+      doc$decision <- "unclear"
+      doc$reason <- paste("Best sentence matched",picked$hits,"of",minimum,"required words. Review manually.")
+      return(doc)
+    }
     if (!picked$hits) {
       doc$decision <- "unclear"
       doc$reason <- if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
@@ -193,7 +199,11 @@ main <- function() {
     if (!file.rename(temp,file.path(dir,receipt))) stop("Cannot finish this step.")
     hr_progress(labels[[k]], event = "end")
     check_stop()
-    if (k < 5L && isTRUE(plan$manual)) return(k)
+    if (k < 5L) {
+      override <- plan[["settings"]][[c("gather","screen","extract")[k-1L]]]
+      pause <- if (is.null(override) || override=="inherit") isTRUE(plan$manual) else override=="pause"
+      if (pause) return(k)
+    }
   }
   check_stop()
   NULL

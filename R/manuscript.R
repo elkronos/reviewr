@@ -89,6 +89,8 @@ writing_link <- function(dir,key,span,id=short_id()) {
 writing_change <- function(dir,old,x) {
   action <- x[["action"]]
   doc <- old$doc
+  local <- identical(action,"fromDiscussion")
+  if (local) x <- discussion_proposal(dir,old,x[["turn"]])
   focus <- x[["block"]]
   detail <- list()
   if (action=="recover") {
@@ -173,7 +175,8 @@ writing_change <- function(dir,old,x) {
         r
       })
       detail$link <- link
-    } else if (action=="propose") {
+    } else if (action=="propose" || local) {
+      if (local) detail$turn <- x$turn
       changes <- x[["changes"]]
       if (!is.list(changes) || !length(changes)) stop("Make a change to suggest.")
       reason <- writing_text(x[["reason"]])
@@ -192,8 +195,8 @@ writing_change <- function(dir,old,x) {
             identical(span$before,value)) stop("Check the proposed text and ranges.")
         last <- span$to
         item <- c(span,list(id=short_id(),group=group,block=focus,after=value,
-          reason=reason,basis=old$revision,author="human",conflict=FALSE,
-          evidence=block$links))
+          reason=reason,basis=old$revision,author=if (local) "local rules" else "human",
+          conflict=FALSE,evidence=if (local) x$evidence else block$links))
         doc$pending <- append(doc$pending,list(item))
       }
       detail$group <- group
@@ -201,7 +204,7 @@ writing_change <- function(dir,old,x) {
   }
   if (identical(doc,old$doc)) stop("No change to save.")
   list(project=basename(dir),revision=old$revision+1L,action=action,block=focus,
-       actor="human",created=stamp(),detail=detail,doc=doc)
+       actor=if (local) "local rules" else "human",created=stamp(),detail=detail,doc=doc)
 }
 
 writing_save <- function(dir,x) project_lock(dir,{

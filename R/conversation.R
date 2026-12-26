@@ -28,6 +28,8 @@ ask_step <- function(dir, step, prompt) {
               matched, if (matched == 1) "" else "s"),
       sprintf("The draft shows %d quoted passage%s. It makes no synthesis or statistical comparison. Your notes and verdicts stay attached to each passage.",
               length(job$claims), if (length(job$claims) == 1) "" else "s"))
+    if (step==3L && job$settings$values$minimum>1L)
+      answer <- step_reply(step_context(dir,3L))
     if (job$coded && step==1L)
       answer <- "The worker will look for each supplied claim and finding on its cited page. The entire check runs locally."
     if (job$coded && step==4L)

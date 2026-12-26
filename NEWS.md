@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9008
+
+* Preview workflow pauses, per-step overrides and a word threshold for uncoded sources. Save revisions before starting. Resuming uses the same settings.
+* Ask local questions about a step or paragraph. Choose excerpts, compare figures and send proposed wording to tracked changes for individual decisions. No external calls are enabled.
+
 # reviewr 0.0.1.9007
 
 * Write a manuscript beside the evidence in a completed review. Attach multiple sources to selected text, return to the cursor and follow each citation back to the manuscript.

@@ -28,6 +28,12 @@
   <p id="writeError" role="alert" class="writing-warning" hidden></p>
   <div id="writeBody"></div>
 </dialog>
+<dialog id="contextDialog" aria-labelledby="contextTitle">
+  <div class="bar"><h2 id="contextTitle" tabindex="-1"></h2><span class="spacer"></span>
+    <button id="contextClose" class="quiet">Close ×</button></div>
+  <div id="contextStatus" role="status" hidden></div>
+  <div id="contextBody"></div>
+</dialog>
 <div id="warning" role="alert" hidden></div>
 <main>
   <div id="welcome">
@@ -54,10 +60,11 @@
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9007" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9008" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>
+      <button id="workflowSettings" class="quiet">Workflow settings</button>
       <button id="expand" class="quiet" aria-expanded="false" aria-controls="flow">Expand workflow</button>
     </div>
     <h1 id="title"></h1>

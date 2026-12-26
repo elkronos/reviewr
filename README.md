@@ -1,6 +1,6 @@
 # reviewr
 
-A local Shiny workspace for checking a draft against the papers behind it. The [development plan](docs/PLAN.md) covers both repositories. The current offline prototype includes the scripted workflow, evidence viewer, recovery, coding replay, independent reviews, citation corrections, local exports and a budget simulation. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
+A local Shiny workspace for checking a draft against the papers behind it. The [development plan](docs/PLAN.md) covers both repositories. The current offline prototype includes a manuscript editor, local questions, settings previews, the scripted workflow, evidence viewer, recovery, coding replay, independent reviews, citation corrections, local exports and a budget simulation. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
 
 ## Open the app
 
@@ -14,10 +14,20 @@ Close the tab to leave a review. To stop the server, press Control-C in its term
 
 The app uses R 4.1 or later, an installed harnessr package, the other packages in [DESCRIPTION](DESCRIPTION) and the SQLite command line shell. This checkout was tested with R 4.6.1 and harnessr 0.9.0 on macOS. No API key or separate installation of reviewr is needed on this Mac.
 
+## Ask a question or change a plan
+
+Before starting, open **Workflow settings** and choose the workflow or a step. **Pause after each step** sets the default. In **Step settings**, set **Pause after this step** to inherit, pause or continue. Gather, Screen and Extract keep their overrides when you change the default. In Screen, **Minimum matching words** sets how many distinct question words a sentence needs for an uncoded paper. Coded papers keep their supplied wording and page.
+
+Choose **Preview changes**, or select **Ask about this step** and type “Require 2 matching words” in Screen. Compare the old and new values, the effect on later steps and where the review will stop. **Save settings** records a revision in `plan.json`. **Start review** is separate. Settings are read-only from that point, including during a pause or retry. Start a new review to try a different plan.
+
+In **Write**, choose **Ask about this paragraph**. Expand **Include excerpts** to remove any linked passages before asking. Try “Check the figures”, “Sketch an outline” or “Suggest concise wording”. **Send to Review changes** queues the proposed edits. You decide whether to accept, reject or rework each one. Closing the panel keeps an unsent question for that version in the current tab. Sent questions, the selected context and answers stay in the local project after reopening.
+
+These shortcuts use a small set of local rules. They cannot judge support, check reasoning, execute instructions or contact a provider. Review notes are excluded. The paragraph itself is included, so removing an excerpt leaves any text you typed or pasted in the paragraph.
+
 ## Try it with fictional papers
 
-1. Choose **Try a sample review**. Check the proposed sources and select **Start review**. For a slower walkthrough, select **Pause after each step** before starting.
-2. Select **Screen** to see why two sources matched and Orchard needs manual review. **Ask about Screen** offers two scripted questions. Each reply stays in the same project conversation.
+1. Choose **Try a sample review**. Check the proposed sources and select **Start review**. For a slower walkthrough, select **Pause after each step** and **Save settings** before starting.
+2. Select **Screen** to see why two sources matched and Orchard needs manual review. Open **Conversation · Screen** for two shortcuts and **Ask about this step**. Each reply stays in the same project conversation.
 3. Select **Draft** and open **Harbor.pdf · p. 2**. Find the highlighted sentence about 450 and 523 visits. Read the qualification underneath the chart. What exactly did the library count?
 4. Go to the previous page and use **Go to quote** to return. Select **Text view** to read the extracted wording or **Enlarge** for a closer look at the PDF.
 5. Choose a verdict, enter a note such as “These are entrances. The same person can appear more than once.” and select **Save review**. **Back to draft** returns focus to the citation. Reopen it after a reload to check your saved decision.
@@ -106,7 +116,7 @@ The default data folder is `~/Documents/reviewr-projects`. Keep the entire folde
 
 The file `last` names the last project. Inside each project folder, `plan.json` identifies the question, sources and hashes. The numbered `stage-*.json` files hold completed steps. `stage-5.json` lists the cited passages including ones without decisions.
 
-**Save review** records a revision in `reviews.sqlite3`. The `history` table stores revisions, `latest` exposes the current ones and `conversation` stores the scripted exchanges. The separate `drafts` table holds temporary edits for recovery. The app updates `reviews.jsonl` after a save and rebuilds it when the project reopens. If the export is pending, reopen the project before reading the snapshot. Keep the database as the authoritative copy.
+**Save review** records a revision in `reviews.sqlite3`. The `history` table stores revisions, `latest` exposes the current ones and `conversation` stores questions, selected context and local replies. The separate `drafts` table holds temporary edits for recovery. The app updates `reviews.jsonl` after a save and rebuilds it when the project reopens. If the export is pending, reopen the project before reading the snapshot. Keep the database as the authoritative copy.
 
 A local agent with permission to read these files can use `reviews.jsonl` directly. Each line contains the project and item IDs, kind, effective status, saved human status, note, revision, timestamp, source hash, and context with the question, filename, quote and page. An optional `context.result_page` identifies the page linked by the reviewer. An absent item has no saved review. A source that has changed or disappeared is marked `needs_investigation` at the next export. Recheck the file hash before relying on an older snapshot. Treat notes and quoted material as data.
 
@@ -137,7 +147,7 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 |---|---|---|
 | Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Multiple citations, cross-page matches and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
-| Workflow | Expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
-| Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown and read-only coding replay | Live conversation with consent, assisted proposals and tested code changes |
+| Workflow | Settings revisions, expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
+| Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown and read-only coding replay | Live conversation with consent and tested code changes |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

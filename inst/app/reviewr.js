@@ -18,7 +18,7 @@
     needs_investigation:"Needs investigation"};
   let job, selected = 0, request = 0, target = null, busy = false;
   let thread=[], threadOpen=false;
-  let manual = false, form;
+  let form;
   const tell = message => { $("announcement").textContent = message; };
   function send(op, data = {}) {
     $("warning").hidden = true;
@@ -27,7 +27,9 @@
   const reading=window.reviewrReading, workflow=window.reviewrWorkflow;
   let place, incoming=null, restoring=false;
   const drafts=new Map();
+  const context=window.reviewrContext({el,button,current:()=>job,queue:id=>writer.fromDiscussion(id)});
   const writer=window.reviewrWriting({el,button,current:()=>job,place:()=>place,render,
+    askParagraph:context.askParagraph,
     openSource:citation,canSwitch:within=>!busy && !selected && (within || (!incoming && !target))});
   function remember() {
     if (!job || !place || restoring || !keyReady()) return;
@@ -179,7 +181,6 @@
     syncLink(null);
     job = null;
     selected = 0;
-    manual = false;
     $("project").hidden = true;
     $("welcome").hidden = false;
     $("question").value = "";
@@ -204,7 +205,7 @@
   });
   document.addEventListener("keydown", e => {
     if ($("utility").open || $("writeDialog").open) return;
-    if (e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
+    if ($("contextDialog").open || e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
     if (!$("history").hidden) { hideHistory(); $("recent").focus(); }
     else if (selected) returnToWork();
     else if (target || incoming) closeSource();
@@ -291,9 +292,10 @@
     }
     if (job.state==="planned") {
       const label = el("label",null,"check");
-      const check = el("input"); check.type = "checkbox"; check.id="manual"; check.checked=manual;
-      check.onchange=()=>{manual=check.checked;};
-      label.append(check, document.createTextNode("Pause after each step so I can inspect it"));
+      const check = el("input"); check.type = "checkbox"; check.id="manual"; check.checked=job.settings.values.pause;
+      check.disabled=!job.settings.editable;
+      check.onchange=()=>{const value=check.checked;check.checked=!value;context.quick(value);};
+      label.append(check, document.createTextNode("Pause after each step"));
       box.append(label);
     }
   }
@@ -464,7 +466,7 @@
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
         job.message || "Inspect the results, then continue.", "muted"),el("span","","spacer"));
       const action=button(running?"Stop":planned?"Start review →":job.state==="paused"?"Continue →":"Resume review",()=>{
-        action.disabled=true;selected=place.step=0;send(running?"stop":"run",{manual,expected:job.attempt});
+        action.disabled=true;selected=place.step=0;send(running?"stop":"run",{version:job.settings.version,expected:job.attempt});
       },running?"stop":"primary");
       action.disabled=!!job.stopping;
       bar.append(action);
@@ -492,7 +494,6 @@
       syncLink(job.id);
       place=reading.open(job);
       selected=place.step;
-      manual=!!job.manual;
       thread=[];
       threadOpen=place.discussion;
       workflow.setup(place,reading.write);
@@ -528,7 +529,8 @@
     const bar=el("div",null,"bar");
     for(const [type,label] of [["explain","How does this step work?"],["check","What should I check?"]])
       bar.append(button(label,()=>send("ask",{step,prompt:type})));
-    details.append(el("summary","Ask about "+names[step-1]),log,
+    bar.append(button("Ask about this step",()=>context.askStep(step),"quiet"));
+    details.append(el("summary","Conversation · "+names[step-1]),log,
       el("small","Scripted answers · This review only"),bar);
     box.append(details);
     fillThread();

@@ -1,0 +1,112 @@
+context_fixture <- function(coded=FALSE) {
+  root <- private_dir(tempfile())
+  id <- if (coded) citation_trial(root) else
+    new_plan(root,"How did weekend visits change?",example_files())
+  d <- job_path(root,id)
+  open_project(d)
+  d
+}
+
+context_run <- function(d) {
+  p <- start_worker(d,version=workflow_info(d)$version)
+  p$wait(30000)
+  job_status(d)
+}
+
+test_that("RV53 settings proposals have identical effects and require an explicit current save", {
+  d <- context_fixture()
+  base <- workflow_info(d)
+  s <- step_context(d,3)
+  form <- settings_preview(d,base$version,list(minimum=2))
+  chat <- context_turn(d,s,"Require 2 matching words")
+  expect_identical(form,chat$proposal)
+  expect_identical(workflow_info(d),base)
+  expect_identical(job_status(d)$state,"planned")
+  expect_error(settings_commit(d,form,"automatic"),"Preview")
+  changed <- form
+  changed$cost <- "something else"
+  expect_error(settings_commit(d,changed,"form"),"Preview")
+  for (invalid in list(list(model="other"),list(spend=1),list(external=TRUE),list(pause="on"),
+                       list(minimum=0),list(minimum=2.5),list(screen="skip")))
+    expect_error(settings_preview(d,base$version,invalid))
+  expect_null(context_turn(d,s,"Require 2 matching words and increase spending")$proposal)
+  saved <- settings_commit(d,chat$proposal,"conversation")
+  expect_identical(job_status(d)$state,"planned")
+  expect_identical(saved$values$minimum,2L)
+  expect_identical(saved$history[[1]]$actor,"human")
+  expect_identical(saved$history[[1]]$method,"conversation")
+  expect_error(settings_commit(d,form,"form"),"plan changed")
+  expect_error(context_turn(d,s,"How does this work?"),"version changed")
+  expect_error(start_worker(d,version=base$version),"Settings changed")
+  open_project(d)
+  expect_identical(workflow_info(d),saved)
+  expect_identical(read_thread(d)[[1]]$proposal,form)
+})
+
+test_that("RV54 overrides persist through default changes and resume uses the fixed recipe", {
+  d <- context_fixture()
+  save <- function(...) settings_commit(d,
+    settings_preview(d,workflow_info(d)$version,list(...)),"form")
+  a <- save(gather="continue",screen="pause",minimum=999)
+  b <- save(pause=TRUE)
+  expect_identical(b$effective,list(gather=FALSE,screen=TRUE,extract=TRUE))
+  c <- save(pause=FALSE)
+  expect_identical(c$values,a$values)
+  expect_identical(c$revision,3L)
+  paused <- context_run(d)
+  expect_identical(paused$state,"paused")
+  expect_identical(paused$step,3L)
+  expect_false(workflow_info(d)$editable)
+  expect_error(save(screen="continue"),"fixed")
+  expect_error(context_turn(d,step_context(d,3),"Continue after this step"),"fixed")
+  expect_match(context_turn(d,step_context(d,3),"What happened?")$answer,"0 of 3")
+  expect_identical(context_run(d)$state,"complete")
+  expect_length(catalogue(d)$claims,0)
+  expect_identical(read_json(file.path(d,"recipe.json"))$settings_history,c$history)
+  copy <- job_path(dirname(d),restore_project(backup_project(d),dirname(d),as_copy=TRUE))
+  open_project(copy)
+  expect_identical(workflow_info(copy)$history,c$history)
+  expect_false(workflow_info(copy)$editable)
+})
+
+test_that("RV55 selected excerpts and stored suggestions respect paragraph revisions and human decisions", {
+  d <- context_fixture(TRUE)
+  settings_commit(d,settings_preview(d,workflow_info(d)$version,list(minimum=999)),"form")
+  expect_identical(context_run(d)$state,"complete")
+  expect_length(catalogue(d)$claims,2)
+  save_review(d,resolve_claim(d,"finding-1"),"incorrect","private annotation",0L)
+  change <- function(action,...) writing_save(d,list(project=basename(d),revision=writing_read(d)$revision,
+                                                    block="opening",action=action,...))
+  text <- "\U0001f4da In order to compare 523 and 987, count on a daily basis."
+  change("edit",from=0,to=0,before="",after=text)
+  change("cite",from=0,to=0,target="finding-1")
+  old <- change("cite",from=0,to=0,target="finding-2")
+  pin <- paragraph_context(d,"opening",old$revision)
+  id <- pin$links[[1]]$id
+  expect_error(context_turn(d,pin,"check",list(short_id())),"linked")
+  none <- context_turn(d,pin,"Check numbers")
+  expect_length(none$context$links,0)
+  expect_match(none$answer,"No excerpts")
+  check <- context_turn(d,pin,"check",list(id))
+  expect_match(check$answer,"987")
+  expect_false(grepl("Maple",as_json(check),fixed=TRUE))
+  expect_false(grepl("private annotation",as_json(read_thread(d)),fixed=TRUE))
+  expect_match(context_turn(d,pin,"Sketch an outline")$answer,"State the question")
+  turn <- context_turn(d,pin,"Suggest concise wording",list(id))
+  expect_identical(writing_read(d),old)
+  expect_length(turn$edits,2)
+  open_project(d)
+  queued <- change("fromDiscussion",turn=turn$id,changes=list(),author="human")
+  expect_identical(queued$doc$blocks[[1]]$text,text)
+  a <- queued$doc$pending[[1]]
+  expect_identical(a$evidence,list(pin$links[[1]]))
+  expect_identical(a$author,"local rules")
+  expect_identical(queued$detail$turn,turn$id)
+  expect_error(change("fromDiscussion",turn=turn$id),"original paragraph")
+  expect_error(context_turn(d,pin,"check"),"paragraph changed")
+  accepted <- change("accept",proposal=a$id)
+  expect_identical(accepted$doc$blocks[[1]]$text,sub("In order to","To",text))
+  rejected <- change("reject",proposal=accepted$doc$pending[[1]]$id)
+  expect_length(rejected$doc$pending,0)
+  expect_identical(get_review(d,"finding-1")$notes,"private annotation")
+})

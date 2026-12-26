@@ -2,7 +2,7 @@
 // SQLite owns the version, links, text and suggested changes.
 window.reviewrWriting = options => {
   "use strict";
-  const {el,button,current,place,openSource,canSwitch,render}=options;
+  const {el,button,current,place,openSource,canSwitch,render,askParagraph}=options;
   const $=id=>document.getElementById(id);
   const doc=()=>current().manuscript.doc;
   const revision=()=>current().manuscript.revision;
@@ -257,7 +257,7 @@ window.reviewrWriting = options => {
     const r=rows[index], b=block(r.block);
     show("Change "+(index+1)+" of "+rows.length);
     const group=rows.filter(x=>x.group===r.group);
-    content.append(el("small","You · Suggested against v"+r.basis+" · "+group.length+" remaining in this group"),
+    content.append(el("small",(r.author==="local rules"?"Local rules":"You")+" · Suggested against v"+r.basis+" · "+group.length+" remaining in this group"),
       el("p",r.reason||"Suggested wording"));
     const p=mark(r);
     if(!r.conflict) {
@@ -284,12 +284,12 @@ window.reviewrWriting = options => {
       previous.disabled=!n;next.disabled=n>=revision();
       const names={recover:"Recovered edits",edit:"Edited text",start:"Blank manuscript",add:"Added paragraph",delete:"Deleted paragraph",
         style:"Changed style",move:"Moved paragraph",cite:"Linked evidence",relocate:"Moved citation",unlink:"Removed citation",
-        propose:"Suggested edits",accept:"Accepted suggestion",reject:"Rejected suggestion",restore:"Restored version "+row.detail?.prior};
+        fromDiscussion:"Suggested wording",propose:"Suggested edits",accept:"Accepted suggestion",reject:"Rejected suggestion",restore:"Restored version "+row.detail?.prior};
       content.append(bar(previous,el("strong","v"+n+" of "+revision()),next),
-        el("p",names[row.action]+" · You"+(row.created?" · "+new Date(row.created).toLocaleString():"")));
+        el("p",names[row.action]+(row.action==="fromDiscussion"?" · Local rules":" · You")+(row.created?" · "+new Date(row.created).toLocaleString():"")));
       if(row.action==="edit") content.append(mark(row.detail));
       if(row.detail?.proposal) content.append(mark(row.detail.proposal),el("p",row.detail.proposal.reason));
-      if(row.action==="propose") for(const r of row.doc.pending.filter(r=>r.group===row.detail.group)) content.append(mark(r));
+      if(["propose","fromDiscussion"].includes(row.action)) for(const r of row.doc.pending.filter(r=>r.group===row.detail.group)) content.append(mark(r));
       const body=el("details");
       body.append(el("summary","Text at this version · "+row.doc.pending.length+" pending"));
       for(const b of row.doc.blocks) {
@@ -434,6 +434,7 @@ window.reviewrWriting = options => {
       const tools=bar(action("+ Paragraph","writeAdd",()=>mutate("add",{block:active().id})),
         action("Cite","writeCite",()=>ready(()=>linkPicker(active()))),
         action("Suggest edits","writeSuggest",()=>ready(()=>suggest(active()))),
+        action("Ask about this paragraph","askParagraph",()=>ready(()=>askParagraph(active().id,revision())),"quiet"),
         action("Paragraph options","writeOptions",()=>ready(blockMenu),"quiet"));
       tools.classList.add("write-tools");
       sheet.append(tools);
@@ -515,5 +516,7 @@ window.reviewrWriting = options => {
     if(modal.open)modal.close();
   }
   return {inEditor,showWriter,tabs,backlinks,unsaved,reset,returnHere,locate,
+    fromDiscussion:id=>mutate("fromDiscussion",{turn:id},row=>
+      review(doc().pending.findIndex(r=>r.group===row.detail.group))),
     refresh:()=>{if(inEditor())doc().blocks.forEach(links);}};
 };
