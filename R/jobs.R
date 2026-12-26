@@ -1,0 +1,139 @@
+# The SQLite shell owns this short-lived lock. If the server exits, its input
+# pipe closes and SQLite releases the transaction. No PID or stale lock cleanup.
+project_lock <- function(dir, expr) {
+  lock <- processx::process$new(Sys.which("sqlite3"),
+    c("-batch", "-bail", "-init", "/dev/null", file.path(dir, ".launch.sqlite3")),
+    stdin = "|", stdout = "|", stderr = "|", env = local_env())
+  on.exit(if (lock$is_alive()) lock$kill())
+  lock$write_input(".timeout 3000\nBEGIN IMMEDIATE; SELECT 'ready';\n")
+  if (lock$poll_io(4000)[["output"]] != "ready" ||
+      !identical(lock$read_output_lines(), "ready"))
+    stop("Another window is updating this project. Try again in a moment.")
+  force(expr)
+}
+
+check_plan <- function(dir, plan = read_json(file.path(dir, "plan.json"))) {
+  if (!valid_id(plan$id) || plan$id != basename(dir) ||
+      !isTRUE(plan$schema %in% 1:2) || !length(plan$papers) || length(plan$papers) > 6L)
+    stop("This project identity or format is unsupported.")
+  for (i in seq_along(plan$papers)) {
+    doc <- plan$papers[[i]]
+    if (!isTRUE(doc$index == i) || !isTRUE(doc$file %in% paste0(i, c(".pdf", ".txt"))) ||
+        !isTRUE(grepl("^[a-f0-9]{64}$", doc$hash)))
+      stop("The source list is inconsistent.")
+  }
+  plan
+}
+
+# A checkpoint covers both the stage result and the side files that later
+# stages consume. A receipt without its final stage file can be safely retried.
+verify_steps <- function(dir, plan, legacy = FALSE) {
+  identity <- file.path(dir,"recipe.json")
+  recipe <- list(version=1L,engine=plan$engine,manual=isTRUE(plan$manual),
+                 question=plan$question,papers=plan$papers)
+  if (file.exists(identity)) {
+    if (!identical(read_json(identity),recipe))
+      stop("The question, workflow or input list has changed. Create a new project.")
+  } else if (legacy && (file.exists(file.path(dir,"stage-2.json")) || plan$schema==2L)) {
+    write_json(identity,recipe)
+  } else if (file.exists(file.path(dir,"stage-2.json"))) stop("The run identity is missing.")
+  gap <- FALSE
+  last <- 1L
+  for (step in 2:5) {
+    path <- file.path(dir, paste0("stage-", step, ".json"))
+    if (!file.exists(path)) {
+      gap <- TRUE
+      next
+    }
+    if (gap) stop("A completed step is missing. Restore a verified backup.")
+    result <- read_json(path)
+    rows <- if (step == 5L) result$claims else result
+    if (step <= 3L && length(rows) != length(plan$papers)) stop("Incomplete source list.")
+    for (row in rows) {
+      if (!isTRUE(row$index %in% seq_along(plan$papers))) stop("Invalid checkpoint index.")
+      paper <- plan$papers[[row$index]]
+      if (!identical(row$file, paper$file) || !identical(row$hash, paper$hash))
+        stop("This checkpoint belongs to another source version.")
+    }
+    extra <- if (step == 2L) paste0("pages-",seq_along(plan$papers),".json") else
+      if (step == 3L) unlist(lapply(rows, function(r) {
+        if (identical(r$decision, "include")) paste0("excerpt-",r$index,".txt")
+      }), use.names = FALSE)
+    files <- c(basename(path), extra)
+    receipt <- file.path(dir,paste0("receipt-",step,".json"))
+    if (!all(file.exists(file.path(dir, files)))) stop("A step is missing its output files.")
+    hashes <- as.list(vapply(file.path(dir, files), file_hash, "", USE.NAMES = FALSE))
+    names(hashes) <- files
+    if (legacy && !file.exists(receipt)) write_json(receipt, hashes)
+    if (!file.exists(receipt) || !identical(read_json(receipt), hashes))
+      stop("A completed step changed. Restore a verified backup before resuming.")
+    last <- step
+  }
+  last
+}
+
+record_job <- function(dir, state) {
+  write_json(file.path(dir, state$attempt, "attempt.json"), state)
+  write_json(file.path(dir, "status.json"), state)
+}
+
+reconcile_job <- function(dir) {
+  state <- job_status(dir)
+  if (state$state %in% c("interrupted", "dispatching")) {
+    receipt <- file.path(dir, state$attempt, "attempt.json")
+    saved <- if (file.exists(receipt)) read_json(receipt)
+    if (identical(saved$attempt, state$attempt) &&
+        isTRUE(saved$state %in% c("complete","paused","stopped","failed"))) {
+      state <- saved
+    } else {
+      state$state <- "interrupted"
+      state$message <- "The worker closed. Resume from the last completed step."
+      if (is.null(state$finished)) state$finished <- stamp()
+    }
+    record_job(dir, state)
+  }
+  state
+}
+
+attempt_history <- function(dir) {
+  ids <- list.files(dir,pattern="^[0-9a-f]{20}$")
+  current <- job_status(dir)
+  rows <- lapply(ids, function(id) {
+    path <- file.path(dir,id,"attempt.json")
+    record <- if (identical(current$attempt,id)) current else if (file.exists(path)) read_json(path)
+    if (is.null(record)) record <- list(state="unknown")
+    list(id=id, state=record$state, first=record$first, step=record$step,
+         started=record$started, finished=record$finished)
+  })
+  unname(rows[order(vapply(rows,function(r) if (is.null(r$started)) "" else r$started, ""),
+                    decreasing=TRUE)])
+}
+
+start_worker <- function(dir, manual = NULL, expected = NULL) project_lock(dir, {
+  plan <- check_plan(dir)
+  old <- reconcile_job(dir)
+  actual <- if (old$state == "planned") "planned" else old$attempt
+  if (!is.null(expected) && !identical(actual,expected))
+    stop("This request belongs to an earlier attempt. Reopen the current review.")
+  if (!old$state %in% c("planned","paused","stopped","failed","interrupted"))
+    stop("This review is already running or finished.")
+  if (plan$schema != 2L) stop("Reopen this project to upgrade it before starting.")
+  if (old$state == "planned" && !is.null(manual)) {
+    plan$manual <- isTRUE(manual)
+    write_json(file.path(dir,"plan.json"),plan)
+  }
+  last <- verify_steps(dir, plan, legacy=old$state=="planned")
+  attempt <- short_id()
+  watch <- private_dir(file.path(dir,attempt))
+  first <- min(5L,last+1L)
+  job <- list(state="dispatching",step=first,first=first,started=stamp(),attempt=attempt)
+  record_job(dir,job)
+  child <- processx::process$new(file.path(R.home("bin"),"Rscript"),
+    c("--vanilla", assets("worker","run.R"),dir,attempt), env=local_env(),
+    stdout=file.path(watch,"worker.log"), stderr="2>&1", cleanup=FALSE, supervise=FALSE)
+  job$pid <- child$get_pid()
+  job$born <- as.numeric(ps::ps_create_time(ps::ps_handle(job$pid)))
+  job$state <- "running"
+  record_job(dir,job)
+  child
+})

@@ -66,7 +66,7 @@ new_plan <- function(root, question, files) {
   if (anyDuplicated(vapply(papers, function(p) p$hash, "")))
     stop("Two files have the same contents. Remove the duplicate and try again.")
   plan <- list(id = id, question = trimws(question), papers = papers, created = stamp(),
-               schema = 1L, engine = as.character(utils::packageVersion("harnessr")))
+               schema = 2L, engine = as.character(utils::packageVersion("harnessr")))
   write_json(file.path(temp, "plan.json"), plan)
   if (!file.rename(temp, job_path(root, id))) stop("Could not save the review plan.")
   replace_text(file.path(root, "last"), id)
@@ -78,7 +78,7 @@ recent_plans <- function(root) {
   plans <- lapply(ids, function(id) {
     tryCatch({
       x <- read_json(file.path(root, id, "plan.json"))
-      list(id = id, question = x$question, created = x$created)
+      list(id = id, question = x$question, created = x$created, restored = !is.null(x$restored_from))
     }, error = function(e) NULL)
   })
   plans <- Filter(Negate(is.null), plans)
@@ -101,8 +101,13 @@ local_env <- function() {
 
 job_status <- function(dir) {
   path <- file.path(dir, "status.json")
-  if (!file.exists(path)) return(list(state = "planned", step = 1L))
+  if (!file.exists(path)) {
+    if (length(list.files(dir,pattern="^([a-f0-9]{20}|stage-[2-5][.]json)$")))
+      stop("The current attempt record is missing. Restore a verified backup.")
+    return(list(state = "planned", step = 1L))
+  }
   x <- read_json(path)
+  if (!valid_id(x$attempt)) stop("Invalid attempt record.")
   if (x$state == "running") {
     live <- tryCatch({
       handle <- ps::ps_handle(x$pid)
@@ -119,26 +124,10 @@ job_status <- function(dir) {
   x
 }
 
-start_worker <- function(dir) {
-  if (!job_status(dir)$state %in% c("planned", "paused", "stopped", "failed", "interrupted"))
-    stop("This review is already running or finished.")
-  attempt <- short_id()
-  watch <- private_dir(file.path(dir, attempt))
-  # This runs synchronously up to creation of the start receipt. The worker waits
-  # for that receipt to avoid racing a short run or an immediate stop.
-  child <- processx::process$new(file.path(R.home("bin"), "Rscript"),
-    c("--vanilla", assets("worker", "run.R"), dir, attempt),
-    env = local_env(), stdout = file.path(watch, "worker.log"), stderr = "2>&1",
-    cleanup = FALSE, supervise = FALSE)
-  handle <- ps::ps_handle(child$get_pid())
-  write_json(file.path(dir, "status.json"),
-             list(state = "running", step = 2L, attempt = attempt, pid = child$get_pid(),
-                  born = as.numeric(ps::ps_create_time(handle))))
-  child
-}
-
-stop_worker <- function(dir) {
+stop_worker <- function(dir, expected = NULL) {
   x <- job_status(dir)
+  if (!is.null(expected) && !identical(expected, x$attempt))
+    stop("This stop request belongs to an earlier attempt.")
   if (x$state == "running" && valid_id(x$attempt)) {
     harnessr::hr_request_stop(file.path(dir, x$attempt))
     replace_text(file.path(dir, x$attempt, "requested"), "stop")

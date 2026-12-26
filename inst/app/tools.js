@@ -1,0 +1,219 @@
+// Project utilities are opened on demand. The draft and source stay mounted.
+window.reviewrTools = options => {
+  "use strict";
+  const {current,ready,open}=options;
+  const $=id=>document.getElementById(id);
+  const dialog=$("utility"), content=$("toolsContent"), msg=$("toolsMsg");
+  const names=["Plan","Gather","Screen","Extract","Draft"];
+  const el=(tag,text,cls)=>{
+    const node=document.createElement(tag);
+    if(text!=null) node.textContent=text;
+    if(cls) node.className=cls;
+    return node;
+  };
+  function action(text,id,fn,cls="") {
+    const b=el("button",text,cls);
+    b.type="button";
+    if(id) b.id=id;
+    b.onclick=fn;
+    return b;
+  }
+  function row(title,detail,id,fn) {
+    const b=action(null,id,fn,"tool-row");
+    const body=el("span");
+    body.append(el("strong",title),el("small",detail));
+    b.append(body,el("span","›","tool-arrow"));
+    return b;
+  }
+  let pending=false,view="";
+  function notice(text,error=false) {
+    msg.textContent=text;
+    msg.hidden=!text;
+    msg.classList.toggle("problem",error);
+  }
+  function loading(state,message) {
+    pending=state;
+    content.inert=state;
+    content.setAttribute("aria-busy",String(state));
+    $("toolsBack").disabled=state;
+    notice(message);
+  }
+  function request(op,id) {
+    if(pending) return;
+    loading(true,op==="snapshot"?"Saving and verifying a local backup…":
+      op==="restore"?"Verifying and restoring a new copy…":"Loading…");
+    Shiny.setInputValue("utility",{op,id,project:current()?.id},{priority:"event"});
+  }
+  function show(name,title,back=menu) {
+    view=name;
+    $("toolsBack").hidden=!back;
+    $("toolsBack").onclick=back;
+    $("toolsTitle").textContent=title;
+    content.replaceChildren();
+    dialog.scrollTop=0;
+    $("toolsTitle").focus({preventScroll:true});
+    notice("");
+  }
+  function menu() {
+    show("menu","Project tools",null);
+    const job=current();
+    if (job) content.append(el("p",job.question,"tool-question"));
+    content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
+    if (job) content.append(row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
+    content.append(row("Coding replay","Explore a two-attempt example or open a saved result.","coding",()=>request("coding")),
+      row("Earlier reader","Import a database backup and browse its review history.","archives",()=>request("archives")));
+  }
+  $("tools").onclick=()=>{
+    if (!dialog.open) dialog.showModal();
+    if (pending) return;
+    menu();
+  };
+  $("toolsDone").onclick=()=>dialog.close();
+  dialog.oncancel=e=>{
+    if (view!=="menu" && !pending) { e.preventDefault(); $("toolsBack").click(); }
+  };
+  const time=v=>v?new Date(v).toLocaleString():"Time unavailable";
+  function backups(data) {
+    show("backups","Backups");
+    const job=current();
+    if (job) {
+      const active=["running","dispatching"].includes(job.state);
+      const save=action("Create backup","snapshot",()=>{
+        if(!ready()) return notice("Wait for your edits to finish saving, then try again.",true);
+        request("snapshot");
+      },"primary");
+      save.disabled=active;
+      content.append(el("p",job.question,"tool-question"),save);
+      if (active) content.append(el("p","Pause or stop this review before backing it up.","hint"));
+    }
+    if (data.saved) notice("Backup saved and verified.");
+    content.append(el("p","Find each copy in your project folder under Backups. Keep a separate copy on another drive for protection against disk failure.","hint"));
+    if (!data.backups.length) content.append(el("p","No backups yet.","muted"));
+    for (const b of data.backups) {
+      const item=el("section",null,"tool-item");
+      item.append(el("strong",b.question),el("small",time(b.created)+" · "+b.state+" · "+
+        b.revisions+(b.revisions===1?" revision":" revisions")+(b.reason==="upgrade"?" · Before upgrade":"")));
+      item.append(el("small","Folder · "+b.id),action("Restore as copy",null,()=>request("restore",b.id),"restore"));
+      content.append(item);
+    }
+  }
+  function restored(data) {
+    show("restored","Copy restored",()=>request("backups"));
+    content.append(el("p","The original review is unchanged. You can find the copy under Recent reviews."),
+      action("Open restored review","openCopy",()=>{
+        if (!ready()) return notice("Wait for your edits to finish saving.",true);
+        dialog.close();
+        open(data.id);
+      },"primary"));
+  }
+  function attempts(data) {
+    show("attempts","Run history");
+    content.append(el("p","Most recent first. Only an explicit start or resume begins another attempt.","muted"),
+      action("Refresh","refreshRuns",()=>request("attempts")));
+    if (!data.runs.length) content.append(el("p","This review has not started yet."));
+    data.runs.forEach((r,i)=>{
+      const item=el("div",null,"tool-item");
+      item.append(el("strong","Attempt "+(data.runs.length-i)+" · "+r.state),
+        el("p",r.first?"Started at "+names[r.first-1]+" · Last step "+names[r.step-1]:"Earlier run · Step history unavailable"),
+        el("small",time(r.started)+(r.finished?" to "+time(r.finished):"")));
+      content.append(item);
+    });
+  }
+  function coding(data) {
+    show("coding","Coding replay");
+    const bar=el("div",null,"bar");
+    bar.append(el("span",data.example?"Recorded example · Read only":"Local result · Read only","tag"),
+      el("span","","spacer"),action("Open result.json","readResult",()=>$("codingFile").click()));
+    content.append(bar,el("h3",data.title));
+    const state=data.applied===true?"Applied by the original run":data.applied===false?"No patch applied":"Application unknown";
+    const detail=data.example?"harnessr "+data.engine+" · "+data.test:
+      (data.steps==null?"Step count unknown":data.steps+" steps")+" · "+(data.calls==null?"Call count unknown":data.calls+" calls");
+    content.append(el("p",detail,"muted"),el("p","Run status · "+data.status+" · "+state,"hint"));
+    const flow=el("div",null,"replay-steps");
+    flow.setAttribute("role","group");
+    flow.setAttribute("aria-label","Recorded attempts");
+    const info=el("section",null,"attempt-info");
+    info.setAttribute("aria-live","polite");
+    const rounds=data.rounds||[];
+    function select(i) {
+      Array.from(flow.children).forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
+      const r=rounds[i];
+      const title=(i===0?"Initial attempt":"Repair "+i)+" · "+r.verdict;
+      info.replaceChildren(el("strong",title),
+        el("p",(r.step==null?"Step unknown":"Step "+r.step)+" · "+
+          (r.fails==null?"Failure count unknown":r.fails===1?"1 failure":r.fails+" failures"),"muted"));
+      if (data.example) {
+        const before=i?data.changes[i-1]:data.base;
+        info.append(el("small",data.path+" · Scripted change"),
+          el("pre","− f <- function(x) "+before+"\n+ f <- function(x) "+data.changes[i]),
+          el("p",r.detail));
+      }
+    }
+    rounds.forEach((r,i)=>{
+      const node=action("",null,()=>select(i),"round");
+      node.append(el("strong","Attempt "+(r.round??i+1)),el("span",r.verdict,"decision "+(r.verdict==="passed"?"verified":r.verdict==="failed"?"incorrect":"")));
+      flow.append(node);
+    });
+    if (rounds.length) {
+      content.append(flow,info);
+      select(rounds.length-1);
+    } else content.append(el("p","No test attempts were recorded."));
+    if (data.example) {
+      const patch=el("details");
+      patch.append(el("summary","Inspect returned patch"),el("pre",data.patch));
+      content.append(patch);
+    } else content.append(action("Return to example","showExample",()=>request("coding")));
+    content.append(el("p","These are the runner’s recorded outcomes. Reviewing them does not execute commands or certify the change.","hint"));
+  }
+  function archives(data) {
+    show("archives","Earlier reader");
+    content.append(el("p","Close the earlier reader first. Select a standalone backup of reviews.sqlite3 to copy all recorded revisions into a read-only archive."),
+      action("Import database copy","chooseReader",()=>$("legacyFile").click(),"primary"),
+      el("p","The old database remains untouched. PDF files are not included.","hint"));
+    for (const a of data.archives) content.append(row(a.project,a.items+" items · "+a.revisions+" revisions · "+time(a.created),null,()=>request("archive",a.id)));
+  }
+  function archive(data) {
+    show("archive","Review history",()=>request("archives"));
+    if (data.imported) notice("Database copy verified. All revisions were preserved.");
+    const search=el("input");search.type="search";search.id="archiveFilter";
+    search.placeholder="Search claims, findings or notes";
+    search.setAttribute("aria-label",search.placeholder);
+    const list=el("div"),count=el("p",null,"hint");
+    content.append(search,count,list);
+    function filter() {
+      const term=search.value.toLowerCase();
+      const rows=data.rows.filter(r=>[r.kind,r.id,r.status,r.text,r.quote,r.notes].join(" ").toLowerCase().includes(term));
+      list.replaceChildren();
+      count.textContent=rows.length+" of "+data.rows.length+" revisions · Read only";
+      let shown=0;
+      function more() {
+        for(const r of rows.slice(shown,shown+30)) {
+          const section=el("details",null,"record");
+          section.append(el("summary",r.kind+" "+r.id+" · Revision "+r.revision+" · "+r.status.replaceAll("_"," ")));
+          if (r.text) section.append(el("p",r.text));
+          if (r.quote) section.append(el("p","“"+r.quote+"”"));
+          section.append(el("small",(r.page?"Quote p. "+r.page+" · ":"")+(r.result?"Result p. "+r.result+" · ":"")+time(r.updated)),
+            el("p",r.notes||"No note","stored-note"));
+          list.append(section);
+        }
+        shown+=30;
+        if (shown<rows.length) {
+          const button=action("Show more",null,()=>{button.remove();more();});
+          list.append(button);
+        }
+      }
+      more();
+    }
+    search.oninput=filter;
+    filter();
+  }
+  for(const id of ["codingFile","legacyFile"]) $(id).addEventListener("change",()=>{
+    if ($(id).files.length) loading(true,"Checking the local file…");
+  });
+  Shiny.addCustomMessageHandler("utility",message=>{
+    loading(false,"");
+    if (!dialog.open) return;
+    if (message.view==="problem") notice(message.data.message,true);
+    else ({backups,restored,attempts,coding,archives,archive})[message.view](message.data);
+  });
+};

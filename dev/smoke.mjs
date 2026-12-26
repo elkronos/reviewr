@@ -214,6 +214,60 @@ try{
   await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape"});
   await until('document.querySelector("#note")?.value==="My original window" && !document.querySelector("#companion").hidden');
   assert.equal(await js('document.querySelectorAll("#companion").length'),1);
+  // Tools must leave the selected source mounted. No action runs an external task.
+  await resize(1160);await click("#tools");
+  await until('document.getElementById("utility").open');
+  await screenshot("tools");
+  await click("#attempts");
+  await until('document.querySelectorAll("#toolsContent .tool-item").length===4');
+  assert(await js('document.querySelector("#toolsContent").textContent.includes("Attempt 4 · complete")'));
+  await click("#toolsBack");await click("#coding");
+  await until('document.querySelectorAll("#utility .round").length===2');
+  assert(await js('document.querySelector(".attempt-info").textContent.includes("1 passed.")'));
+  await click(".round");
+  assert(await js('document.querySelector(".attempt-info").textContent.includes("1 failed")'));
+  await screenshot("replay");
+  await resize(340);await screenshot("replay-narrow");await resize(1100);
+  const upload=async (selector,file)=>{
+    const doc=await call("DOM.getDocument");
+    const input=await call("DOM.querySelector",{nodeId:doc.root.nodeId,selector});
+    await call("DOM.setFileInputFiles",{nodeId:input.nodeId,files:[file]});
+  };
+  const logFile=join(tmp,"result.json");
+  writeFileSync(logFile,JSON.stringify({run_id:"sample",status:"failed",calls:7,rounds:[
+    {round:1,step:3,verdict:"failed",fails:1,detail:"Excluded private field"}],final_text:"Private prompt"}));
+  await upload("#codingFile",logFile);
+  await until('document.querySelector("#toolsContent").textContent.includes("7 calls")');
+  assert(!await js('document.querySelector("#toolsContent").textContent.includes("Private prompt")'));
+  assert(!await js('document.querySelector("#toolsContent").textContent.includes("Excluded private field")'));
+  await click("#toolsBack");await click("#archives");
+  await until('document.querySelector("#chooseReader")');
+  const legacy=join(tmp,"reviews.sqlite3");
+  const legacyRow={project:"Earlier",kind:"finding",item_id:"F1",notes:"An earlier note",source_version:"old",
+    context:{text:"A comparison",quote_page:2,result_page:1},revision:1,status:"verified"};
+  execFileSync("sqlite3",["-init","/dev/null",legacy,
+    "CREATE TABLE metadata(project TEXT,store_id TEXT); INSERT INTO metadata VALUES('Earlier','example');"+
+    "CREATE TABLE history(kind TEXT,item_id TEXT,revision INTEGER,record TEXT);"+
+    "INSERT INTO history VALUES('finding','F1',1,'"+JSON.stringify(legacyRow)+"');"]);
+  const beforeImport=readFileSync(legacy);
+  await upload("#legacyFile",legacy);
+  await until('document.querySelector("#toolsContent .record")');
+  assert(beforeImport.equals(readFileSync(legacy)));
+  assert(await js('document.querySelector(".record").textContent.includes("An earlier note")'));
+  await js('document.querySelector("#archiveFilter").value="absent";document.querySelector("#archiveFilter").dispatchEvent(new Event("input"))');
+  assert.equal(await js('document.querySelectorAll("#toolsContent .record").length'),0);
+  await click("#toolsDone");
+  assert.equal(await js('document.querySelector("#note").value'),"My original window");
+  await click("#tools");await click("#backups");await click("#snapshot");
+  await until('document.getElementById("toolsMsg").textContent.includes("saved and verified")');
+  await screenshot("backups");
+  await click(".restore");await click("#openCopy");
+  await until('document.getElementById("phase").textContent.includes("Restored copy")');
+  await click(".citation");
+  await until('document.querySelector("#note")?.value==="My original window"');
+  assert.equal(await js('document.querySelector("#goResult").textContent'),"View result · p. 1");
+  assert.equal(readdirSync(root).filter(n=>/^[0-9a-f]{20}$/.test(n)).length,2);
+  console.log("PASS  run history, replay, safe result summary, reader import, verified backup and restored copy");
   await click("#new");await until('!document.querySelector("#welcome").hidden');
   // Test a separate two-page PDF and a citation pointing to page two.
   const pdf=join(tmp,"paper.pdf");

@@ -1,3 +1,9 @@
+# reviewr 0.0.1.9002
+
+* Use Project tools to save verified backups, restore separate copies and inspect run attempts. Upgrade older reviewr projects with a rollback copy.
+* Recover interrupted jobs from checked outputs and reject repeated submissions from an earlier attempt.
+* Browse a read-only copy of earlier reader history, inspect a recorded coding repair or open a local harnessr result summary.
+
 # reviewr 0.0.1.9001
 
 * Remember the selected claim, PDF position and draft selection. Link a separate result page and switch between claims in one viewer.

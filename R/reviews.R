@@ -1,14 +1,15 @@
 # The shell reads a private SQL file, with all user text encoded as UTF-8 bytes.
 # Neither shell commands nor user content are interpolated into command arguments.
-sqlite <- function(dir, sql) {
+sqlite <- function(dir, sql, readonly = FALSE, db = file.path(dir, "reviews.sqlite3")) {
   command <- Sys.which("sqlite3")
   if (!nzchar(command)) stop("The SQLite command line shell is required.")
-  input <- tempfile(".query-", dir)
+  input <- tempfile(".query-", if (readonly) tempdir() else dir)
   on.exit(unlink(input))
-  writeLines(c(".bail on", ".timeout 3000", sql), input)
+  writeLines(c(".bail on", ".timeout 3000", "PRAGMA trusted_schema=OFF;", sql), input)
   out <- processx::run(command, c("-batch", "-noheader", "-init", "/dev/null",
-                   file.path(dir, "reviews.sqlite3")), stdin = input, env = local_env(),
+                   if (readonly) c("-readonly","-safe"), db), stdin = input, env = local_env(),
                    timeout = 6000, error_on_status = FALSE)
+  if (out$status != 0L && readonly) stop("The database is unreadable or has the wrong format.")
   if (out$status != 0L) stop("Review storage is unavailable. Your note has not been saved.")
   out$stdout
 }

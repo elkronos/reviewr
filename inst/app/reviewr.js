@@ -61,6 +61,11 @@
     e.preventDefault();
     e.returnValue = "";
   });
+  window.reviewrTools({
+    current:()=>job,
+    ready:()=>!busy && !needsBackup() && !incoming,
+    open:id=>{if (leaveProject()) send("open",{id});}
+  });
   function resetPanel() {
     request++;
     incoming=null;
@@ -159,6 +164,7 @@
     if (!e.target.closest("#history,#recent")) hideHistory();
   });
   document.addEventListener("keydown", e => {
+    if ($("utility").open) return;
     if (e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
     if (!$("history").hidden) { hideHistory(); $("recent").focus(); }
     else if (selected) returnToWork();
@@ -174,7 +180,7 @@
       const b = button(r.question, () => {
         if (leaveProject()) { hideHistory(); send("open", {id:r.id}); }
       });
-      b.append(el("small", new Date(r.created).toLocaleString()));
+      b.append(el("small",(r.restored?"Restored copy · ":"")+new Date(r.created).toLocaleString()));
       box.append(b);
     }
   });
@@ -324,7 +330,7 @@
     const running=job.state==="running", done=job.state==="complete", planned=job.state==="planned";
     const i=selected || (done ? 5 : planned ? 1 : job.state==="paused" ? job.completed : job.step);
     $("project").hidden=false; $("welcome").hidden=true; $("title").textContent=job.question;
-    $("phase").textContent=({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
+    $("phase").textContent=(job.restored?"Restored copy · ":"")+({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
       stopped:"Review stopped",failed:"Step needs attention",interrupted:"Run interrupted",complete:"Draft · Your review"})[job.state];
     workflow.render(job,i,inspect);
     const bar=$("controls");
@@ -336,7 +342,7 @@
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
         job.message || "Inspect the results, then continue.", "muted"),el("span","","spacer"));
       const action=button(running?"Stop":planned?"Start review →":job.state==="paused"?"Continue →":"Resume review",()=>{
-        action.disabled=true;selected=place.step=0;send(running?"stop":"run",{manual});
+        action.disabled=true;selected=place.step=0;send(running?"stop":"run",{manual,expected:job.attempt});
       },running?"stop":"primary");
       action.disabled=!!job.stopping;
       bar.append(action);

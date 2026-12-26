@@ -18,7 +18,8 @@ catalogue <- function(dir) {
   complete <- vapply(2:5, function(i) file.exists(file.path(dir, paste0("stage-", i, ".json"))),
                      logical(1))
   list(id = p$id, question = p$question, state = status$state, step = status$step,
-    message = status$message, completed = 1L + sum(complete),
+    attempt = if (status$state=="planned") "planned" else status$attempt,
+    restored = !is.null(p$restored_from), message = status$message, completed = 1L + sum(complete),
     stopping = identical(status$state, "running") &&
       file.exists(file.path(dir, status$attempt, "requested")),
     manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
@@ -63,13 +64,14 @@ reviewr_server <- function(root, workers) {
     current <- shiny::reactiveVal(NULL)
     render_page <- page_cache()
     slot <- short_id()
+    project_tools(input,session,root,current)
     dispatch <- function(type, data) session$sendCustomMessage(type, data)
     message_user <- function(text) dispatch("problem", list(message = text))
     recent <- function() dispatch("recent", list(reviews = recent_plans(root)))
     open <- function(id) {
       dir <- job_path(root, id)
       if (!file.exists(file.path(dir, "plan.json"))) stop("That review is unavailable.")
-      init_reviews(dir)
+      open_project(dir)
       replace_text(file.path(root, "last"), id)
       current(id)
       dispatch("job", catalogue(dir))
@@ -105,17 +107,11 @@ reviewr_server <- function(root, workers) {
           if (!identical(x$project, current())) stop("This review has changed. Reopen it.")
           dir <- job_path(root, current())
           if (x$op == "run") {
-            if (job_status(dir)$state == "planned") {
-              file <- file.path(dir, "plan.json")
-              p <- read_json(file)
-              p$manual <- isTRUE(x$manual)
-              write_json(file, p)
-            }
-            workers[[current()]] <- start_worker(dir)
+            workers[[current()]] <- start_worker(dir, manual=x$manual, expected=x$expected)
             tick(tick() + 1L)
             dispatch("job", catalogue(dir))
           } else if (x$op == "stop") {
-            stop_worker(dir)
+            stop_worker(dir, x$expected)
             dispatch("job", catalogue(dir))
           } else if (x$op == "ask") {
             thread <- ask_step(dir, x$step, x$prompt)
@@ -189,7 +185,10 @@ reviewr_app <- function(root) {
     ),
     shiny::includeHTML(assets("app", "workspace.html")),
     shiny::tags$div(style = "display:none",
-      shiny::fileInput("papers", "Papers", multiple = TRUE, accept = c(".pdf", ".txt"))),
+      shiny::fileInput("papers", "Papers", multiple = TRUE, accept = c(".pdf", ".txt")),
+      shiny::fileInput("legacyFile", "Import a reader database copy", accept = ".sqlite3"),
+      shiny::fileInput("codingFile", "Read a saved coding result", accept = ".json")),
+    shiny::includeScript(assets("app", "tools.js")),
     shiny::includeScript(assets("app", "reading.js")),
     shiny::includeScript(assets("app", "workflow.js")),
     shiny::includeScript(assets("app", "reviewr.js"))

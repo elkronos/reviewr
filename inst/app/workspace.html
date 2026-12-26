@@ -7,10 +7,21 @@
   </div>
   <span class="local">Local only</span>
   <div class="spacer"></div>
+  <button id="tools" aria-haspopup="dialog" class="quiet">Project tools</button>
   <button id="recent" aria-expanded="false" aria-controls="history" class="quiet">Recent reviews</button>
   <button id="new">+ New review</button>
   <div id="history" hidden></div>
 </header>
+<dialog id="utility" aria-labelledby="toolsTitle">
+  <div class="bar tools-heading">
+    <button id="toolsBack" class="quiet" hidden>‹ Back</button>
+    <span class="spacer"></span>
+    <button id="toolsDone" class="quiet">Close ×</button>
+  </div>
+  <h2 id="toolsTitle" tabindex="-1">Project tools</h2>
+  <div id="toolsMsg" role="status" hidden></div>
+  <div id="toolsContent"></div>
+</dialog>
 <div id="warning" role="alert" hidden></div>
 <main>
   <div id="welcome">
@@ -31,7 +42,7 @@
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9001" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9002" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>

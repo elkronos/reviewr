@@ -1,6 +1,6 @@
 # reviewr
 
-A local Shiny workspace for checking a draft against the papers behind it. The first two offline milestones in the [development plan](docs/PLAN.md) cover the scripted workflow and the evidence viewer. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
+A local Shiny workspace for checking a draft against the papers behind it. The first three offline milestones in the [development plan](docs/PLAN.md) cover the scripted workflow, evidence viewer, project recovery and a read-only coding replay. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
 
 ## Open the app
 
@@ -40,6 +40,26 @@ The worker selects at most one passage per paper by matching words from the ques
 
 The viewer renders one page at a time and keeps up to three rendered pages per session. Page numbers count from the first PDF page. A highlight requires a unique mapping to words on the page. Check **Text view** if the wording repeats or the layout prevents a reliable position. Scanned documents need a text layer. This version does not perform OCR.
 
+## Project tools
+
+**Backups** saves a complete, private copy of the selected review inside `Backups` in the projects folder. Pause or stop a running job first. Wait for any pending note to show **Draft saved**. The backup includes source files, the database with notes and drafts, conversation, plan, completed steps and attempt records. The browser's reading position stays in that browser. Copy the whole backup folder to separate storage to protect against a lost drive.
+
+**Restore as copy** checks hashes, source identities, database integrity and review counts before publishing a separate project. **Open restored review** opens it. Changes to this copy leave the original alone. If the source project is lost, place a complete backup folder under `Backups` and reopen Project tools. The list is available from the home screen too.
+
+To recover the original identity from trusted local storage into a clean projects folder, run the following from the checkout. Replace the example paths with your backup folder and new projects folder. The command refuses to overwrite an existing project.
+
+```sh
+Rscript --vanilla dev/restore.R "/path/to/backup-folder" "/path/to/new-projects"
+```
+
+The first time you open an idle project from an earlier reviewr release, the app makes a verified rollback backup before upgrading it. Close previous versions of the app before editing an upgraded project. Backups contain private files in plain text. Only use trusted local copies.
+
+**Run history** lists separate attempts, including stops, pauses and interruptions. The app records a launch before creating the worker. Reopening does not start another run. If the worker is gone, **Resume review** starts a new attempt and reuses verified steps. The same project cannot launch twice from the same action. A changed question, step output or missing checkpoint can block reuse. Restore a clean copy or create a new review. A new attempt can repeat the unfinished step.
+
+**Earlier reader** imports a standalone `reviews.sqlite3` backup from the older Python reader into `Reader archives`. Close that reader before copying the database. Keep the entire original folder for rollback. The archive retains the database copy, every revision in `history.jsonl` and the latest decisions in `reviews.jsonl`. Search the archive by text, note or item ID. The records keep their earlier identities and page links. This is a read-only migration. It does not import the PDFs, connect old records to new claims or switch the original writer.
+
+**Coding replay** shows two test attempts from a recorded offline harnessr example. Select the failed attempt, compare it with the successful repair and inspect the returned patch. **Open result.json** can also read an existing harnessr coding result under 5 MB. The viewer displays only known status labels, application state and recorded counts. Missing counts stay unknown. The uploaded result is temporary. The viewer never runs commands, applies a patch or submits a model request.
+
 ## Review records and local agents
 
 The default data folder is `~/Documents/reviewr-projects`. Keep the entire folder together for backup. It contains copies of source material and plain text notes. The app binds to the loopback address. It sends no papers to a model. System backup and file sync settings still apply. Use only trusted local projects.
@@ -59,13 +79,13 @@ cat "$root/$(cat "$root/last")/reviews.jsonl"
 
 ## Development and scope
 
-Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
+Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
 
 | Area | Current scope | Planned work |
 |---|---|---|
 | Evidence | Local sources, cited excerpts, verdicts and notes | Multiple citations, separate findings, cross-page matches and richer review queues |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
-| Workflow | Expandable steps, zoom, inspection, stop and resume | Branching diagrams, attempt history, migration and recovery drills |
-| Writing and coding | Scripted step explanations | Live conversation with consent, tracked edits, metadata corrections and tested code proposals |
+| Workflow | Expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
+| Writing and coding | Scripted step explanations and read-only coding replay | Live conversation with consent, tracked edits, metadata corrections and tested code proposals |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

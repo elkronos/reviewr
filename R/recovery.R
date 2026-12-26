@@ -1,0 +1,159 @@
+# A backup is a private folder with a complete database snapshot. Only project
+# artifacts are eligible. Browser requests select a backup by opaque ID.
+snapshot_paths <- function(dir) {
+  files <- list.files(dir)
+  top <- grep(paste0("^(plan[.]json|recipe[.]json|status[.]json|reviews[.]sqlite3|[1-6][.](txt|pdf)|",
+                     "pages-[1-6][.]json|excerpt-[1-6][.]txt|(stage|receipt)-[2-5][.]json)$"),
+              files, value=TRUE)
+  attempts <- grep("^[0-9a-f]{20}$",files,value=TRUE)
+  for (id in attempts) {
+    path <- file.path(dir,id)
+    if (!dir.exists(path) || nzchar(Sys.readlink(path))) stop("Invalid attempt directory.")
+    logs <- list.files(path,pattern="^(attempt[.]json|progress[.]jsonl|worker[.]log|requested|STOP)$")
+    if (length(logs)) top <- c(top,file.path(id,logs))
+  }
+  paths <- file.path(dir,top)
+  if (any(nzchar(Sys.readlink(paths))) || any(dir.exists(paths)))
+    stop("Use regular project files for backups.")
+  sort(top,method="radix")
+}
+
+copy_parts <- function(src, dest, files) {
+  for (subdir in setdiff(unique(dirname(files)),".")) private_dir(file.path(dest,subdir))
+  if (!all(file.copy(file.path(src,files),file.path(dest,files))))
+    stop("Could not finish copying this project.")
+}
+
+part_hashes <- function(dir, files) {
+  out <- as.list(vapply(file.path(dir,files),file_hash,"",USE.NAMES=FALSE))
+  names(out) <- files
+  out
+}
+
+verify_database <- function(dir, project) {
+  if (trimws(sqlite(dir,"PRAGMA integrity_check;",TRUE)) != "ok")
+    stop("The review database did not pass its integrity check.")
+  sql <- paste0("SELECT count(*) FROM history WHERE json_extract(body,'$.project') IS NOT ",
+    sql_text(project), " OR json_extract(body,'$.item_id') IS NOT target",
+    " OR json_extract(body,'$.revision') IS NOT revision;")
+  if (trimws(sqlite(dir,sql,TRUE)) != "0") stop("Review history belongs to a different project.")
+  as.integer(trimws(sqlite(dir,"SELECT count(*) FROM history;",TRUE)))
+}
+
+verify_snapshot <- function(backup) {
+  meta <- read_json(file.path(backup,"manifest.json"))
+  if (!identical(meta$format,1L) || !valid_id(meta$project) || !valid_id(meta$id))
+    stop("Unsupported backup format.")
+  dir <- file.path(backup,meta$project)
+  if (!dir.exists(dir) || nzchar(Sys.readlink(dir))) stop("Missing backup folder.")
+  files <- snapshot_paths(dir)
+  if (!all(c("plan.json","reviews.sqlite3") %in% files) ||
+      !identical(part_hashes(dir,files),meta$hashes)) stop("Backup is incomplete or changed.")
+  plan <- check_plan(dir)
+  if (!all(vapply(plan$papers,function(p) original_unchanged(dir,p),logical(1))))
+    stop("A source is missing or changed.")
+  status <- job_status(dir)
+  if (status$state %in% c("running","dispatching")) stop("Cannot restore an active worker.")
+  if (plan$schema == 2L) {
+    last <- verify_steps(dir, plan)
+    if (status$state == "complete" && last != 5L) stop("Completed draft is missing.")
+  }
+  if (!identical(verify_database(dir,plan$id),meta$revisions)) stop("Review count mismatch.")
+  meta
+}
+
+# Caller holds the project launch lock through the last checkpoint copy.
+snapshot_locked <- function(dir, reason="manual") {
+  plan <- check_plan(dir)
+  status <- reconcile_job(dir)
+  if (status$state == "running") stop("Pause or stop the review before making a backup.")
+  if (!file.exists(file.path(dir,"reviews.sqlite3"))) stop("Review database is missing.")
+  home <- private_dir(file.path(dirname(dir),"Backups"))
+  tmp <- private_dir(tempfile(".pending-",home))
+  on.exit(unlink(tmp,recursive=TRUE))
+  dest <- private_dir(file.path(tmp,plan$id))
+  files <- snapshot_paths(dir)
+  copy_parts(dir,dest,setdiff(files,"reviews.sqlite3"))
+  # VACUUM INTO reads a consistent transaction, including committed WAL pages.
+  sqlite(dir,paste0("VACUUM INTO ",sql_text(file.path(dest,"reviews.sqlite3")),";"))
+  meta <- list(format=1L,id=short_id(),project=plan$id,question=plan$question,created=stamp(),
+               state=status$state,reason=reason,revisions=verify_database(dest,plan$id),
+               hashes=part_hashes(dest,files))
+  write_json(file.path(tmp,"manifest.json"),meta)
+  verify_snapshot(tmp)
+  path <- job_path(home,meta$id)
+  if (!file.rename(tmp,path)) stop("Could not finish the backup.")
+  path
+}
+
+backup_project <- function(dir) project_lock(dir, snapshot_locked(dir))
+
+list_backups <- function(root) {
+  home <- file.path(root,"Backups")
+  ids <- list.files(home,pattern="^[0-9a-f]{20}$")
+  rows <- lapply(ids,function(id) tryCatch({
+    x <- read_json(file.path(home,id,"manifest.json"))
+    if (!identical(x$id,id)) return(NULL)
+    x[c("id","question","created","reason","state","revisions")]
+  },error=function(e) NULL))
+  rows <- Filter(Negate(is.null),rows)
+  unname(rows[order(vapply(rows,function(r) r$created,""),decreasing=TRUE)])
+}
+
+open_project <- function(dir) project_lock(dir, {
+  plan <- check_plan(dir)
+  status <- reconcile_job(dir)
+  if (plan$schema == 1L && status$state != "running") {
+    if (!file.exists(file.path(dir,"reviews.sqlite3"))) init_reviews(dir)
+    path <- snapshot_locked(dir,"upgrade")
+    verify_steps(dir,plan,legacy=TRUE)
+    plan$schema <- 2L
+    plan$rollback <- basename(path)
+    write_json(file.path(dir,"plan.json"),plan)
+  }
+  if (plan$schema==2L && status$state!="running") {
+    last <- verify_steps(dir,plan)
+    if (status$state=="complete" && last!=5L) stop("The draft is incomplete. Restore a backup.")
+  }
+  init_reviews(dir)
+  invisible(TRUE)
+})
+
+# Restore into an unpublished directory. Retain identity on a clean root.
+# The UI always creates a new project and rewrites only its local project IDs.
+restore_project <- function(backup, root, as_copy=FALSE) {
+  meta <- verify_snapshot(backup)
+  root <- private_dir(root)
+  id <- if (as_copy) short_id() else meta$project
+  dest <- job_path(root,id)
+  if (file.exists(dest)) stop("Project already exists. Restore to an empty folder.")
+  tmp <- private_dir(tempfile(".restoring-",root))
+  on.exit(unlink(tmp,recursive=TRUE))
+  dir <- private_dir(file.path(tmp,id))
+  copy_parts(file.path(backup,meta$project),dir,names(meta$hashes))
+  if (!identical(part_hashes(dir,snapshot_paths(dir)),meta$hashes))
+    stop("Backup changed during the restore.")
+  plan <- read_json(file.path(dir,"plan.json"))
+  if (as_copy) {
+    plan$id <- id
+    plan$restored_from <- meta$id
+    plan$created <- stamp()
+    # Old projects can predate both optional tables.
+    tables <- strsplit(sqlite(dir,"SELECT name FROM sqlite_schema WHERE type='table';",TRUE),
+                       "\n",fixed=TRUE)[[1L]]
+    sql <- vapply(intersect(c("history","conversation","drafts"),tables),function(tbl)
+      paste0("UPDATE ",tbl," SET body=json_set(body,'$.project',",sql_text(id),");"),"")
+    sqlite(dir,paste0("BEGIN IMMEDIATE;",paste(sql,collapse=" "),"COMMIT;"))
+  }
+  if (plan$schema == 1L) {
+    verify_steps(dir,plan,legacy=TRUE)
+    plan$schema <- 2L
+  }
+  write_json(file.path(dir,"plan.json"),plan)
+  check_plan(dir)
+  verify_steps(dir,plan)
+  if (verify_database(dir,id) != meta$revisions) stop("Restored history differs.")
+  init_reviews(dir)
+  if (file.exists(dest) || !file.rename(dir,dest)) stop("Restore destination is unavailable.")
+  id
+}

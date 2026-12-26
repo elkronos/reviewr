@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "example": true,
+  "engine": "0.9.0",
+  "title": "Make f() add one to its argument",
+  "path": "R/a.R",
+  "test": "f(1) should equal 2",
+  "base": "x + 0",
+  "changes": [
+    "x + 3",
+    "x + 1"
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "step": 2,
+      "verdict": "failed",
+      "fails": 1,
+      "detail": "1 failed, 0 passed."
+    },
+    {
+      "round": 2,
+      "step": 4,
+      "verdict": "passed",
+      "fails": 0,
+      "detail": "1 passed."
+    }
+  ],
+  "patch": "diff --git a/R/a.R b/R/a.R\nindex a2a3ff6..93a350e 100644\n--- a/R/a.R\n+++ b/R/a.R\n@@ -1 +1 @@\n-f <- function(x) x + 0\n+f <- function(x) x + 1\n",
+  "status": "passed",
+  "applied": false
+}

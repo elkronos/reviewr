@@ -17,15 +17,17 @@ put <- function(file, x) {
 }
 for (n in seq_len(200L)) {
   job <- tryCatch(read("status.json"), error = function(e) NULL)
-  if (identical(job$attempt, attempt)) break
+  if (identical(job$attempt, attempt) && identical(job$state, "running")) break
   Sys.sleep(.05)
 }
-stopifnot(identical(job$attempt, attempt))
+stopifnot(identical(job$attempt, attempt), identical(job$state, "running"))
 report <- function(state, step, message = NULL) {
   if (!identical(read("status.json")$attempt, attempt)) stop("Superseded attempt.")
   job$state <- state
   job$step <- step
   job$message <- message
+  if (state != "running") job$finished <- format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz="UTC")
+  put(file.path(attempt,"attempt.json"), job)
   put("status.json", job)
 }
 check_sources <- function(plan) {
@@ -155,7 +157,19 @@ main <- function() {
     result <- run_stage(k, plan)
     check_stop()
     check_sources(plan)
-    put(receipt, result)
+    # Publish the checksum before the checkpoint becomes eligible for reuse.
+    temp <- tempfile(".pending-",dir)
+    writeLines(encode(result),temp,useBytes=TRUE)
+    extras <- if (k == 2L) paste0("pages-",seq_along(plan$papers),".json") else
+      if (k == 3L) unlist(lapply(result, function(r) {
+        if (identical(r$decision,"include")) paste0("excerpt-",r$index,".txt")
+      }), use.names=FALSE)
+    paths <- c(temp, if (length(extras)) file.path(dir,extras))
+    hashes <- as.list(vapply(paths, function(p) digest::digest(file=p,algo="sha256"), "",
+                             USE.NAMES=FALSE))
+    names(hashes) <- c(receipt,extras)
+    put(paste0("receipt-",k,".json"),hashes)
+    if (!file.rename(temp,file.path(dir,receipt))) stop("Cannot finish this step.")
     hr_progress(labels[[k]], event = "end")
     check_stop()
     if (k < 5L && isTRUE(plan$manual)) return(k)
