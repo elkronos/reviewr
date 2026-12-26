@@ -1,0 +1,175 @@
+# Browser messages select records already belonging to the active project.
+# Source paths, quotations and fingerprints are always resolved on the server.
+stage_data <- function(dir, i) {
+  file <- file.path(dir, paste0("stage-", i, ".json"))
+  if (file.exists(file)) read_json(file) else NULL
+}
+
+catalogue <- function(dir) {
+  p <- read_json(file.path(dir, "plan.json"))
+  status <- job_status(dir)
+  screen <- stage_data(dir, 3L)
+  draft <- if (status$state == "complete") stage_data(dir, 5L) else NULL
+  papers <- screen
+  if (is.null(papers)) papers <- stage_data(dir, 2L)
+  if (is.null(papers)) papers <- p$papers
+  complete <- vapply(2:5, function(i) file.exists(file.path(dir, paste0("stage-", i, ".json"))),
+                     logical(1))
+  list(id = p$id, question = p$question, state = status$state, step = status$step,
+    message = status$message, completed = 1L + sum(complete),
+    stopping = identical(status$state, "running") &&
+      file.exists(file.path(dir, status$attempt, "requested")),
+    manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
+      paper[intersect(names(paper), c("name", "count", "decision", "reason", "page", "hits"))]
+    }),
+    claims = lapply(draft$claims, function(claim) {
+      review <- get_review(dir, claim$id)
+      list(id = claim$id, quote = claim$quote, name = claim$name, page = claim$page,
+           count = claim$count, verdict = if (original_unchanged(dir, claim)) review$status else
+             "needs_investigation")
+    }))
+}
+
+resolve_claim <- function(dir, key) {
+  claims <- stage_data(dir, 5L)$claims
+  found <- Filter(function(x) identical(x$id, key), claims)
+  if (length(found) != 1L || !identical(job_status(dir)$state, "complete"))
+    stop("Reopen the current draft to select a citation.")
+  found[[1]]
+}
+
+source_view <- function(dir, claim, page, render_page = page_cache()) {
+  if (!original_unchanged(dir, claim))
+    stop("The source has changed. Start a new review to inspect this version.")
+  pages <- read_json(file.path(dir, paste0("pages-", claim$index, ".json")))
+  if (is.null(page)) page <- claim$page
+  if (length(page) != 1L || !is.numeric(page) || !is.finite(page) || page < 1L ||
+      page > length(pages) || page != floor(page)) stop("This page is unavailable.")
+  pdf <- endsWith(claim$file, ".pdf")
+  image <- if (pdf) render_page(dir, claim, page) else NULL
+  list(project = basename(dir), id = claim$id, page = page, text = pages[[page]],
+       pdf = pdf, image = image,
+       review = get_review(dir, claim$id))
+}
+
+reviewr_server <- function(root, workers) {
+  force(root)
+  force(workers)
+  function(input, output, session) {
+    current <- shiny::reactiveVal(NULL)
+    render_page <- page_cache()
+    dispatch <- function(type, data) session$sendCustomMessage(type, data)
+    message_user <- function(text) dispatch("problem", list(message = text))
+    recent <- function() dispatch("recent", list(reviews = recent_plans(root)))
+    open <- function(id) {
+      dir <- job_path(root, id)
+      if (!file.exists(file.path(dir, "plan.json"))) stop("That review is unavailable.")
+      init_reviews(dir)
+      replace_text(file.path(root, "last"), id)
+      current(id)
+      dispatch("job", catalogue(dir))
+      dispatch("thread", list(project = id, entries = read_thread(dir)))
+    }
+    session$onFlushed(function() {
+      tryCatch({
+        recent()
+        last <- file.path(root, "last")
+        if (file.exists(last)) open(readLines(last, n = 1L, warn = FALSE))
+        else dispatch("home", list())
+      }, error = function(e) message_user(conditionMessage(e)))
+    }, once = TRUE)
+    shiny::observeEvent(input$papers, {
+      dispatch("files", list(names = as.list(input$papers$name)))
+    })
+    shiny::observeEvent(input$command, {
+      x <- input$command
+      tryCatch({
+        if (x$op == "new") {
+          current(NULL)
+          dispatch("home", list())
+        } else if (x$op == "recent") {
+          recent()
+        } else if (x$op == "open") {
+          open(x$id)
+        } else if (x$op == "plan") {
+          files <- if (isTRUE(x$demo)) example_files() else input$papers
+          id <- new_plan(root, x$question, files)
+          open(id)
+          recent()
+        } else {
+          if (!identical(x$project, current())) stop("This review has changed. Reopen it.")
+          dir <- job_path(root, current())
+          if (x$op == "run") {
+            if (job_status(dir)$state == "planned") {
+              file <- file.path(dir, "plan.json")
+              p <- read_json(file)
+              p$manual <- isTRUE(x$manual)
+              write_json(file, p)
+            }
+            workers[[current()]] <- start_worker(dir)
+            tick(tick() + 1L)
+            dispatch("job", catalogue(dir))
+          } else if (x$op == "stop") {
+            stop_worker(dir)
+            dispatch("job", catalogue(dir))
+          } else if (x$op == "ask") {
+            thread <- ask_step(dir, x$step, x$prompt)
+            dispatch("thread", list(project = current(), entries = thread, focus = TRUE))
+          } else if (x$op == "source") {
+            view <- source_view(dir, resolve_claim(dir, x$id), x$page, render_page)
+            view$request <- x$request
+            dispatch("source", view)
+          } else if (x$op == "save") {
+            claim <- resolve_claim(dir, x$id)
+            row <- save_review(dir, claim, x$status, x$notes, x$revision)
+            exported <- tryCatch(publish_reviews(dir), error = function(e) FALSE)
+            dispatch("saved", list(project = current(), id = x$id, review = row,
+                                    exported = exported))
+          }
+        }
+      }, error = function(e) message_user(conditionMessage(e)))
+    })
+    tick <- shiny::reactiveVal(0L)
+    shiny::observe({
+      tick()
+      id <- current()
+      if (is.null(id)) return()
+      dir <- job_path(root, id)
+      tryCatch({
+        snapshot <- catalogue(dir)
+        dispatch("job", snapshot)
+        if (snapshot$state == "running") {
+          shiny::invalidateLater(160, session)
+        } else if (!is.null(workers[[id]]) && !workers[[id]]$is_alive()) {
+          workers[[id]] <- NULL
+        }
+      }, error = function(e) message_user(conditionMessage(e)))
+    })
+  }
+}
+
+reviewr_app <- function(root) {
+  root <- private_dir(root)
+  if (!nzchar(Sys.which("sqlite3"))) stop("Install the SQLite command line shell first.")
+  workers <- new.env(parent = emptyenv())
+  ui <- shiny::tagList(
+    shiny::tags$head(
+      shiny::tags$title("reviewr | Evidence workspace"),
+      shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
+      shiny::includeCSS(assets("app", "reviewr.css"))
+    ),
+    shiny::includeHTML(assets("app", "workspace.html")),
+    shiny::tags$div(style = "display:none",
+      shiny::fileInput("papers", "Papers", multiple = TRUE, accept = c(".pdf", ".txt"))),
+    shiny::includeScript(assets("app", "reviewr.js"))
+  )
+  shiny::shinyApp(ui = ui, server = reviewr_server(root, workers))
+}
+
+run_reviewr <- function(root = file.path(path.expand("~"), "Documents", "reviewr-projects"),
+                        port = 8776L, launch.browser = TRUE) {
+  old <- options(shiny.maxRequestSize = 61 * 1024^2)
+  on.exit(options(old))
+  shiny::runApp(reviewr_app(root), port = port, host = "127.0.0.1",
+                launch.browser = launch.browser)
+}

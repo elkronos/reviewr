@@ -1,0 +1,43 @@
+#!/bin/bash
+# Run offline from a checkout. Leave diagnostics in one private temporary folder.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+out=$(mktemp -d "${TMPDIR:-/tmp}/reviewr-check.XXXXXXXX")
+printf 'Check records in %s\n' "$out"
+export R_PROFILE_USER=/dev/null R_ENVIRON_USER=/dev/null _R_CHECK_CRAN_INCOMING_REMOTE_=false
+
+manifest() {
+  git ls-files --cached --others --exclude-standard -z |
+    while IFS= read -r -d '' path; do
+      if [ -f "$path" ]; then shasum -a 256 -- "$path"; fi
+    done | LC_ALL=C sort
+}
+manifest >"$out/source.sha256"
+if git rev-parse --verify HEAD >"$out/base.txt" 2>/dev/null; then
+  git status --short >>"$out/base.txt"
+else
+  printf 'Initial checkout\n' >"$out/base.txt"
+fi
+{
+  node --version
+  sqlite3 --version
+  Rscript --vanilla -e 'print(R.version.string); print(R.version$platform)
+  for (p in c("harnessr","shiny","processx","ps","pdftools","png","jsonlite","digest","testthat"))
+    cat(p,as.character(packageVersion(p)),"\n")'
+} >"$out/versions.txt"
+
+bash -n "Open reviewr.command"
+node --check inst/app/reviewr.js
+node --check dev/smoke.mjs
+(
+  cd "$out"
+  R CMD build --no-manual "$repo" >build.log 2>&1
+  R CMD check --no-manual --no-vignettes --no-build-vignettes reviewr_*.tar.gz >check.log 2>&1
+  grep -F 'Status: OK' check.log
+  grep -E 'FAIL 0 .*WARN 0 .*SKIP 0 .*PASS [1-9]' reviewr.Rcheck/tests/testthat.Rout
+)
+QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"
+manifest >"$out/after.sha256"
+cmp "$out/source.sha256" "$out/after.sha256"
+printf 'PASS  source files match the tested version\n'

@@ -1,0 +1,46 @@
+<header>
+  <div class="brand">
+    <svg width="31" height="31" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="#146555"/>
+      <path d="M7 8h5l4 2 4-2h5v15h-5l-4 2-4-2H7ZM16 10v15M10 13l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1" stroke="#fbfff9" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>reviewr
+  </div>
+  <span class="local">Local only</span>
+  <div class="spacer"></div>
+  <button id="recent" aria-expanded="false" aria-controls="history" class="quiet">Recent reviews</button>
+  <button id="new">+ New review</button>
+  <div id="history" hidden></div>
+</header>
+<div id="warning" role="alert" hidden></div>
+<main>
+  <div id="welcome">
+    <p class="eyebrow">Literature review</p>
+    <h1>What would you like to find out?</h1>
+    <p class="intro">Bring a question and a few papers. Follow the evidence back to each source.</p>
+    <form id="start">
+      <label class="sr" for="question">Your review question</label>
+      <textarea id="question" maxlength="600" rows="3" placeholder="Ask a question about your papers…" required></textarea>
+      <div id="filenames"></div>
+      <div class="bar">
+        <button id="choose" type="button" class="quiet">+ Add papers</button>
+        <span class="spacer"></span>
+        <button class="primary" id="plan" disabled>Preview plan →</button>
+      </div>
+    </form>
+    <p class="hint" id="limits">Up to 6 PDF or TXT files, 10 MB each. Text-based PDFs only.</p>
+    <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
+    <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
+  </div>
+  <section id="project" hidden>
+    <p class="eyebrow" id="phase">Review plan</p>
+    <h1 id="title"></h1>
+    <nav id="flow" aria-label="Review steps"></nav>
+    <div id="controls" class="bar"></div>
+    <div id="work">
+      <article id="document"></article>
+      <aside id="companion" hidden aria-label="Source and notes"></aside>
+    </div>
+    <p class="hint" id="footer">Scripted review · No API calls · Saved in your project folder</p>
+  </section>
+  <p class="sr" id="announcement" role="status"></p>
+</main>

@@ -1,0 +1,16 @@
+Package: reviewr
+Type: Package
+Title: Review Local Evidence with a Scripted Workflow
+Version: 0.0.1.9000
+Authors@R: person("Reviewr", "Maintainers", role = c("aut", "cre"),
+    email = "maintainers@example.invalid")
+Description: A local workspace for reviewing an extractive draft against
+    supplied documents. Runs an offline harnessr workflow in a separate
+    process and records versioned decisions and notes.
+License: file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: digest, harnessr (>= 0.9.0), jsonlite, pdftools, png, processx, shiny, ps
+Suggests: testthat (>= 3.0.0)
+SystemRequirements: SQLite command line shell with JSON support
+Config/testthat/edition: 3

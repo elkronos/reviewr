@@ -1,0 +1,85 @@
+# The shell reads a private SQL file, with all user text encoded as UTF-8 bytes.
+# Neither shell commands nor user content are interpolated into command arguments.
+sqlite <- function(dir, sql) {
+  command <- Sys.which("sqlite3")
+  if (!nzchar(command)) stop("The SQLite command line shell is required.")
+  input <- tempfile(".query-", dir)
+  on.exit(unlink(input))
+  writeLines(c(".bail on", ".timeout 3000", sql), input)
+  out <- processx::run(command, c("-batch", "-noheader", "-init", "/dev/null",
+                   file.path(dir, "reviews.sqlite3")), stdin = input, env = local_env(),
+                   timeout = 6000, error_on_status = FALSE)
+  if (out$status != 0L) stop("Review storage is unavailable. Your note has not been saved.")
+  out$stdout
+}
+
+sql_text <- function(value) {
+  paste0("CAST(X'", paste(format(charToRaw(enc2utf8(value))), collapse = ""), "' AS TEXT)")
+}
+
+init_reviews <- function(dir) {
+  if (!file.exists(file.path(dir, "reviews.sqlite3")) &&
+      file.exists(file.path(dir, "reviews.jsonl")))
+    stop("Review history is missing. Restore the database before continuing.")
+  sqlite(dir, "CREATE TABLE IF NOT EXISTS history (
+    target TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
+    PRIMARY KEY(target, revision));
+    CREATE TABLE IF NOT EXISTS conversation (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
+    CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
+    (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);")
+  publish_reviews(dir)
+}
+
+publish_reviews <- function(dir) {
+  text <- sqlite(dir, "SELECT body FROM latest ORDER BY target;")
+  rows <- if (nzchar(text)) strsplit(text, "\n", fixed = TRUE)[[1]] else character()
+  if (length(rows)) {
+    plan <- read_json(file.path(dir, "plan.json"))
+    intact <- vapply(plan$papers, function(p) original_unchanged(dir, p), logical(1))
+    hashes <- vapply(plan$papers[intact], function(p) p$hash, "")
+    rows <- vapply(rows, function(line) {
+      row <- jsonlite::fromJSON(line, simplifyVector = FALSE)
+      row$source_current <- row$source_version %in% hashes
+      row$saved_status <- row$status
+      if (!row$source_current) row$status <- "needs_investigation"
+      as_json(row)
+    }, "", USE.NAMES = FALSE)
+  }
+  replace_text(file.path(dir, "reviews.jsonl"), rows)
+  invisible(TRUE)
+}
+
+get_review <- function(dir, id) {
+  x <- sqlite(dir, paste0("SELECT body FROM latest WHERE target=", sql_text(id), ";"))
+  if (!nzchar(x)) return(list(revision = 0L, status = "unreviewed", notes = ""))
+  row <- jsonlite::fromJSON(x, simplifyVector = FALSE)
+  if (!identical(row$project, basename(dir))) stop("Review belongs to another project.")
+  row
+}
+
+save_review <- function(dir, claim, status, notes, revision) {
+  if (!is.character(status) || length(status) != 1L ||
+      !status %in% c("verified", "incorrect", "needs_investigation", "unreviewed") ||
+      !is.character(notes) || length(notes) != 1L || is.na(notes) || nchar(notes) > 8000L)
+    stop("Choose a verdict and use a note of at most 8,000 characters.")
+  if (!original_unchanged(dir, claim)) stop("The source changed. Start a new review before saving.")
+  old <- get_review(dir, claim$id)
+  if (old$revision > 0 && !identical(old$source_version, claim$hash))
+    stop("The evidence has changed. Recheck the source.")
+  if (identical(old$status, status) && identical(old$notes, notes) && old$revision > 0)
+    return(old)
+  if (!identical(as.numeric(revision), as.numeric(old$revision)))
+    stop("Another window changed this review. Copy your note and reopen the citation to compare.")
+  next_rev <- old$revision + 1L
+  row <- list(schema_version = 1L, project = basename(dir), kind = "claim",
+              item_id = claim$id, status = status, notes = notes, revision = next_rev,
+              reason = "human", updated_at = stamp(), source_version = claim$hash,
+              context = list(document = claim$name, page = claim$page, quote = claim$quote,
+                             question = read_json(file.path(dir, "plan.json"))$question))
+  key <- sql_text(claim$id)
+  result <- sqlite(dir, paste0("BEGIN IMMEDIATE; INSERT INTO history SELECT ", key,
+    ",", next_rev, ",", sql_text(as_json(row)), " WHERE (SELECT COALESCE(MAX(revision),0)
+     FROM history WHERE target=", key, ")=", old$revision, "; SELECT changes(); COMMIT;"))
+  if (trimws(result) != "1") stop("Another window saved first. Reopen and compare your note.")
+  row
+}

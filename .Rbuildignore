@@ -1,0 +1,8 @@
+^\.git
+^run\.R$
+^Open reviewr\.command$
+^dev$
+^docs$
+^README\.md$
+^AGENTS\.md$
+^\.Rbuildignore$

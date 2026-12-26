@@ -1,0 +1,183 @@
+# This worker has no provider path. Its only clients return predetermined JSON.
+suppressPackageStartupMessages(library(harnessr))
+hr_options(offline_only = TRUE, verbose = FALSE)
+args <- commandArgs(TRUE)
+dir <- normalizePath(args[[1]], mustWork = TRUE)
+attempt <- args[[2]]
+stopifnot(grepl("^[a-f0-9]{20}$", attempt))
+watch <- file.path(dir, attempt)
+read <- function(file) jsonlite::read_json(file.path(dir, file), simplifyVector = FALSE)
+encode <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA,
+                                                     null = "null", na = "null"))
+put <- function(file, x) {
+  tmp <- tempfile(".pending-", dir)
+  on.exit(unlink(tmp))
+  writeLines(encode(x), tmp, useBytes = TRUE)
+  if (!file.rename(tmp, file.path(dir, file))) stop("Could not save a checkpoint.")
+}
+for (n in seq_len(200L)) {
+  job <- tryCatch(read("status.json"), error = function(e) NULL)
+  if (identical(job$attempt, attempt)) break
+  Sys.sleep(.05)
+}
+stopifnot(identical(job$attempt, attempt))
+report <- function(state, step, message = NULL) {
+  if (!identical(read("status.json")$attempt, attempt)) stop("Superseded attempt.")
+  job$state <- state
+  job$step <- step
+  job$message <- message
+  put("status.json", job)
+}
+check_sources <- function(plan) {
+  for (paper in plan$papers) {
+    path <- file.path(dir, paper$file)
+    if (!file.exists(path) || !identical(digest::digest(file = path, algo = "sha256"), paper$hash))
+      stop("An input changed. Make a new plan with the current papers.")
+  }
+}
+check_stop <- function() {
+  if (hr_stop_requested() || file.exists(file.path(watch, "requested")))
+    stop("Stop requested.")
+}
+pages_of <- function(paper) {
+  path <- file.path(dir, paper$file)
+  text <- if (endsWith(path, ".pdf")) {
+    if (pdftools::pdf_info(path)$pages > 150L) stop("Use a PDF of 150 pages or fewer.")
+    pdftools::pdf_text(path)
+  } else {
+    bytes <- readBin(path, "raw", n = file.size(path))
+    if (any(bytes == as.raw(0))) stop("Remove embedded NULs or convert the file to UTF-8.")
+    x <- rawToChar(bytes)
+    if (!validUTF8(x)) stop("Use UTF-8 text or a PDF with a text layer.")
+    strsplit(enc2utf8(x), "\f", fixed = TRUE)[[1]]
+  }
+  if (sum(nchar(text)) > 800000L) stop("Use a document with fewer than 800,000 characters.")
+  text <- trimws(gsub("[[:space:]]+", " ", text))
+  as.list(text)
+}
+
+# Select one complete, literal sentence per matching document. Leave weak or
+# unreadable items for the reviewer. These scores make no assertion of support.
+terms <- function(text) {
+  words <- unique(strsplit(tolower(text), "[^[:alnum:]]+")[[1]])
+  setdiff(words[nchar(words) >= 3L], c("and","for","with","that","from","this","these",
+    "the","into","what","when","where","why","how","are","was","were","does","did",
+    "has","have","had","will","about","affect","effect","can","any","which","than",
+    "their","such","there","review","find","summarize","results","papers","studies"))
+}
+
+choose <- function(pages, question) {
+  query <- terms(question)
+  best <- list(quote = NULL, hits = 0L)
+  for (i in seq_along(pages)) {
+    check_stop()
+    sentences <- strsplit(pages[[i]], "(?<=[.!?]) +", perl = TRUE)[[1]]
+    for (s in sentences) {
+      if (nchar(s) < 12L || nchar(s) > 700L) next
+      hit <- length(intersect(query, terms(s)))
+      rank <- 2L * hit + as.integer(grepl("[[:digit:]]", s))
+      if (hit > 0 && rank > (if (is.null(best$rank)) 0L else best$rank))
+        best <- list(page = i, quote = s, hits = hit, rank = rank)
+    }
+  }
+  best
+}
+
+call_script <- function(value) {
+  reply <- encode(value)
+  hr_mock_client(function(messages, params) reply)
+}
+
+run_stage <- function(k, plan) {
+  if (k == 2L) return(lapply(plan$papers, function(paper) {
+    check_stop()
+    pages <- pages_of(paper)
+    put(paste0("pages-", paper$index, ".json"), pages)
+    c(paper, list(count = length(pages), readable = any(nzchar(unlist(pages)))))
+  }))
+  if (k == 3L) return(lapply(read("stage-2.json"), function(doc) {
+    check_stop()
+    picked <- choose(read(paste0("pages-", doc$index, ".json")), plan$question)
+    if (!picked$hits) {
+      doc$decision <- "unclear"
+      doc$reason <- if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
+        "No text layer. This document needs manual review."
+      return(doc)
+    }
+    # Scope the scripted calls to the selected excerpt, never a whole unrelated file.
+    path <- file.path(dir, paste0("excerpt-", doc$index, ".txt"))
+    writeLines(enc2utf8(picked$quote), path, useBytes = TRUE)
+    client <- call_script(list(decision = "include", reason = "Contains question terms.",
+      criterion = "Contains question terms", quote = picked$quote))
+    sc <- gr_screen(path, question = plan$question, include = "Contains question terms",
+                    client = client, recipe = "fast", max_total_calls = 4L, max_total_usd = 1)
+    check_stop()
+    if (!isTRUE(sc$table$verified[1]) || !identical(sc$table$decision[1], "include")) {
+      doc$decision <- "unclear"
+      doc$reason <- "Could not verify the excerpt. Review manually."
+      return(doc)
+    }
+    c(doc, picked, list(decision = "include", reason = paste(picked$hits, if (picked$hits == 1) "question term matched" else "question terms matched")))
+  }))
+  if (k == 4L) {
+    selected <- Filter(function(d) identical(d$decision, "include"), read("stage-3.json"))
+    return(lapply(selected, function(doc) {
+      check_stop()
+      client <- call_script(list(finding = doc$quote, finding__quote = doc$quote))
+      ex <- gr_extract(file.path(dir, paste0("excerpt-", doc$index, ".txt")),
+              fields = gr_fields(finding = gr_field("A literal passage")), goal = plan$question,
+              client = client, recipe = "fast", require_quote = TRUE, on_error = "stop",
+              max_total_calls = 4L, max_total_usd = 1)
+      check_stop()
+      page <- read(paste0("pages-", doc$index, ".json"))[[doc$page]]
+      if (!isTRUE(ex$evidence$verified[1]) || !identical(ex$table$finding[1], doc$quote) ||
+          !grepl(doc$quote, page, fixed = TRUE)) stop("An excerpt could not be verified against its page.")
+      doc$id <- paste0("claim-", doc$index)
+      doc
+    }))
+  }
+  extracted <- read("stage-4.json")
+  list(claims = extracted, completed = format(Sys.time(), tz = "UTC", usetz = TRUE))
+}
+
+main <- function() {
+  plan <- read("plan.json")
+  if (!identical(plan$engine, as.character(utils::packageVersion("harnessr"))))
+    stop("The package version changed. Create a new plan.")
+  check_sources(plan)
+  labels <- c("Plan", "Gather", "Screen", "Extract", "Draft")
+  for (k in 2:5) {
+    check_stop()
+    receipt <- paste0("stage-", k, ".json")
+    if (file.exists(file.path(dir, receipt))) next
+    report("running", k)
+    hr_progress(labels[[k]], event = "start")
+    result <- run_stage(k, plan)
+    check_stop()
+    check_sources(plan)
+    put(receipt, result)
+    hr_progress(labels[[k]], event = "end")
+    check_stop()
+    if (k < 5L && isTRUE(plan$manual)) return(k)
+  }
+  check_stop()
+  NULL
+}
+tryCatch({
+  paused <- hr_watch(main(), dir = watch)
+  if (file.exists(file.path(watch, "requested"))) {
+    report("stopped", read("status.json")$step)
+  } else if (is.null(paused)) {
+    report("complete", 5L)
+  } else {
+    report("paused", paused)
+  }
+}, error = function(e) {
+  step <- read("status.json")$step
+  if (identical(conditionMessage(e), "Stop requested.") ||
+      file.exists(file.path(watch, "requested"))) {
+    report("stopped", step, "Completed steps are saved. Resume when you are ready.")
+  } else {
+    report("failed", step, paste("Could not finish this step.", conditionMessage(e)))
+  }
+})
