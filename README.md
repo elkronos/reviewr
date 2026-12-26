@@ -172,6 +172,8 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
+The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 9. Gate 10 starts with a map of real attempts and a function inspector. Evidence management and provider safeguards follow. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+
 [Every milestone ends with a bug sweep](docs/PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](docs/BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 
 Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
