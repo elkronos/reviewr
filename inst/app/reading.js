@@ -25,8 +25,14 @@ window.reviewrReading = (() => {
     window.reviewrQueue.restore(job,place,saved);
     if (saved && typeof saved==="object") {
       if (saved.draft && typeof saved.draft==="object") place.draft=saved.draft;
+      place.writing=job.state==="complete" && saved.writing===true;
+      if (saved.cursor && job.manuscript?.doc.blocks.some(b=>b.id===saved.cursor.block)) {
+        const c=saved.cursor;
+        place.cursor={block:c.block,start:clamp(c.start),end:clamp(c.end),y:clamp(c.y),top:clamp(c.top)};
+      }
+      place.link=saved.link;
       const src=saved.source;
-      const claim=window.reviewrQueue.items(job,place).find(c=>c.id===src?.id);
+      const claim=(place.writing?[...job.claims,...job.findings]:window.reviewrQueue.items(job,place)).find(c=>c.id===src?.id);
       if (claim?.available && claim.version===src.version && Number.isInteger(src.page) &&
           src.page>0 && src.page<=claim.count) place.source=src;
       if (job.state==="complete" && Number.isInteger(saved.step) && saved.step>0 && saved.step<5) {

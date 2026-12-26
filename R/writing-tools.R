@@ -1,0 +1,140 @@
+# Local checks are prompts for inspection, never a support verdict.
+writing_numbers <- function(text) {
+  value <- gsub("\u2212","-",text,fixed=TRUE)
+  at <- gregexpr("[-+]?[0-9]+(?:[.,][0-9]+)*(?:[ ]?(?:%|kg|ms|mg|km|mm|cm|ml|g|s|m)\\b|[ ]?%)?",value,perl=TRUE)
+  unique(gsub(" ","",regmatches(value,at)[[1L]],fixed=TRUE))
+}
+
+writing_checks <- function(dir,row) {
+  job <- catalogue(dir)
+  items <- c(job$claims,job$findings)
+  names(items) <- vapply(items,function(x) x$id,"")
+  flags <- list()
+  refs <- list()
+  for (i in seq_along(row$doc$blocks)) {
+    b <- row$doc$blocks[[i]]
+    flag <- function(type,message) {
+      flags[[length(flags)+1L]] <<- list(block=b$id,position=i,type=type,message=message)
+    }
+    if (b$style %in% c("heading","subheading") && !length(b$links)) next
+    if (!length(b$links) && nzchar(trimws(b$text))) flag("Citation","No linked evidence.")
+    quotes <- character()
+    for (link in b$links) {
+      item <- items[[link$target]]
+      valid <- isTRUE(item$available) && identical(item$version,link$source_version) &&
+        identical(item$page,link$page) && identical(item$quote,link$quote) &&
+        identical(item$record,link$record)
+      if (valid) {
+        checked_pages(dir,resolve_claim(dir,link$target))
+        quotes <- c(quotes,item$quote)
+        if (item$verdict!="verified" || item$pending)
+          flag("Review",paste(item$label,gsub("_"," ",item$verdict),if (item$pending) "with draft" else ""))
+      } else flag("Source","A cited source or excerpt is unavailable or changed.")
+      if (isTRUE(link$recheck)) flag("Anchor","The cited wording changed. Check its location.")
+      refs[[link$id]] <- list(id=link$id,target=link$target,block=b$id,
+        label=if (is.null(item)) link$target else item$label,page=link$page,
+        source_version=link$source_version,current=valid,verdict=item$verdict)
+    }
+    if (!length(quotes)) next
+    for (q in regmatches(b$text,gregexpr("[\"\u201c][^\"\u201d]+[\"\u201d]",b$text,perl=TRUE))[[1L]]) {
+      if (!any(grepl(substr(q,2,nchar(q)-1L),quotes,fixed=TRUE)))
+        flag("Quote","A quotation differs from the linked excerpts.")
+    }
+    nums <- writing_numbers(paste(quotes,collapse=" "))
+    magnitude <- function(x) sub("[^0-9.,]+$","",sub("^[-+]","",x))
+    for (n in setdiff(writing_numbers(b$text),nums)) {
+      matches <- nums[magnitude(nums)==magnitude(n)]
+      type <- if (!length(matches)) "Number" else
+        if (!any(startsWith(matches,"-")==startsWith(n,"-"))) "Sign" else "Unit or sign"
+      flag(type,paste("Check",n,"against the cited wording."))
+    }
+  }
+  list(flags=flags,links=unname(refs),unchecked="Meaning, contradictions and scientific validity require human review.")
+}
+
+writing_markdown <- function(doc,checks) {
+  labels <- checks$links
+  ids <- vapply(labels,function(x) x$id,"")
+  lines <- vapply(doc$blocks,function(b) {
+    text <- b$text
+    positions <- vapply(b$links,function(x) x$to,numeric(1))
+    for (i in rev(order(positions))) {
+      link <- b$links[[i]]
+      n <- match(link$id,ids)
+      text <- paste0(substr(text,1L,link$to),"[^",n,"]",substring(text,link$to+1L))
+    }
+    switch(b$style,heading=paste("#",text),subheading=paste("##",text),
+           quotation=paste0("> ",gsub("\n","\n> ",text,fixed=TRUE)),text)
+  },"")
+  notes <- vapply(seq_along(labels),function(i) {
+    x <- labels[[i]]
+    paste0("[^",i,"]: ",gsub("[\r\n]+"," ",x$label),", p. ",x$page,
+           if (!x$current) " (source changed)" else "")
+  },"")
+  paste(c(lines,notes),collapse="\n\n")
+}
+
+writing_export <- function(dir,revision) project_lock(dir,{
+  row <- writing_read(dir)
+  if (row$revision!=writing_int(revision)) stop("Another window changed this manuscript.")
+  verify_steps(dir,check_plan(dir))
+  checks <- writing_checks(dir,row)
+  home <- private_dir(file.path(dirname(dir),"Manuscripts"))
+  tmp <- private_dir(tempfile(".pending-",home))
+  on.exit(unlink(tmp,recursive=TRUE))
+  files <- c("manuscript.md","manuscript.json","changes.jsonl","checks.json")
+  replace_text(file.path(tmp,files[1]),writing_markdown(row$doc,checks))
+  write_json(file.path(tmp,files[2]),row)
+  history <- sqlite(dir,"SELECT body FROM writing ORDER BY revision;",TRUE)
+  lines <- strsplit(history,"\n",fixed=TRUE)[[1L]]
+  if (length(lines)!=row$revision) stop("The manuscript history is incomplete.")
+  replace_text(file.path(tmp,files[3]),lines)
+  write_json(file.path(tmp,files[4]),checks)
+  meta <- list(schema_version=1L,id=short_id(),project=basename(dir),created=stamp(),
+               revision=row$revision,pending=length(row$doc$pending),hashes=part_hashes(tmp,files))
+  write_json(file.path(tmp,"manifest.json"),meta)
+  dest <- job_path(home,meta$id)
+  if (!file.rename(tmp,dest)) stop("Could not publish the manuscript.")
+  list(folder=dest,manifest=meta)
+})
+
+writing_server <- function(input,output,session,root,current) {
+  bundle <- NULL
+  output$writingDownload <- shiny::downloadHandler(
+    filename=function() "reviewr-manuscript.zip",
+    content=function(file) {
+      if (is.null(bundle) || !identical(bundle$manifest$project,shiny::isolate(current())))
+        stop("Export the current manuscript first.")
+      zip::zipr(file,verify_bundle(bundle),root=bundle$folder,include_directories=FALSE)
+    })
+  shiny::outputOptions(output,"writingDownload",suspendWhenHidden=FALSE)
+  shiny::observeEvent(input$writing,{
+    x <- input$writing
+    reply <- function(data) session$sendCustomMessage("writing",list(project=x$project,
+      token=x$token,action=x$action,data=data))
+    tryCatch({
+      if (!identical(x$project,current())) stop("Reopen the selected project.")
+      dir <- job_path(root,current())
+      if (job_status(dir)$state!="complete") stop("Finish the review first.")
+      if (x$action=="version") {
+        reply(list(row=writing_read(dir,writing_int(x$prior))))
+      } else if (x$action=="latest") {
+        reply(list(row=writing_read(dir)))
+      } else if (x$action=="check") {
+        row <- writing_read(dir)
+        if (row$revision!=x$revision) stop("Another window changed this manuscript.")
+        reply(writing_checks(dir,row))
+      } else if (x$action=="export") {
+        bundle <<- writing_export(dir,x$revision)
+        reply(bundle$manifest)
+      } else {
+        reply(list(row=writing_save(dir,x)))
+      }
+    },error=function(e) {
+      problem <- conditionMessage(e)
+      newer <- if (identical(current(),x$project) && startsWith(problem,"Another window"))
+        writing_read(job_path(root,current()))
+      reply(list(error=problem,latest=newer))
+    })
+  })
+}

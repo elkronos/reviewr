@@ -27,6 +27,8 @@
   const reading=window.reviewrReading, workflow=window.reviewrWorkflow;
   let place, incoming=null, restoring=false;
   const drafts=new Map();
+  const writer=window.reviewrWriting({el,button,current:()=>job,place:()=>place,render,
+    openSource:citation,canSwitch:()=>!busy && !incoming && !target && !selected});
   function remember() {
     if (!job || !place || restoring || !keyReady()) return;
     if (selected && selected!==5) {
@@ -34,6 +36,8 @@
       place.stepY=scrollY;
     } else if (target) {
       reading.captureSource(target,form);
+    } else if (writer.inEditor()) {
+      if(place.cursor) place.cursor.y=scrollY;
     } else {
       place.draft.y=scrollY;
       place.draft.width=innerWidth;
@@ -88,11 +92,13 @@
     remember();
     reading.detach();
     place=null;
+    writer.reset();
     drafts.clear();
     resetPanel();
     return true;
   }
   function alignCitation() {
+    if (target && writer.inEditor()) return writer.locate();
     if (!target || $("companion").hidden || matchMedia("(max-width: 800px)").matches) return;
     const draft=$("document");
     const text=$("text-"+target.id);
@@ -109,6 +115,12 @@
     restoring=true;
     resetPanel();
     place.source=null;
+    if (writer.inEditor()) {
+      writer.returnHere();
+      restoring=false;
+      reading.write();
+      return;
+    }
     refreshCoverage();
     const changed=id && place.draft.focus!=="open-"+id;
     if (id) place.draft.focus="open-"+id;
@@ -130,14 +142,15 @@
       reading.restoreSource(form,src);
       alignCitation();
     } else if (src) {
-      const claim=items().find(c=>c.id===src.id);
+      const claim=[...job.claims,...job.findings].find(c=>c.id===src.id);
       if (claim) citation(claim,src);
-    } else if (job.state==="complete") reading.restoreDraft();
+    } else if (writer.inEditor()) writer.returnHere();
+    else if (job.state==="complete") reading.restoreDraft();
     else $("step-"+job.step)?.focus();
     remember();
   }
   function inspect(i) {
-    if (busy || incoming) return;
+    if (busy || incoming || writer.unsaved()) return;
     if (job.state==="complete" && i===5) {
       if (selected) returnToWork();
       else if (target) closeSource();
@@ -145,7 +158,7 @@
     }
     if (!selected && keyReady()) {
       if (target) reading.captureSource(target,form);
-      else reading.captureDraft();
+      else if(!writer.inEditor()) reading.captureDraft();
     }
     selected=i;
     place.step=i;
@@ -190,7 +203,7 @@
     if (!e.target.closest("#history,#recent")) hideHistory();
   });
   document.addEventListener("keydown", e => {
-    if ($("utility").open) return;
+    if ($("utility").open || $("writeDialog").open) return;
     if (e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
     if (!$("history").hidden) { hideHistory(); $("recent").focus(); }
     else if (selected) returnToWork();
@@ -286,7 +299,7 @@
   }
   function citation(c,src=null) {
     if (busy || !c || !c.available) return;
-    if (!target && !src) reading.captureDraft("open-"+c.id);
+    if (!target && !src && !writer.inEditor()) reading.captureDraft("open-"+c.id);
     if (target?.id===c.id && form) {
       // A click on the already visible citation can supersede an in-flight
       // source or page change. Ignore its response even if no new load follows.
@@ -397,6 +410,7 @@
       const text=el("p",c.statement || "“"+c.quote+"”","claim-text");
       text.id="text-"+c.id;
       row.append(text,b,badge);
+      writer.backlinks(row,c);
       if (c.assessment) {
         const comparison=el("details",null,"trial-assessment");
         comparison.append(el("summary","Compare with trial assessment"),el("p",c.assessment),
@@ -430,6 +444,7 @@
       const b=$("open-"+c.id);
       if (b) b.textContent=c.label+"  ·  p. "+c.page;
     }
+    writer.refresh();
   });
   function render() {
     const running=job.state==="running", done=job.state==="complete", planned=job.state==="planned";
@@ -440,8 +455,9 @@
     workflow.render(job,i,inspect);
     const bar=$("controls");
     bar.replaceChildren();
+    if (done && i===5) writer.tabs(bar);
     if (selected && i!==(done ? 5 : job.step))
-      bar.append(button(done?(place.source?"← Back to "+place.kind+" "+(visible().findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
+      bar.append(button(writer.inEditor()?"← Back to writing":done?(place.source?"← Back to "+place.kind+" "+(visible().findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
     if (!done) {
       bar.append(el("span",planned?"No cost · "+job.papers.length+(job.papers.length===1?" source":" sources"):
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
@@ -454,6 +470,11 @@
     }
     const box=$("document");
     box.replaceChildren();
+    if (done && i===5 && writer.inEditor()) {
+      $("phase").textContent="Manuscript · Tracking on";
+      writer.showWriter(box);
+      return;
+    }
     if (done && i===5) displayDraft(box);
     else displayPapers(box,i);
     if (i<=job.completed && (i!==5 || done)) showThread(box,i);
@@ -481,8 +502,9 @@
       if (entering && selected) window.scrollTo(0,place.stepY);
       else if (entering && place.source) {
         restoring=true;
-        citation(items().find(c=>c.id===place.source.id),place.source);
-      } else if (entering && keyReady()) reading.restoreDraft();
+        citation([...job.claims,...job.findings].find(c=>c.id===place.source.id),place.source);
+      } else if (entering && writer.inEditor()) writer.returnHere();
+      else if (entering && keyReady()) reading.restoreDraft();
       else if (entering) window.scrollTo(0,0);
     }
   });
@@ -582,7 +604,7 @@
 
   let serial=0;
   function needsBackup() {
-    return [...drafts.values()].some(d=>!d.confirmed);
+    return writer.unsaved() || [...drafts.values()].some(d=>!d.confirmed);
   }
   function backupSoon(c,draft) {
     const previous=drafts.get(c.id);
@@ -747,7 +769,7 @@
   });
   function showSource(data,claim,src) {
     resetPanel();
-    if (place.kind!==claim.kind) {
+    if (!writer.inEditor() && place.kind!==claim.kind) {
       place.kind=claim.kind;
       queue.filter(job,place,drafts,"all");
       place.draft.focus="open-"+claim.id;
@@ -759,8 +781,8 @@
     const panel=$("companion");
     panel.hidden=false;
     $("work").classList.add("split");
-    $("open-"+target.id).setAttribute("aria-current","true");
-    const close=button("← Back to draft",closeSource,"quiet");
+    $("open-"+target.id)?.setAttribute("aria-current","true");
+    const close=button(writer.inEditor()?"← Back to writing":"← Back to draft",closeSource,"quiet");
     close.id="backToDraft";
     const list=visible(), noun=target.kind;
     const index=list.findIndex(c=>c.id===target.id);
@@ -776,7 +798,7 @@
     previousClaim.disabled=!before?.available;
     nextClaim.disabled=!after?.available;
     claimBar.append(previousClaim,el("span",(noun==="claim"?"Claim ":"Finding ")+(index+1)+" of "+list.length),nextClaim);
-    claimBar.hidden=list.length<2;
+    claimBar.hidden=writer.inEditor() || list.length<2;
     const top=el("div",null,"source-top");
     top.append(close,claimBar);
     const number=el("input");number.type="number";number.min=1;number.max=target.count;
@@ -845,6 +867,7 @@
     const actions=el("div",null,"bar");actions.append(save,feedback,revert);
     const scope=kindSelect("reviewType");
     scope.className="scope";
+    scope.hidden=writer.inEditor();
     const vlabel=el("label",target.statement?"Does the evidence support this "+target.kind+"?":target.kind==="finding"?"Is this excerpt accurate in context?":"Does this passage support the draft?");
     vlabel.htmlFor=status.id;
     const undo=button("Undo last save",()=>restoreRevision(form.revision-1),"quiet");

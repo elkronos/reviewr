@@ -124,7 +124,7 @@ mark{background:var(--warm);color:var(--ink)}
 <section id="one-workspace-for-evidence-writing-and-coding" class="level1">
 <h1>One workspace for evidence, writing and coding</h1>
 <p><strong>reviewr · Development plan · 26 December 2026</strong><br />
-Based on harnessr 0.9.0 at <code>f35d9e67</code>. The reviewr 0.0.1.9006 prototype includes resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The <a href="../README.md">prototype guide</a> lists the features you can try now. The sections below describe the full intended product. First-time user testing is still ahead.</p>
+Based on harnessr 0.9.0 at <code>f35d9e67</code>. The reviewr 0.0.1.9007 prototype includes an offline manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The <a href="../README.md">prototype guide</a> lists the features you can try now. The sections below describe the full intended product. First-time user testing is still ahead.</p>
 <details class="preview" open>
 <summary>Design example · Checking a sentence</summary>
 <div class="mock">
@@ -285,7 +285,7 @@ Exclusions and reasons remain available. Screening continues under the agreed ru
 <li><strong>Rework.</strong> Preserve insertions, deletions, replacements, moves, formatting, citations, unresolved proposals and rejected suggestions. A moved paragraph retains its links. An overlapping change requires review against the latest text. Undo creates a revision. Keep the complete history when reopening.</li>
 <li><strong>Validate and export.</strong> Recheck changed assertions and links. Show quote, number, sign, unit, citation and contradiction issues separately. Identify checks that could not run. Export clean Markdown and the review record. Defer full Word tracked-change interchange until round-trip tests preserve edits and anchors.</li>
 </ol>
-<p>The <a href="../../harnessr/R/doc-synth-repair.R#L106">existing repair routine</a> provides suggestions within a synthesis. Its sentence positions change between rounds. <a href="../../harnessr/R/doc-synth-recheck.R#L203">Synthesis rechecking</a> requires a compatible document and study markers. Only send a compatible snapshot with a reversible mapping. The app owns the durable editor.</p>
+<p>The <a href="../../harnessr/R/doc-synth-repair.R#L106">existing repair routine</a> provides suggestions within a synthesis. Its sentence positions change between rounds. <a href="../../harnessr/R/doc-synth-recheck.R#L203">Synthesis rechecking</a> requires a compatible document and study markers. Only send a compatible snapshot with a reversible mapping. The app owns the durable editor. The offline version records a snapshot per saved change and stores Unicode ranges inside stable blocks. It supports block styles and local wording checks. Assistant proposals, semantic checks, Word interchange and large-manuscript performance testing remain open.</p>
 <a class="back" href="#contents">Contents ↑</a>
 </section>
 <section id="5-changing-a-workflow-or-its-code" class="level2">
@@ -574,7 +574,7 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 </section>
 <section id="9-delivery-sequence-and-acceptance" class="level2">
 <h2>9. Delivery sequence and acceptance</h2>
-<p>The master plan records the earlier <a href="../../harnessr/_plan/discussion/chat-app-brainstorm.md#L30">agreed order</a>. Local work has reached the offline portion of gate 5. C7, M1 and the formal A1 milestones remain under the master plan. Keep the study budgets and the live paper trial subject to separate decisions. No paid call is enabled.</p>
+<p>The master plan records the earlier <a href="../../harnessr/_plan/discussion/chat-app-brainstorm.md#L30">agreed order</a>. Local app work has reached the gate 6 editor. The offline trial leaves live provider work open. C7, M1 and the formal A1 milestones remain under the master plan. Keep the study budgets and the live paper trial subject to separate decisions. No paid call is enabled.</p>
 <p><strong>Owner walkthrough before a trial.</strong> Try the sample review. Check the Harbor figures and distinguish visits from unique visitors. Record two separate judgments, undo one, reopen it and compare the notes. Check the unmatched paper. Preview a corrected year, then export with notes off and check the contents. Close the app with a simulated cost outstanding. Reopen it, record the final cost and confirm the remaining balance. Record confusion, missing evidence and any loss of place or work. Resolve those issues before choosing a provider, data scope and budget.</p>
 <p><strong>Milestone completion.</strong> After each row below, complete the bug sweep in <a href="#bug-sweep-after-every-milestone">section 6</a> before beginning the next row or releasing the final build. The first recorded sweep covers the original offline work through gate 4. The larger import extension has a separate sweep recorded in the log. The owner reported no issues in the gate 4 walkthrough. The gate 5 trial uses the fictional reports, with a separate local check of three already-coded papers. The offline sweep is recorded in the log. Only people can record verdicts.</p>
 <table>
@@ -612,8 +612,8 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <td data-label="Evidence needed to proceed">Trace any sampled claim unaided. Include a correctly located quote that fails to support the sentence. Review exclusions, uncertainty, omissions, cost, errors, time and friction. Correct critical issues before proceeding.</td>
 </tr>
 <tr>
-<td data-label="Gate and owner">6 · App · A1.03</td>
-<td data-label="Build">Structured editor, always-on tracking, evidence links and proposal history.</td>
+<td data-label="Gate and owner">6 · App · A1.03 · Local editor</td>
+<td data-label="Build">Local paragraph editor with versioned direct edits, independent manual suggestions, movable evidence links, history and Markdown export. Live assistance remains separate.</td>
 <td data-label="Evidence needed to proceed">Move a citation, accept part of a suggestion, reject another, resolve an overlapping edit and reopen with links and decisions intact.</td>
 </tr>
 <tr>

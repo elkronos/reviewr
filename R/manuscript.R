@@ -1,0 +1,197 @@
+# The database owns accepted text and pending suggestions. Every transaction
+# appends one immutable version. Offsets count Unicode code points from zero.
+writing_block <- function(id=short_id(), text="") {
+  list(id=id,style="paragraph",text=text,links=list())
+}
+
+writing_origin <- function(dir) {
+  list(project=basename(dir),revision=0L,action="start",actor="human",
+       doc=list(blocks=list(writing_block("opening")),pending=list()))
+}
+
+writing_read <- function(dir,revision=NULL) {
+  if (identical(revision,0L)) return(writing_origin(dir))
+  where <- if (is.null(revision)) "" else paste0(" WHERE revision=",writing_int(revision))
+  row <- sqlite(dir,paste0("SELECT body FROM writing",where," ORDER BY revision DESC LIMIT 1;"),TRUE)
+  if (!nzchar(row)) {
+    if (!is.null(revision)) stop("That writing revision is unavailable.")
+    return(writing_origin(dir))
+  }
+  x <- jsonlite::fromJSON(row,simplifyVector=FALSE)
+  if (!identical(x$project,basename(dir))) stop("Manuscript belongs to another review.")
+  x
+}
+
+writing_int <- function(x,limit=.Machine$integer.max) {
+  if (!is.numeric(x) || length(x)!=1L || !is.finite(x) || x<0L ||
+      x!=floor(x) || x>limit) stop("Invalid writing revision or position.")
+  as.integer(x)
+}
+
+writing_text <- function(x) {
+  if (!is.character(x) || length(x)!=1L || is.na(x) || !validUTF8(x))
+    stop("Use plain UTF-8 text.")
+  gsub("\r\n?","\n",x)
+}
+
+writing_index <- function(rows,id) {
+  i <- which(vapply(rows,function(r) identical(r$id,id),logical(1)))
+  if (length(i)!=1L) stop("That item changed. Reopen the manuscript.")
+  i
+}
+
+writing_span <- function(text,x) {
+  a <- writing_int(x[["from"]],nchar(text))
+  b <- writing_int(x[["to"]],nchar(text))
+  if (b<a) stop("Invalid writing range.")
+  list(from=a,to=b,before=substr(text,a+1L,b))
+}
+
+# Rebase independent ranges. An edit inside a citation keeps the link but
+# requires a fresh check. A conflicting proposal never applies automatically.
+writing_shift <- function(r,a,b,size,link=FALSE) {
+  delta <- size-(b-a)
+  if (r$from>=b && !(r$from==r$to && r$from==a && a==b)) {
+    r$from <- r$from+delta
+    r$to <- r$to+delta
+  } else if (r$to>a || (a==b && r$from==a && r$to==a)) {
+    r$from <- min(r$from,a)
+    r$to <- max(a+size,r$to+delta)
+    if (link) r$recheck <- TRUE else r$conflict <- TRUE
+  }
+  r
+}
+
+writing_replace <- function(doc,i,a,b,value) {
+  block <- doc$blocks[[i]]
+  block$text <- paste0(substr(block$text,1L,a),value,substring(block$text,b+1L))
+  block$links <- lapply(block$links,writing_shift,a=a,b=b,size=nchar(value),link=TRUE)
+  doc$pending <- lapply(doc$pending,function(r) {
+    if (r$block==block$id) writing_shift(r,a,b,nchar(value)) else r
+  })
+  doc$blocks[[i]] <- block
+  doc
+}
+
+writing_link <- function(dir,key,span,id=short_id()) {
+  item <- resolve_claim(dir,key)
+  if (!original_unchanged(dir,item)) stop("Restore the original source before citing it.")
+  checked_pages(dir,item)
+  list(id=id,target=key,from=span$from,to=span$to,anchor=span$before,
+       source_version=item$hash,record=item$record,page=item$page,quote=item$quote,
+       recheck=FALSE)
+}
+
+writing_change <- function(dir,old,x) {
+  action <- x[["action"]]
+  doc <- old$doc
+  focus <- x[["block"]]
+  detail <- list()
+  if (action=="restore") {
+    prior <- writing_int(x[["prior"]])
+    if (prior>=old$revision) stop("Choose an earlier version.")
+    doc <- writing_read(dir,prior)$doc
+    detail$prior <- prior
+    focus <- doc$blocks[[1L]]$id
+  } else if (action %in% c("accept","reject")) {
+    j <- writing_index(doc$pending,x[["proposal"]])
+    r <- doc$pending[[j]]
+    doc$pending <- doc$pending[-j]
+    focus <- r$block
+    detail$proposal <- r
+    if (action=="accept") {
+      i <- writing_index(doc$blocks,focus)
+      block <- doc$blocks[[i]]
+      if (isTRUE(r$conflict) || !identical(writing_span(block$text,r)$before,r$before))
+        stop("The text overlaps this suggestion. Rework it against the current text.")
+      doc <- writing_replace(doc,i,r$from,r$to,r$after)
+    }
+  } else {
+    i <- writing_index(doc$blocks,focus)
+    block <- doc$blocks[[i]]
+    if (action=="add") {
+      new <- writing_block(text=if (is.null(x[["text"]])) "" else writing_text(x[["text"]]))
+      doc$blocks <- append(doc$blocks,list(new),after=i)
+      focus <- new$id
+    } else if (action=="delete") {
+      if (length(doc$blocks)==1L) stop("Keep at least one paragraph.")
+      if (any(vapply(doc$pending,function(r) r$block==focus,logical(1))))
+        stop("Review this paragraph's suggestions before deleting it.")
+      doc$blocks <- doc$blocks[-i]
+      focus <- doc$blocks[[max(1L,i-1L)]]$id
+      detail$removed <- block$id
+    } else if (action=="move") {
+      j <- writing_int(x[["position"]],length(doc$blocks))
+      if (j<1L) stop("Choose a paragraph position.")
+      doc$blocks <- append(doc$blocks[-i],list(block),after=j-1L)
+      detail$position <- j
+    } else if (action=="style") {
+      style <- writing_text(x[["style"]])
+      if (!style %in% c("paragraph","heading","subheading","quotation")) stop("Unknown style.")
+      doc$blocks[[i]]$style <- style
+    } else if (action=="edit") {
+      span <- writing_span(block$text,x)
+      value <- writing_text(x[["after"]])
+      if (!identical(span$before,x[["before"]])) stop("This text has changed.")
+      doc <- writing_replace(doc,i,span$from,span$to,value)
+      detail <- c(span,list(after=value))
+    } else if (action %in% c("cite","relocate","unlink")) {
+      if (action!="cite") {
+        src <- writing_index(doc$blocks,x[["source"]])
+        links <- doc$blocks[[src]]$links
+        at <- writing_index(links,x[["link"]])
+        link <- links[[at]]
+        doc$blocks[[src]]$links <- links[-at]
+      }
+      if (action!="unlink") {
+        span <- writing_span(block$text,x)
+        link <- if (action=="cite") writing_link(dir,x[["target"]],span) else
+          writing_link(dir,link$target,span,link$id)
+        doc$blocks[[i]]$links <- append(doc$blocks[[i]]$links,list(link))
+      }
+      detail$link <- link
+    } else if (action=="propose") {
+      changes <- x[["changes"]]
+      if (!is.list(changes) || !length(changes)) stop("Make a change to suggest.")
+      reason <- writing_text(x[["reason"]])
+      if (!is.null(x[["replaces"]])) {
+        j <- writing_index(doc$pending,x[["replaces"]])
+        detail$replaces <- doc$pending[[j]]
+        if (detail$replaces$block!=focus) stop("Rework the original paragraph.")
+        doc$pending <- doc$pending[-j]
+      }
+      group <- short_id()
+      last <- -1L
+      for (change in changes) {
+        span <- writing_span(block$text,change)
+        value <- writing_text(change[["after"]])
+        if (span$from<=last || !identical(span$before,change[["before"]]) ||
+            identical(span$before,value)) stop("Check the proposed text and ranges.")
+        last <- span$to
+        item <- c(span,list(id=short_id(),group=group,block=focus,after=value,
+          reason=reason,basis=old$revision,author="human",conflict=FALSE,
+          evidence=block$links))
+        doc$pending <- append(doc$pending,list(item))
+      }
+      detail$group <- group
+    } else stop("Unknown manuscript action.")
+  }
+  if (identical(doc,old$doc)) stop("No change to save.")
+  list(project=basename(dir),revision=old$revision+1L,action=action,block=focus,
+       actor="human",created=stamp(),detail=detail,doc=doc)
+}
+
+writing_save <- function(dir,x) project_lock(dir,{
+  if (!identical(x[["project"]],basename(dir)) || job_status(dir)$state!="complete")
+    stop("Open a completed review before writing.")
+  old <- writing_read(dir)
+  if (writing_int(x[["revision"]])!=old$revision)
+    stop("Another window changed this manuscript. Compare the latest version.")
+  next_row <- writing_change(dir,old,x)
+  inserted <- sqlite(dir,paste0("BEGIN IMMEDIATE; INSERT INTO writing SELECT ",
+    next_row$revision,",",sql_text(as_json(next_row)),
+    " WHERE (SELECT COALESCE(MAX(revision),0) FROM writing)=",old$revision,
+    "; SELECT changes(); COMMIT;"))
+  if (trimws(inserted)!="1") stop("Another window changed this manuscript.")
+  next_row
+})

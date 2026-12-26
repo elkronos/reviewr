@@ -22,6 +22,12 @@
   <div id="toolsMsg" role="status" hidden></div>
   <div id="toolsContent"></div>
 </dialog>
+<dialog id="writeDialog" aria-labelledby="writeHeading">
+  <div class="bar"><h2 id="writeHeading" tabindex="-1"></h2><span class="spacer"></span>
+    <button id="writeClose" class="quiet">Close ×</button></div>
+  <p id="writeError" role="alert" class="writing-warning" hidden></p>
+  <div id="writeBody"></div>
+</dialog>
 <div id="warning" role="alert" hidden></div>
 <main>
   <div id="welcome">
@@ -48,7 +54,7 @@
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9006" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9007" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>

@@ -28,6 +28,7 @@ catalogue <- function(dir) {
     manual = isTRUE(p$manual), papers = lapply(papers, function(paper) {
       paper[intersect(names(paper), c("index", "name", "count", "decision", "reason", "page", "hits"))]
     }),
+    manuscript=if (status$state=="complete") writing_read(dir),
     claims = targets$claims, findings = targets$findings)
 }
 
@@ -65,6 +66,7 @@ reviewr_server <- function(root, workers) {
     render_page <- page_cache()
     slot <- short_id()
     project_tools(input,output,session,root,current)
+    writing_server(input,output,session,root,current)
     dispatch <- function(type, data) session$sendCustomMessage(type, data)
     message_user <- function(text) dispatch("problem", list(message = text))
     recent <- function() dispatch("recent", list(reviews = recent_plans(root)))
@@ -208,11 +210,13 @@ reviewr_app <- function(root) {
     shiny::tags$head(
       shiny::tags$title("reviewr | Evidence workspace"),
       shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
-      shiny::includeCSS(assets("app", "reviewr.css"))
+      shiny::includeCSS(assets("app", "reviewr.css")),
+      shiny::includeCSS(assets("app", "writing.css"))
     ),
     shiny::includeHTML(assets("app", "workspace.html")),
     shiny::tags$div(style = "display:none",
       shiny::downloadLink("exportDownload","Download ZIP"),
+      shiny::downloadLink("writingDownload","Download manuscript"),
       shiny::fileInput("papers", "Papers", multiple = TRUE, accept = c(".pdf", ".txt")),
       shiny::fileInput("legacyFile", "Import a reader database copy", accept = ".sqlite3"),
       shiny::fileInput("codingFile", "Read a saved coding result", accept = ".json")),
@@ -222,6 +226,7 @@ reviewr_app <- function(root) {
     shiny::includeScript(assets("app", "reading.js")),
     shiny::includeScript(assets("app", "workflow.js")),
     shiny::includeScript(assets("app", "intake.js")),
+    shiny::includeScript(assets("app", "writing.js")),
     shiny::includeScript(assets("app", "reviewr.js"))
   )
   shiny::shinyApp(ui = ui, server = reviewr_server(root, workers))

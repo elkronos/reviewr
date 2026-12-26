@@ -43,3 +43,6 @@ RV42 test-sweep-coded.R 15
 RV43 test-sweep-coded.R 11
 RV44 test-sweep-coded.R 4
 RV45 test-sweep-coded.R 6
+RV46 test-manuscript.R 16
+RV47 test-manuscript.R 16
+RV48 test-manuscript.R 19

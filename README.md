@@ -42,6 +42,16 @@ A paper can report the numbers correctly while the draft draws the wrong conclus
 - Choose **Back to draft**. Filter by **Needs review**, **Flagged**, **With notes** or **Verified**. **Needs review** includes pending drafts, unavailable sources and any item without a verified verdict. A filtered list keeps its members while you save. Select **Refresh** to update it. Switching review types starts a fresh list.
 - Expand the count above the list to see coverage for that type across the full draft. The count includes incorrect decisions. It measures review activity. Check the separate list of sources without a match.
 
+## Write from the evidence
+
+In a completed review, choose **Write** above the evidence. The project has one manuscript. Your text autosaves locally after a short pause. Wait for **Saved locally** before closing. Direct edits update the current text and create versions. **History** shows earlier versions, including deleted paragraphs. Restoring an older version adds a revision.
+
+1. Type the first paragraph. Use **+ Paragraph** to insert a new block after the active one. **Paragraph options** moves, removes or formats it as a heading, subheading, quotation or paragraph. Use separate blocks for passages that should move independently.
+2. Select a phrase or place the cursor, then choose **Cite**. Search findings or claims. The label under the paragraph opens the paper in the same reader. Use **Back to writing** to return. Select **…** beside a citation to move it to another range or remove the link. **Evidence** shows links back to paragraphs.
+3. Choose **Suggest edits** to revise a copy of the current paragraph. Add a reason. **Review changes** shows independent edits with the old and proposed words, attribution and sources. Accept one part and reject another. A later edit overlapping a proposal requires **Rework** or rejection. Long replacements may stay together. Suggestions are manual and no model is connected.
+4. **Check & export** compares the paragraph with linked excerpts and flags possible problems. Check quotations, figures and units yourself. Figures may be on a different page or may require calculation. The app cannot infer meaning, causality or contradictions.
+5. **Create local export** writes to `Manuscripts/<export ID>` under the projects folder. Download the ZIP or read the folder directly. `manuscript.md` contains current text and citation footnotes. `manuscript.json` holds structured blocks and pending edits. `changes.jsonl` records each revision, including rejected text and reasons. `checks.json` contains links and review warnings. `manifest.json` identifies the project, revision and file digests. Ranges use zero-based Unicode character positions with the end excluded. Review notes and PDFs stay outside this export. Treat the writing and history as private.
+
 ## Follow the evidence without losing your place
 
 - **Expand workflow** shows the state and counts for each step. On a wide screen, zoom in for more detail and scroll sideways to pan. **Fit** returns to the overview. On a narrow screen, the same steps form a vertical list. Use the arrow keys to move between steps and Enter to inspect one.
@@ -128,6 +138,6 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 | Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Multiple citations, cross-page matches and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
 | Workflow | Expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
-| Writing and coding | Scripted step explanations and read-only coding replay | Live conversation with consent, tracked edits and tested code proposals |
+| Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown and read-only coding replay | Live conversation with consent, assisted proposals and tested code changes |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

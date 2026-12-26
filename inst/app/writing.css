@@ -1,0 +1,38 @@
+.write-switch{display:flex;gap:3px;border-radius:12px;padding:3px;background:#e4ece7}
+.write-switch button{background:transparent;border:0;padding:7px 17px;color:var(--sub)}
+.write-switch button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #20302820}
+.write-tools{margin-top:14px;gap:6px}
+.write-tools button{font-size:14px;padding:7px 11px}
+#writingSheet{margin-top:14px;border-top:1px solid var(--edge)}
+#writingSheet>.bar{margin-bottom:16px}
+.writing-block{border-left:3px solid transparent;margin:14px 0;padding-left:12px}
+.writing-block:focus-within{border-color:var(--green)}
+.manuscript-input{display:block;width:100%;padding:6px 0;min-height:52px;max-height:60vh;resize:none;overflow:auto;font:20px/1.65 Georgia,serif;border:0;background:transparent;outline:none}
+.manuscript-input:focus-visible{outline:none}
+.manuscript-input.heading,.version.heading{font:30px/1.25 Georgia,serif}
+.manuscript-input.subheading,.version.subheading{font:600 22px/1.4 Georgia,serif}
+.manuscript-input.quotation,.version.quotation{font-style:italic;padding-left:22px}
+.writing-links,.link-pair{display:flex;flex-wrap:wrap;gap:6px;align-items:center;overflow-wrap:anywhere}
+.link-pair{gap:2px;max-width:100%}
+.linked-source,.link-options{font-size:13px;padding:6px 9px;border:0;border-radius:6px;color:var(--green);background:var(--mint);max-width:100%;text-align:left}
+.linked-source[aria-current=true]{color:white;background:var(--green)}
+.writing-warning{color:var(--rust);background:#fff2de;padding:10px;border-radius:8px;overflow-wrap:anywhere}
+#writeDialog{width:min(650px,95vw);max-height:90vh;padding:clamp(17px,4vw,32px);border:1px solid var(--edge);border-radius:16px;color:var(--ink);overscroll-behavior:contain}
+#writeDialog::backdrop{background:#122c2855}
+#writeHeading:focus{outline:none}
+#writeBody{overflow-wrap:anywhere}
+#writeBody>*{margin-top:15px}
+#writeBody input,#writeBody textarea{width:100%;min-width:0;padding:10px;border:1px solid #acbdb3;border-radius:8px}
+#writeBody .bar input{width:auto;flex:auto}
+#writeBody textarea{font:18px/1.5 Georgia,serif}
+#writeBody .version{white-space:pre-wrap;font:18px/1.6 Georgia,serif;padding:12px;background:var(--back)}
+.version del{background:#ffdcd8;color:#812e1d}
+.version ins{background:#d5efdb;color:#155241}
+.source-choice,.check-link{width:100%;margin-top:9px;text-align:left;line-height:1.6}
+.source-choice small{display:block}
+.source-choice p{font:17px/1.5 Georgia,serif;margin-top:6px}
+@media(max-width:800px){
+  .manuscript-input{font-size:18px}
+  .write-tools button,.linked-source,.link-options{min-height:42px}
+  .writing-block{padding-left:7px}
+}
