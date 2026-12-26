@@ -19,7 +19,7 @@ intake_path <- function(home, item) {
   paste0(job_path(home,item$id),".",item$ext)
 }
 
-intake_state <- function(root) {
+intake_state <- function(root,locked=FALSE) {
   home <- intake_dir(root)
   file <- file.path(home,"pending.json")
   empty <- list(id=NULL,revision="empty",question="",items=list())
@@ -27,8 +27,30 @@ intake_state <- function(root) {
   state <- read_json(file)
   if (!valid_id(state$id) || !valid_id(state$revision) || !is.list(state$items))
     stop("The saved import is incomplete.")
-  # A crash after the project was published must never produce a second plan.
-  if (file.exists(file.path(job_path(root,state$id),"plan.json"))) return(empty)
+  published <- job_path(root,state$id)
+  if (!file.exists(file.path(published,"plan.json"))) return(state)
+  # A crash between publication and cleanup can leave the only good copy in
+  # Imports. Compare both versions under the same lock used to add papers.
+  if (!locked) return(project_lock(home,intake_state(root,locked=TRUE)))
+  paths <- vapply(state$items,function(r) intake_path(home,r),"")
+  complete <- tryCatch({
+    papers <- check_plan(published)$papers
+    length(papers)==length(paths) && all(vapply(seq_along(paths),function(i) {
+      row <- state$items[[i]]
+      p <- papers[[i]]
+      identical(row$hash,p$hash) && identical(row$name,p$name) &&
+        original_unchanged(published,p) &&
+        (!file.exists(paths[i]) || identical(file_hash(paths[i]),row$hash))
+    },logical(1)))
+  },error=function(e) FALSE)
+  if (complete) {
+    if (unlink(paths)!=0L || unlink(file)!=0L)
+      stop("The project was saved but the temporary copies could not be cleared.")
+    return(empty)
+  }
+  state$id <- short_id()
+  state$revision <- short_id()
+  write_json(file,state)
   state
 }
 
@@ -57,7 +79,7 @@ inspect_upload <- function(path,ext,limits) {
 intake_update <- function(root, revision, op, question="", upload=NULL, item=NULL) {
   home <- intake_dir(root)
   project_lock(home,{
-    state <- intake_state(root)
+    state <- intake_state(root,locked=TRUE)
     if (!identical(revision,state$revision)) stop("The paper list changed in another window. Reload before continuing.")
     if (!is.character(question) || length(question)!=1L || is.na(question) || nchar(question)>600L)
       stop("Use at most 600 characters for your question.")
@@ -112,6 +134,6 @@ intake_update <- function(root, revision, op, question="", upload=NULL, item=NUL
       })
     }
     if (length(remove)) unlink(remove)
-    if (op=="plan") state$id else intake_state(root)
+    if (op=="plan") state$id else intake_state(root,locked=TRUE)
   })
 }

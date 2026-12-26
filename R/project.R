@@ -28,8 +28,11 @@ valid_id <- function(id) is.character(id) && length(id) == 1L && !is.na(id) &&
   grepl("^[0-9a-f]{20}$", id)
 
 private_dir <- function(path) {
-  if (!dir.exists(path) && !dir.create(path, recursive = TRUE, mode = "0700"))
-    stop("Cannot create a private project folder.")
+  if (!dir.exists(path)) {
+    # A second session may create a shared parent between the check and mkdir.
+    dir.create(path,recursive=TRUE,mode="0700",showWarnings=FALSE)
+    if (!dir.exists(path)) stop("Cannot create a private project folder.")
+  }
   normalizePath(path, mustWork = TRUE)
 }
 

@@ -401,10 +401,16 @@ try{
   assert.match(await js('document.querySelector("#fileIssues").textContent'),/Already added/);
   await setPapers(batch.slice(8));
   await until('document.querySelectorAll("#filenames .file-row").length===11 && !document.querySelector("#plan").disabled');
+  // The brief autosave delay is still unsaved time. Only acknowledge the
+  // question after the server has written it, and retain it across reload.
+  const feedback=await js('(()=>{const q=document.getElementById("question");q.value="Revised weekend visits?";q.dispatchEvent(new Event("input"));return document.getElementById("uploadStatus").textContent;})()');
+  assert(!feedback.includes("Saved locally"));
+  await until('document.getElementById("uploadStatus").textContent.includes("Saved locally")');
+  assert.equal(JSON.parse(readFileSync(join(root,"Imports","pending.json"),"utf8")).question,"Revised weekend visits?");
   await resize(360);await screenshot("papers-mobile");await resize(1200);
   await reload();
   await until('document.querySelectorAll("#filenames .file-row").length===11');
-  assert.equal(await js('document.querySelector("#question").value'),"Weekend visits?");
+  assert.equal(await js('document.querySelector("#question").value'),"Revised weekend visits?");
   await click(".remove-paper");
   await until('document.querySelectorAll("#filenames .file-row").length===10 && !document.querySelector("#choose").disabled');
   await setPapers([pdf]);

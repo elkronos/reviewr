@@ -2,6 +2,7 @@
 
 * Add up to 100 PDF and text files across batches, with a 50 MB file limit and 512 MB combined limit. Keep completed uploads and the question between sessions.
 * Show duplicate and unreadable files separately. Remove a paper before previewing the plan.
+* Reconcile interrupted plan creation and show pending question edits until the local save is acknowledged.
 * Preserve multi-digit source IDs, page links and decisions through backup and restore. Include a 100-paper synthetic workflow in the offline checks.
 
 # reviewr 0.0.1.9004

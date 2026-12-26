@@ -88,3 +88,106 @@ test_that("RV33 an invalid upload or changed copy never spoils other queued pape
   expect_silent(check_sources_size(rep("a.txt",100),rep(1,100)))
   expect_silent(check_sources_size("a.pdf",50*1024^2))
 })
+
+test_that("RV34 a completed import left behind after a crash never hides a recoverable copy", {
+  root <- private_dir(tempfile())
+  files <- paper_fixture(3)
+  q <- "Weekend visits?"
+  saved <- intake_update(root,"empty","add",q,files)
+  home <- intake_dir(root)
+  pending <- file.path(home,"pending.json")
+  path <- intake_path(home,saved$items[[1]])
+  # Reproduce the interval between publishing the plan and clearing the tray.
+  id <- new_plan(root,q,files,id=saved$id)
+  d <- job_path(root,id)
+  unlink(file.path(d,"1.txt"))
+  state <- intake_state(root)
+  expect_length(state$items,1)
+  expect_false(identical(state$id,id))
+  expect_true(file.exists(path))
+  recovered <- intake_update(root,state$revision,"plan",q)
+  expect_false(identical(recovered,id))
+  expect_true(file.exists(file.path(job_path(root,recovered),"1.txt")))
+  expect_false(file.exists(pending))
+  expect_false(file.exists(path))
+})
+
+test_that("RV35 a crash after publishing a healthy plan clears only matching pending copies", {
+  root <- private_dir(tempfile())
+  q <- "Visits?"
+  files <- paper_fixture(1)
+  saved <- intake_update(root,"empty","add",q,files)
+  home <- intake_dir(root)
+  unused <- file.path(home,"unrelated.txt")
+  writeLines("Keep",unused)
+  id <- new_plan(root,q,files,id=saved$id)
+  expect_length(intake_state(root)$items,0)
+  fresh <- intake_update(root,"empty","add",q,paper_fixture(4))
+  expect_false(file.exists(intake_path(home,saved$items[[1]])))
+  expect_true(file.exists(unused))
+  expect_true(file.exists(file.path(job_path(root,id),"1.txt")))
+  expect_length(fresh$items,1)
+  expect_error(intake_update(root,saved$revision,"clear"),"another window")
+})
+
+test_that("RV36 a late invalid byte and same-size edits cannot pass as staged evidence", {
+  root <- private_dir(tempfile())
+  file <- paper_fixture(1)
+  q <- "Visits?"
+  saved <- intake_update(root,"empty","add",q,file)
+  next_file <- paper_fixture(2)
+  next_file$name <- file$name
+  both <- intake_update(root,saved$revision,"add",q,next_file)
+  expect_length(both$items,2)
+  expect_false(identical(both$items[[1]]$hash,both$items[[2]]$hash))
+  writeBin(c(charToRaw(strrep("a",20000)),as.raw(c(0,65))),next_file$datapath)
+  expect_error(intake_update(root,both$revision,"add",q,next_file),"NUL")
+  staged <- intake_path(intake_dir(root),both$items[[2]])
+  stamp <- file.mtime(staged)
+  writeLines(sub("302","303",readLines(staged)),staged)
+  Sys.setFileTime(staged,stamp)
+  expect_error(intake_update(root,both$revision,"plan",q),"changed")
+  expect_length(intake_state(root)$items,2)
+  expect_length(recent_plans(root),0)
+})
+
+test_that("RV37 two editors starting together cannot replace each other's paper list", {
+  root <- private_dir(tempfile())
+  runner <- file.path(root,"compete.R")
+  writeLines(c(
+    'args <- commandArgs(TRUE)',
+    'root <- args[1]; key <- args[2]',
+    'update <- getFromNamespace("intake_update","reviewr")',
+    'input <- data.frame(name=paste0(key,".txt"),datapath=args[3])',
+    'file.create(file.path(root,paste0(key,".ready")))',
+    'for (i in seq_len(600L)) {',
+    '  if (file.exists(file.path(root,"start"))) break',
+    '  Sys.sleep(.025)',
+    '}',
+    'stopifnot(file.exists(file.path(root,"start")))',
+    'result <- tryCatch({update(root,"empty","add","Visits?",input); "saved"},',
+    '  error=function(e) conditionMessage(e))',
+    'writeLines(result,file.path(root,paste0(key,".result")))'
+  ),runner)
+  expect_error(private_dir(runner),"Cannot create")
+  children <- lapply(1:2,function(i) processx::process$new(file.path(R.home("bin"),"Rscript"),
+    c("--vanilla",runner,root,i,paper_fixture(i)$datapath),env=local_env()))
+  on.exit(for (child in children) if (child$is_alive()) child$kill(),add=TRUE)
+  ready <- file.path(root,paste0(1:2,".ready"))
+  for (i in seq_len(400L)) {
+    if (all(file.exists(ready))) break
+    Sys.sleep(.025)
+  }
+  expect_true(all(file.exists(ready)))
+  file.create(file.path(root,"start"))
+  for (child in children) {
+    child$wait(15000)
+    expect_identical(child$get_exit_status(),0L)
+  }
+  results <- vapply(file.path(root,paste0(1:2,".result")),readLines,"")
+  expect_equal(sum(results=="saved"),1)
+  expect_equal(sum(grepl("another window",results)),1)
+  pending <- intake_state(root)
+  expect_length(pending$items,1)
+  expect_identical(pending$items[[1]]$name,paste0(which(results=="saved"),".txt"))
+})

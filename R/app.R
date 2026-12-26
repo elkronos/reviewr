@@ -81,8 +81,8 @@ reviewr_server <- function(root, workers) {
         recent()
         last <- file.path(root, "last")
         pending <- file.path(intake_dir(root),"pending.json")
-        resume <- file.exists(pending) && (!file.exists(last) || file.mtime(pending)>=file.mtime(last)) &&
-          length(intake_state(root)$items)>0L
+        resume <- file.exists(pending) && length(intake_state(root)$items)>0L &&
+          (!file.exists(last) || file.mtime(pending)>=file.mtime(last))
         if (file.exists(last) && !resume) open(readLines(last, n = 1L, warn = FALSE))
         else home()
       }, error = function(e) message_user(conditionMessage(e)))

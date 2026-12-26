@@ -11,15 +11,14 @@ window.reviewrIntake=options=>{
   const mb=bytes=>bytes<1024*1024?Math.max(1,Math.ceil(bytes/1024))+" KB":
     (bytes/1024/1024).toFixed(1)+" MB";
   const active=()=>!!waiting || !!files.length || planning;
+  const questionPending=()=>!!state?.items.length && !stale && question.value!==state.question;
+  const blocked=()=>active() || questionPending();
   function buttons() {
     const busy=active();
     plan.disabled=busy || stale || !state?.items.length || question.value.trim().length<3;
     choose.disabled=busy || stale || !state || state.items.length>=state.limits.files;
     choose.textContent=state?.items.length?"+ Add more papers":"+ Add papers";
-    $("example").disabled=busy;
-    $("new").disabled=busy;
-    $("recent").disabled=busy;
-    $("tools").disabled=busy;
+    for (const id of ["example","new","recent","tools"]) $(id).disabled=blocked();
     question.disabled=planning;
   }
   function render() {
@@ -28,7 +27,7 @@ window.reviewrIntake=options=>{
     status.replaceChildren();
     status.hidden=!n && !active();
     const progress=waiting?.file?"Adding "+waiting.file.name+(files.length?" · "+files.length+" remaining":""):
-      planning?"Preparing plan…":waiting?"Saving…":n?"Saved locally":"";
+      planning?"Preparing plan…":stale?"Reload required":waiting || questionPending()?"Saving…":n?"Saved locally":"";
     status.append(el("strong",n+" "+(n===1?"paper":"papers")+(n?" · "+mb(bytes):"")),el("small",progress));
     if (files.length) status.append(button("Stop after this file",()=>{files=[];render();},"quiet"));
     else if (n && !active() && !stale) {
@@ -127,7 +126,12 @@ window.reviewrIntake=options=>{
     } else state=data.summary;
     advance();
   });
-  question.oninput=()=>{buttons();scheduleQuestion();};
+  question.oninput=()=>{
+    if (!active() && !stale && state?.items.length)
+      status.querySelector("small").textContent=questionPending()?"Saving…":"Saved locally";
+    buttons();
+    scheduleQuestion();
+  };
   function submit(demo) {
     if (active() || !state || (!demo && plan.disabled)) return;
     clearTimeout(delay);
@@ -154,5 +158,5 @@ window.reviewrIntake=options=>{
     question.value=state.question;
     render();
   }
-  return {active,open,close,retry(){planning=false;render();}};
+  return {active:blocked,open,close,retry(){planning=false;render();}};
 };

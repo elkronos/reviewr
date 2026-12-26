@@ -249,7 +249,7 @@ The master plan records the earlier [agreed order](../../harnessr/_plan/discussi
 
 **Owner walkthrough before a trial.** Try the sample review. Check the Harbor figures and distinguish visits from unique visitors. Record two separate judgments, undo one, reopen it and compare the notes. Check the unmatched paper. Preview a corrected year, then export with notes off and check the contents. Close the app with a simulated cost outstanding. Reopen it, record the final cost and confirm the remaining balance. Record confusion, missing evidence and any loss of place or work. Resolve those issues before choosing a provider, data scope and budget.
 
-**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the original offline work through gate 4. The larger import extension also requires its own sweep. The owner walkthrough is still pending.
+**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the original offline work through gate 4. The larger import extension has a separate sweep recorded in the log. The owner walkthrough is still pending.
 
 | Gate and owner | Build | Evidence needed to proceed |
 |---|---|---|
