@@ -1,6 +1,8 @@
 # This worker has no provider path. Its only clients return predetermined JSON.
 suppressPackageStartupMessages(library(harnessr))
 hr_options(offline_only = TRUE, verbose = FALSE)
+script <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE))
+limits <- jsonlite::read_json(file.path(dirname(script),"limits.json"))
 args <- commandArgs(TRUE)
 dir <- normalizePath(args[[1]], mustWork = TRUE)
 attempt <- args[[2]]
@@ -44,7 +46,7 @@ check_stop <- function() {
 pages_of <- function(paper) {
   path <- file.path(dir, paper$file)
   text <- if (endsWith(path, ".pdf")) {
-    if (pdftools::pdf_info(path)$pages > 150L) stop("Use a PDF of 150 pages or fewer.")
+    if (pdftools::pdf_info(path)$pages > limits$pages) stop("Use a PDF of ",limits$pages," pages or fewer.")
     pdftools::pdf_text(path)
   } else {
     bytes <- readBin(path, "raw", n = file.size(path))
@@ -53,7 +55,7 @@ pages_of <- function(paper) {
     if (!validUTF8(x)) stop("Use UTF-8 text or a PDF with a text layer.")
     strsplit(enc2utf8(x), "\f", fixed = TRUE)[[1]]
   }
-  if (sum(nchar(text)) > 800000L) stop("Use a document with fewer than 800,000 characters.")
+  if (sum(nchar(text)) > limits$characters) stop("Use a document with at most ",limits$characters," characters.")
   text <- trimws(gsub("[[:space:]]+", " ", text))
   as.list(text)
 }

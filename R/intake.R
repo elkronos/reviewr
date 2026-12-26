@@ -1,0 +1,117 @@
+# A single, recoverable tray for the next review. Each acknowledged change
+# has a new revision so another browser cannot append to an outdated list.
+source_limits <- function() read_json(assets("worker","limits.json"))
+
+check_sources_size <- function(names, sizes, limits=source_limits()) {
+  if (!length(names) || length(names)>limits$files)
+    stop("Choose between 1 and ",limits$files," PDF or plain text files.")
+  if (!all(tolower(tools::file_ext(names)) %in% c("pdf","txt")))
+    stop("Choose PDF or plain text files.")
+  if (!isTRUE(all(is.finite(sizes) & sizes>0 & sizes<=limits$fileMB*1024^2)))
+    stop("Each file must contain text and be at most ",limits$fileMB," MB.")
+  if (sum(sizes)>limits$totalMB*1024^2)
+    stop("The review can hold up to ",limits$totalMB," MB in total.")
+}
+
+intake_dir <- function(root) private_dir(file.path(root,"Imports"))
+intake_path <- function(home, item) {
+  if (!isTRUE(item$ext %in% c("pdf","txt"))) stop("Invalid import file.")
+  paste0(job_path(home,item$id),".",item$ext)
+}
+
+intake_state <- function(root) {
+  home <- intake_dir(root)
+  file <- file.path(home,"pending.json")
+  empty <- list(id=NULL,revision="empty",question="",items=list())
+  if (!file.exists(file)) return(empty)
+  state <- read_json(file)
+  if (!valid_id(state$id) || !valid_id(state$revision) || !is.list(state$items))
+    stop("The saved import is incomplete.")
+  # A crash after the project was published must never produce a second plan.
+  if (file.exists(file.path(job_path(root,state$id),"plan.json"))) return(empty)
+  state
+}
+
+intake_summary <- function(state) {
+  list(revision=state$revision,question=state$question,limits=source_limits(),
+       items=lapply(state$items,function(x) x[c("id","name","size")]))
+}
+
+inspect_upload <- function(path,ext,limits) {
+  if (ext=="pdf") {
+    info <- tryCatch(suppressMessages(pdftools::pdf_info(path)),error=function(e) NULL)
+    if (!length(info$pages) || info$pages<1L || isTRUE(info$locked))
+      stop("Choose an unlocked, readable PDF.")
+    if (info$pages>limits$pages) stop("This PDF exceeds ",limits$pages," pages.")
+  } else {
+    raw <- readBin(path,"raw",n=file.size(path))
+    if (any(raw==as.raw(0)) || !validUTF8(rawToChar(raw)))
+      stop("Choose a UTF-8 text file without embedded NULs.")
+    text <- rawToChar(raw)
+    Encoding(text) <- "UTF-8"
+    if (nchar(text)>limits$characters)
+      stop("This text exceeds ",limits$characters," characters.")
+  }
+}
+
+intake_update <- function(root, revision, op, question="", upload=NULL, item=NULL) {
+  home <- intake_dir(root)
+  project_lock(home,{
+    state <- intake_state(root)
+    if (!identical(revision,state$revision)) stop("The paper list changed in another window. Reload before continuing.")
+    if (!is.character(question) || length(question)!=1L || is.na(question) || nchar(question)>600L)
+      stop("Use at most 600 characters for your question.")
+    path <- file.path(home,"pending.json")
+    if (is.null(state$id)) state$id <- short_id()
+    state$question <- question
+    rows <- state$items
+    remove <- character()
+    if (op=="add") {
+      if (!is.data.frame(upload) || nrow(upload)!=1L) stop("Choose a single paper for this upload.")
+      name <- basename(upload$name[[1L]])
+      src <- upload$datapath[[1L]]
+      size <- file.size(src)
+      limits <- source_limits()
+      check_sources_size(c(vapply(rows,function(r) r$name,""),name),
+                         c(vapply(rows,function(r) r$size,numeric(1)),size),limits)
+      ext <- tolower(tools::file_ext(name))
+      hash <- file_hash(src)
+      duplicate <- Filter(function(r) identical(r$hash,hash),rows)
+      if (length(duplicate)) stop("Already added as ",duplicate[[1L]]$name,".")
+      inspect_upload(src,ext,limits)
+      entry <- list(id=short_id(),ext=ext,name=name,size=size,hash=hash)
+      dest <- intake_path(home,entry)
+      if (!file.copy(src,dest) || !identical(file_hash(dest),hash)) {
+        unlink(dest)
+        stop("Could not keep a local copy. Check free disk space and retry.")
+      }
+      state$items <- c(rows,list(entry))
+    } else if (op=="remove") {
+      i <- match(item,vapply(rows,function(r) r$id,""))
+      if (length(i)!=1L || is.na(i)) stop("Select an imported paper.")
+      remove <- intake_path(home,rows[[i]])
+      state$items <- rows[-i]
+    } else if (op=="clear" || op=="plan") {
+      if (!length(rows)) stop("Add at least one paper before continuing.")
+      files <- data.frame(name=vapply(rows,function(r) r$name,""),
+                          datapath=vapply(rows,function(r) intake_path(home,r),""),
+                          hash=vapply(rows,function(r) r$hash,""))
+      if (op=="plan") {
+        new_plan(root,question,files,id=state$id)
+      }
+      state$items <- list()
+      remove <- files$datapath
+    } else if (op!="question" || !length(rows)) stop("No paper list to update.")
+    state$revision <- short_id()
+    if (!length(state$items)) {
+      if (unlink(path)!=0L) stop("Unable to clear the paper list.")
+    } else {
+      tryCatch(write_json(path,state),error=function(e) {
+        if (op=="add") unlink(dest)
+        stop(e)
+      })
+    }
+    if (length(remove)) unlink(remove)
+    if (op=="plan") state$id else intake_state(root)
+  })
+}

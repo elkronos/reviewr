@@ -1,7 +1,7 @@
 # One workspace for evidence, writing and coding
 
 **reviewr · Development plan · 26 December 2026**<br>
-Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9004 prototype includes separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner walkthrough, live provider setup and spending approval are pending. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
+Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9005 prototype includes resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner walkthrough, live provider setup and spending approval are pending. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
 
 ## 1. What the person sees
 
@@ -68,7 +68,7 @@ Use the same pattern for a coding failure. Show what failed, whether the same ca
 
 ## 3. Reading and reviewing evidence
 
-**Larger reviews.** The current import accepts six PDF or text files of up to 10 MB each. Each PDF is limited to 150 pages and each input to 800,000 extracted characters. These are unbenchmarked prototype settings. Move import to a resumable queue with per-file feedback. Keep the number of files processed at once independent of the project size. Update upload handling, project validation and backup file selection together. Test large text documents, mixed PDF sizes, long reports and projects with more than nine sources. Measure peak memory, disk space, import time and page switching. Verify that every source, link and decision survives interruption, reopening and restoration before choosing new defaults.
+**Larger reviews.** The offline prototype now saves completed uploads one at a time. Each review can use up to 100 files, 50 MB per file and 512 MB combined across batches. PDFs can have up to 500 pages and each document can contain up to 16 million extracted characters. Resume by selecting the unfinished files again. The synthetic check covers 100 sources, large inputs, page changes, reopen, backup and restore. These provisional limits still need validation on representative libraries and slower machines. Measure memory, disk space and navigation at the combined limit before recommending a production size.
 
 **Use one reusable PDF viewer.** A citation opens the exact cited file and page. Highlight the matching span. Offer Previous page, Next page, Jump to page and Return to quote. Keep Next claim distinct from Next page. Where the numerical result and quoted wording appear on different pages, keep a separate **View result** jump. A citation with several sources keeps the same viewer.
 
@@ -249,7 +249,7 @@ The master plan records the earlier [agreed order](../../harnessr/_plan/discussi
 
 **Owner walkthrough before a trial.** Try the sample review. Check the Harbor figures and distinguish visits from unique visitors. Record two separate judgments, undo one, reopen it and compare the notes. Check the unmatched paper. Preview a corrected year, then export with notes off and check the contents. Close the app with a simulated cost outstanding. Reopen it, record the final cost and confirm the remaining balance. Record confusion, missing evidence and any loss of place or work. Resolve those issues before choosing a provider, data scope and budget.
 
-**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the offline work through gate 4. The owner walkthrough is still pending.
+**Milestone completion.** After each row below, complete the bug sweep in section 6 before beginning the next row or releasing the final build. The first recorded sweep covers the original offline work through gate 4. The larger import extension also requires its own sweep. The owner walkthrough is still pending.
 
 | Gate and owner | Build | Evidence needed to proceed |
 |---|---|---|

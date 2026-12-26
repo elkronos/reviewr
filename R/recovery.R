@@ -1,10 +1,17 @@
 # A backup is a private folder with a complete database snapshot. Only project
 # artifacts are eligible. Browser requests select a backup by opaque ID.
-snapshot_paths <- function(dir) {
+snapshot_paths <- function(dir,plan=check_plan(dir)) {
   files <- list.files(dir)
-  top <- grep(paste0("^(plan[.]json|recipe[.]json|status[.]json|reviews[.]sqlite3|[1-6][.](txt|pdf)|",
-                     "pages-[1-6][.]json|excerpt-[1-6][.]txt|(stage|receipt)-[2-5][.]json)$"),
+  top <- grep(paste0("^(plan[.]json|recipe[.]json|status[.]json|reviews[.]sqlite3|[1-9][0-9]*[.](txt|pdf)|",
+                     "pages-[1-9][0-9]*[.]json|excerpt-[1-9][0-9]*[.]txt|(stage|receipt)-[2-5][.]json)$"),
               files, value=TRUE)
+  # Copy only the numbered files in the plan, even when the folder
+  # contains unrelated numbered papers left by a manual file operation.
+  papers <- plan$papers
+  allowed <- c(vapply(papers,function(p) p$file,""),
+               paste0("pages-",seq_along(papers),".json"),
+               paste0("excerpt-",seq_along(papers),".txt"))
+  top <- top[!grepl("^(pages-|excerpt-|[0-9])",top) | top %in% allowed]
   attempts <- grep("^[0-9a-f]{20}$",files,value=TRUE)
   for (id in attempts) {
     path <- file.path(dir,id)
@@ -170,9 +177,9 @@ restore_project <- function(backup, root, as_copy=FALSE) {
   on.exit(unlink(tmp,recursive=TRUE))
   dir <- private_dir(file.path(tmp,id))
   copy_parts(file.path(backup,meta$project),dir,names(meta$hashes))
-  if (!identical(part_hashes(dir,snapshot_paths(dir)),meta$hashes))
-    stop("Backup changed during the restore.")
   plan <- read_json(file.path(dir,"plan.json"))
+  if (!identical(part_hashes(dir,snapshot_paths(dir,plan)),meta$hashes))
+    stop("Backup changed during the restore.")
   if (as_copy) {
     plan$id <- id
     plan$restored_from <- meta$id

@@ -27,11 +27,13 @@
   <div id="welcome">
     <p class="eyebrow">Literature review</p>
     <h1>What would you like to find out?</h1>
-    <p class="intro">Bring a question and a few papers. Follow the evidence back to each source.</p>
+    <p class="intro">Bring a question and your papers. Follow the evidence back to each source.</p>
     <form id="start">
       <label class="sr" for="question">Your review question</label>
       <textarea id="question" maxlength="600" rows="3" placeholder="Ask a question about your papers…" required></textarea>
+      <div id="uploadStatus" role="status" hidden></div>
       <div id="filenames"></div>
+      <div id="fileIssues" role="alert" hidden></div>
       <div class="bar">
         <button id="choose" aria-describedby="limits" type="button" class="quiet">+ Add papers</button>
         <span class="spacer"></span>
@@ -39,14 +41,14 @@
       </div>
     </form>
     <details id="limits">
-      <summary>Up to 6 PDF or TXT files, 10 MB each</summary>
-      <p class="hint">Use a PDF with selectable text or a UTF-8 text file. Each file can contain up to 800,000 characters. PDFs can have up to 150 pages.</p>
-      <p class="hint">This preview copies each file, then reads its full text. These limits keep uploads, text processing and backups small in this early version.</p>
+      <summary id="capacity">Import limits</summary>
+      <p class="hint" id="sourceRules"></p>
+      <p class="hint">Papers are copied to this computer one at a time. Completed files stay here until you remove them or create the plan. Reselect any unfinished uploads after a restart.</p>
     </details>
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9004" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9005" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>

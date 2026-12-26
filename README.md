@@ -4,7 +4,7 @@ A local Shiny workspace for checking a draft against the papers behind it. The [
 
 ## Open the app
 
-On this Mac, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens reviewr in your browser and reuses the running version. It tries port 8776 first, then 8777 and 8778 if other builds are open. Your browser remembers a separate reading position at each address. Finish saving in an older version before switching. Use just the current build for edits. To launch from a terminal instead, run the following from this directory.
+On this Mac, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens reviewr in your browser and reuses the running version. It tries port 8776 first, then 8777 through 8779 if other builds are open. Your browser remembers a separate reading position at each address. Finish saving in an older version before switching. Use just the current build for edits. To launch from a terminal instead, run the following from this directory.
 
 ```sh
 Rscript --vanilla run.R
@@ -44,9 +44,11 @@ Navigation coordinates, item IDs and source version hashes are kept in local bro
 
 ## Use your own sources
 
-Choose **New review**, type a question, then select **Add papers**. Choose one to six files together. Each must be a PDF or UTF-8 text file of at most 10 MB and 800,000 characters. PDFs can contain up to 150 pages. **Preview plan** copies your files into a new project. **Start review** starts a separate worker. Stop and resume reuse completed stages.
+Choose **New review**, type a question, then **Add papers**. Select PDF and UTF-8 text files in one or more batches. Files arrive one at a time. **Stop after this file** leaves earlier uploads in place. Remove individual papers or clear the list before selecting **Preview plan**. Duplicate contents and unreadable uploads are identified individually. Check the list before starting the review.
 
-The six-file and 10 MB limits are conservative settings for this prototype. The browser uploads each batch, the project stores its own copies and the worker reads each document's full text. A backup copies those files again. These thresholds have not been benchmarked. The plan describes how to test larger batches.
+Reviewr keeps one unfinished import per local projects folder. The papers marked **Saved locally** stay under `Imports` across restarts. Reopen **New review** if the list is not already showing. Select any unfinished files again. Only copies are removed when you clear this list. **Preview plan** copies the accepted files into a new project. **Start review** runs the workflow in a separate process. Stop and resume reuse completed stages.
+
+The current limits are **100 files, 50 MB each, 512 MB combined**, 500 pages per PDF and 16 million extracted characters per file. The count and byte limits apply to the whole list across batches. A valid PDF may still exceed the text limit during extraction. Allow extra disk space for working copies, extracted text and backups. The [offline measurement](dev/measure-import.R) uses 100 synthetic papers including a 180-page PDF and an 11 MB text file. Full-size real libraries and the maximum combined size remain unmeasured.
 
 The worker selects at most one passage per paper by matching words from the question. It uses harnessr screening and extraction with scripted clients, checks the passage against its page, and assembles a draft of quotations. Read the context yourself. Keyword matching can miss evidence and cannot establish that a conclusion is true.
 
@@ -113,7 +115,7 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 
 | Area | Current scope | Planned work |
 |---|---|---|
-| Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Larger source sets, multiple citations and cross-page matches |
+| Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Multiple citations, cross-page matches and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
 | Workflow | Expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
 | Writing and coding | Scripted step explanations and read-only coding replay | Live conversation with consent, tracked edits and tested code proposals |

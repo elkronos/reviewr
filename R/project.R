@@ -43,17 +43,15 @@ example_files <- function() {
   data.frame(name = basename(paths), datapath = paths)
 }
 
-new_plan <- function(root, question, files) {
+new_plan <- function(root, question, files, id=short_id()) {
   if (!is.character(question) || length(question) != 1L || is.na(question) ||
       nchar(trimws(question)) < 3L || nchar(question) > 600L)
     stop("Enter a question between 3 and 600 characters.")
-  if (!is.data.frame(files) || !nrow(files) || nrow(files) > 6L)
-    stop("Choose one to six PDF or plain text files.")
+  if (!is.data.frame(files) || !nrow(files))
+    stop("Choose between 1 and ",source_limits()$files," PDF or plain text files.")
+  check_sources_size(files$name,file.size(files$datapath))
   ext <- tolower(tools::file_ext(files$name))
-  if (!all(ext %in% c("pdf", "txt"))) stop("Choose PDF or plain text files.")
-  if (!isTRUE(all(file.size(files$datapath) > 0 & file.size(files$datapath) <= 10*1024^2)))
-    stop("Each file must contain text and be at most 10 MB.")
-  id <- short_id()
+  if (file.exists(job_path(root,id))) stop("This review is already saved. Open Recent reviews.")
   temp <- tempfile(".draft-", root)
   private_dir(temp)
   on.exit(unlink(temp, recursive = TRUE))
@@ -61,7 +59,10 @@ new_plan <- function(root, question, files) {
     filename <- paste0(i, ".", ext[i])
     to <- file.path(temp, filename)
     if (!file.copy(files$datapath[i], to)) stop("Could not copy an input file.")
-    list(index = i, name = basename(files$name[i]), file = filename, hash = file_hash(to))
+    hash <- file_hash(to)
+    if (!is.null(files[["hash"]]) && !identical(files[["hash"]][i],hash))
+      stop("A saved import changed. Remove the affected file and add it again.")
+    list(index = i, name = basename(files$name[i]), file = filename, hash = hash)
   })
   if (anyDuplicated(vapply(papers, function(p) p$hash, "")))
     stop("Two files have the same contents. Remove the duplicate and try again.")

@@ -21,3 +21,7 @@ Start a dated entry for each milestone, including a milestone that ends in an of
 **Verification.** All 24 prior cases kept their 311 passing assertions. Running [RV25 through RV30](../tests/testthat/test-sweep.R) on the starting code gave 29 failing assertions in five cases. The no-match control RV29 already passed and retained all three unresolved sources. The corrected build passed all 352 assertions across 30 cases. The browser exercised page and source races, two-window conflicts, ZIP downloads and an independent reader. Existing cost and recovery cases include an interrupted worker, a pending cost across restart and a duplicate request. Test data was fictional. No live provider was used.
 
 **Limits and next step.** This check used the local macOS, Chrome, R and harnessr combination. Large-library performance, other platforms, a human walkthrough and live provider behavior remain untested. The owner walkthrough and provider decisions in [section 9](PLAN.md#9-delivery-sequence-and-acceptance) remain open. A separate sweep is due after the next milestone, before advancing again.
+
+## 26 December 2026 · Gate 4 extension · Larger local imports
+
+**Sweep pending.** Review the saved paper list, archive paths, identity, limits, failure recovery and browser state on the completed candidate. Compare RV01 through RV30 with the previous milestone. RV06 and RV24 now test the revised input boundaries. RV24 still checks all six original files. RV31 through RV33 add separate import, multi-digit restore and invalid input cases.

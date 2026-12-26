@@ -175,10 +175,10 @@ test_that("RV24 the full six-file batch is reopenable and all sources survive ba
     writeLines(paste("Weekend visits in the sample increased to",i,"people."),path)
     files <- rbind(files,data.frame(name=paste0(i,".txt"),datapath=path))
   }
-  expect_error(new_plan(root,"Weekend visits?",files[c(1:6,6),]),"one to six")
+  expect_error(new_plan(root,"Weekend visits?",files[rep(1,101),]),"between 1 and 100")
   large <- tempfile(fileext=".txt")
-  writeBin(raw(10*1024^2+1),large)
-  expect_error(new_plan(root,"Weekend visits?",data.frame(name="large.txt",datapath=large)),"10 MB")
+  writeBin(raw(50*1024^2+1),large)
+  expect_error(new_plan(root,"Weekend visits?",data.frame(name="large.txt",datapath=large)),"50 MB")
   d <- job_path(root,new_plan(root,"Weekend visits?",files))
   open_project(d)
   worker <- start_worker(d,expected="planned")

@@ -118,7 +118,7 @@ test_that("RV05 a changed file cannot inherit a verified verdict in the UI", {
 test_that("RV06 input identity and failures are explicit", {
   root <- private_dir(tempfile())
   expect_error(job_path(root,"../x"),"Invalid")
-  expect_error(new_plan(root,"Why?",NULL),"one to six")
+  expect_error(new_plan(root,"Why?",NULL),"between 1 and 100")
   files <- example_files()
   expect_error(new_plan(root,"Why?",files[c(1,1),]),"duplicate")
   expect_length(recent_plans(root), 0)

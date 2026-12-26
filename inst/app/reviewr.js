@@ -18,7 +18,7 @@
     needs_investigation:"Needs investigation"};
   let job, selected = 0, request = 0, target = null, busy = false;
   let thread=[], threadOpen=false;
-  let demo = false, hasFiles = false, manual = false, form;
+  let manual = false, form;
   const tell = message => { $("announcement").textContent = message; };
   function send(op, data = {}) {
     $("warning").hidden = true;
@@ -57,7 +57,7 @@
   });
   window.addEventListener("pagehide",()=>{remember();reading.write();});
   window.addEventListener("beforeunload", e => {
-    if (!needsBackup() && !busy) return;
+    if (!needsBackup() && !busy && !intake.active()) return;
     e.preventDefault();
     e.returnValue = "";
   });
@@ -78,7 +78,7 @@
     document.querySelector(".citation[aria-current]")?.removeAttribute("aria-current");
   }
   function leaveProject() {
-    if (busy) return false;
+    if (busy || intake.active()) return false;
     if (needsBackup()) {
       $("warning").textContent="Your draft is still saving. Wait for confirmation before leaving.";
       $("warning").hidden=false;
@@ -137,18 +137,16 @@
     $("document").querySelector("h2")?.focus();
     remember();
   }
-  function home() {
+  function home(data) {
     job = null;
     selected = 0;
-    demo = false;
-    hasFiles = false;
     manual = false;
     $("project").hidden = true;
     $("welcome").hidden = false;
     $("question").value = "";
     $("plan").disabled = true;
     $("example").disabled = false;
-    $("filenames").replaceChildren();
+    intake.open(data);
     $("question").focus();
   }
   function hideHistory() {
@@ -173,7 +171,7 @@
     else if (target || incoming) closeSource();
     else if (place?.expanded) $("expand").click();
   });
-  Shiny.addCustomMessageHandler("home", data => home());
+  Shiny.addCustomMessageHandler("home", data => home(data));
   Shiny.addCustomMessageHandler("recent", data => {
     const box = $("history");
     box.replaceChildren(el("p","Recent reviews","eyebrow"));
@@ -186,29 +184,7 @@
       box.append(b);
     }
   });
-  $("choose").onclick = () => $("papers").click();
-  $("question").oninput = () => { $("plan").disabled = !hasFiles || $("question").value.trim().length < 3; };
-  $("papers").addEventListener("change", () => {
-    hasFiles = false; $("plan").disabled = true;
-    $("filenames").textContent = "Copying to the local session…";
-  });
-  Shiny.addCustomMessageHandler("files", data => {
-    demo = false;
-    hasFiles = data.names.length > 0;
-    $("filenames").replaceChildren(...data.names.map(n => el("span",n,"tag")));
-    $("question").oninput();
-  });
-  function plan(e) {
-    if (e) e.preventDefault();
-    $("example").disabled = $("plan").disabled = true;
-    send("plan",{question:$("question").value.trim(),demo});
-  }
-  $("example").onclick = () => {
-    demo = true;
-    $("question").value = "How did weekend visits change after libraries extended their hours?";
-    plan();
-  };
-  $("start").onsubmit = plan;
+  const intake=window.reviewrIntake({el,button,send});
   Shiny.addCustomMessageHandler("problem", data => {
     if (data.op==="source") {
       if (data.request!==request || data.project!==job?.id) return;
@@ -234,8 +210,7 @@
     $("warning").replaceChildren(el("span",data.message),
       button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
     $("warning").hidden = false;
-    $("example").disabled = false;
-    $("question").oninput();
+    if (data.op==="plan") intake.retry();
     if (job && !target && data.op!=="source") render();
   });
   function heading(text) {
@@ -437,6 +412,7 @@
     if (i<=job.completed && (i!==5 || done)) showThread(box,i);
   }
   Shiny.addCustomMessageHandler("job", data => {
+    intake.close();
     if (!Array.isArray(data.claims)) data.claims=[];
     if (!Array.isArray(data.findings)) data.findings=[];
     const entering=job?.id!==data.id || !place;

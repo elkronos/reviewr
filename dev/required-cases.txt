@@ -28,3 +28,6 @@ RV27 test-sweep.R 9
 RV28 test-sweep.R 6
 RV29 test-sweep.R 5
 RV30 test-sweep.R 5
+RV31 test-intake.R 13
+RV32 test-intake.R 14
+RV33 test-intake.R 9

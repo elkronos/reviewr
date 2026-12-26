@@ -381,6 +381,44 @@ try{
   await click('button[aria-label="Next page"]');
   await until('document.querySelector(".pdf-hit")');
   await resize(320);await click("#expand");await resize(320);await js('document.getElementById("flow").scrollIntoView()');await screenshot("list");await click("#expand");await resize(1050);
+  await click("#new");await until('!document.querySelector("#welcome").hidden');
+  const setPapers=async files=>{
+    const {root:page}=await call("DOM.getDocument");
+    const {nodeId}=await call("DOM.querySelector",{nodeId:page.nodeId,selector:"#papers"});
+    await call("DOM.setFileInputFiles",{nodeId,files});
+  };
+  const batch=[];
+  for(let i=1;i<=11;i++){
+    const path=join(tmp,"Paper "+i+".txt");
+    writeFileSync(path,"Weekend visits reached "+(500+i)+" visitors."+(i===11?"\n"+"x".repeat(11*1024*1024):""));
+    batch.push(path);
+  }
+  const duplicate=join(tmp,"Same contents.txt");
+  writeFileSync(duplicate,readFileSync(batch[0]));
+  await js('document.getElementById("question").value="Weekend visits?";document.getElementById("question").dispatchEvent(new Event("input"))');
+  await setPapers([...batch.slice(0,3),duplicate,...batch.slice(3,8)]);
+  await until('document.querySelectorAll("#filenames .file-row").length===8 && !document.querySelector("#choose").disabled');
+  assert.match(await js('document.querySelector("#fileIssues").textContent'),/Already added/);
+  await setPapers(batch.slice(8));
+  await until('document.querySelectorAll("#filenames .file-row").length===11 && !document.querySelector("#plan").disabled');
+  await resize(360);await screenshot("papers-mobile");await resize(1200);
+  await reload();
+  await until('document.querySelectorAll("#filenames .file-row").length===11');
+  assert.equal(await js('document.querySelector("#question").value'),"Weekend visits?");
+  await click(".remove-paper");
+  await until('document.querySelectorAll("#filenames .file-row").length===10 && !document.querySelector("#choose").disabled');
+  await setPapers([pdf]);
+  await until('document.querySelectorAll("#filenames .file-row").length===11 && !document.querySelector("#plan").disabled');
+  await screenshot("papers");
+  await click("#plan");
+  await until('document.querySelector("#manual") && !document.getElementById("project").hidden');
+  const published=readFileSync(join(root,"last"),"utf8").trim();
+  const planned=JSON.parse(readFileSync(join(root,published,"plan.json"),"utf8"));
+  assert.equal(planned.papers.length,11);
+  assert.equal(planned.papers[0].name,"Paper 2.txt");
+  assert.equal(planned.papers[10].file,"11.pdf");
+  assert.equal(readdirSync(join(root,"Imports")).filter(x=>!x.startsWith(".")).length,0);
+  console.log("PASS  sequential file uploads, duplicate warning, large text, reload, removal and mixed plan");
   assert.deepEqual(errors,[]);
   console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");

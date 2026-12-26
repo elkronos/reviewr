@@ -238,3 +238,16 @@ mark{background:#f7e3a5;color:#282c20}
   .money-row>*{flex-basis:40%}
   .queue-bar select{font-size:13px;padding:8px 6px}
 }
+
+#uploadStatus,.file-row{display:flex;gap:10px;align-items:center;text-align:left;font-size:14px}
+#uploadStatus{flex-wrap:wrap;padding:8px 0}
+#uploadStatus small{overflow-wrap:anywhere;flex:1 1 120px}
+#filenames{display:block;max-height:220px;overflow:auto;overscroll-behavior:contain}
+.file-row{padding:6px 0;border-top:1px solid var(--edge)}
+.file-row span{flex:1;overflow-wrap:anywhere;min-width:0}
+.file-row button,#uploadStatus button,#fileIssues button{padding:6px 9px;font-size:13px}
+#fileIssues{padding:10px 14px;margin:10px 0;background:#fff5ea;border-radius:9px;color:var(--rust);text-align:left;overflow-wrap:anywhere}
+#fileIssues details{padding:0;border:0;max-height:140px;overflow:auto}
+#fileIssues summary{color:var(--rust)}
+#fileIssues p{font-size:14px;margin:6px 0}
+@media(max-width:480px){#start>.bar{flex-wrap:wrap}.file-row button{min-height:40px}#start .spacer{display:none}}

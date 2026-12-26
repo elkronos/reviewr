@@ -14,7 +14,7 @@ project_lock <- function(dir, expr) {
 
 check_plan <- function(dir, plan = read_json(file.path(dir, "plan.json"))) {
   if (!valid_id(plan$id) || plan$id != basename(dir) ||
-      !isTRUE(plan$schema %in% 1:2) || !length(plan$papers) || length(plan$papers) > 6L)
+      !isTRUE(plan$schema %in% 1:2) || !length(plan$papers) || length(plan$papers) > source_limits()$files)
     stop("This project identity or format is unsupported.")
   for (i in seq_along(plan$papers)) {
     doc <- plan$papers[[i]]

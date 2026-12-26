@@ -75,30 +75,42 @@ reviewr_server <- function(root, workers) {
       dispatch("job", catalogue(dir))
       dispatch("thread", list(project = id, entries = read_thread(dir)))
     }
+    home <- function() dispatch("home",intake_summary(intake_state(root)))
     session$onFlushed(function() {
       tryCatch({
         recent()
         last <- file.path(root, "last")
-        if (file.exists(last)) open(readLines(last, n = 1L, warn = FALSE))
-        else dispatch("home", list())
+        pending <- file.path(intake_dir(root),"pending.json")
+        resume <- file.exists(pending) && (!file.exists(last) || file.mtime(pending)>=file.mtime(last)) &&
+          length(intake_state(root)$items)>0L
+        if (file.exists(last) && !resume) open(readLines(last, n = 1L, warn = FALSE))
+        else home()
       }, error = function(e) message_user(conditionMessage(e)))
     }, once = TRUE)
-    shiny::observeEvent(input$papers, {
-      dispatch("files", list(names = as.list(input$papers$name)))
-    })
+    update_intake <- function(x,upload=NULL) {
+      tryCatch({
+        if (!is.null(current())) stop("Open New review to add papers.")
+        op <- if (is.null(upload)) x$op else "add"
+        if (!op %in% c("add","remove","clear","question")) stop("Unknown paper list action.")
+        state <- intake_update(root,x$revision,op,x$question,upload,x$item)
+        dispatch("intake",list(token=x$token,summary=intake_summary(state)))
+      },error=function(e) dispatch("intake",list(token=x$token,error=conditionMessage(e))))
+    }
+    shiny::observeEvent(input$papers,update_intake(input$uploadIntent,input$papers))
+    shiny::observeEvent(input$intake,update_intake(input$intake))
     shiny::observeEvent(input$command, {
       x <- input$command
       tryCatch({
         if (x$op == "new") {
           current(NULL)
-          dispatch("home", list())
+          home()
         } else if (x$op == "recent") {
           recent()
         } else if (x$op == "open") {
           open(x$id)
         } else if (x$op == "plan") {
-          files <- if (isTRUE(x$demo)) example_files() else input$papers
-          id <- new_plan(root, x$question, files)
+          id <- if (isTRUE(x$demo)) new_plan(root,x$question,example_files()) else
+            intake_update(root,x$revision,"plan",x$question)
           open(id)
           recent()
         } else {
@@ -201,6 +213,7 @@ reviewr_app <- function(root) {
     shiny::includeScript(assets("app", "queue.js")),
     shiny::includeScript(assets("app", "reading.js")),
     shiny::includeScript(assets("app", "workflow.js")),
+    shiny::includeScript(assets("app", "intake.js")),
     shiny::includeScript(assets("app", "reviewr.js"))
   )
   shiny::shinyApp(ui = ui, server = reviewr_server(root, workers))
