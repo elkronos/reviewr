@@ -1,8 +1,12 @@
 # Local checks are prompts for inspection, never a support verdict.
 writing_numbers <- function(text) {
-  value <- gsub("\u2212","-",text,fixed=TRUE)
-  at <- gregexpr("[-+]?[0-9]+(?:[.,][0-9]+)*(?:[ ]?(?:%|kg|ms|mg|km|mm|cm|ml|g|s|m)\\b|[ ]?%)?",value,perl=TRUE)
-  unique(gsub(" ","",regmatches(value,at)[[1L]],fixed=TRUE))
+  value <- chartr("\u2212\u00b7\u22c5","-..",text)
+  # Keep a separated sign with its number. Do not turn a range into a minus.
+  value <- gsub("(?<=[0-9])-(?=[0-9])"," ",value,perl=TRUE)
+  pattern <- paste0("(*UCP)(?:[+-]\\s*)?[0-9]+(?:[.,][0-9]+|[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))*",
+    "(?:[eE][+-]?[0-9]+)?(?:\\s*(?:%|(?:kg|ms|mg|km|mm|cm|ml|g|s|m)\\b))?")
+  hits <- regmatches(value,gregexpr(pattern,value,perl=TRUE))[[1L]]
+  unique(gsub("(*UCP)\\s+","",hits,perl=TRUE))
 }
 
 writing_checks <- function(dir,row) {

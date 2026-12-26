@@ -50,6 +50,9 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS history (
     target TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
     PRIMARY KEY(target, revision));
+    CREATE TABLE IF NOT EXISTS writing_head (
+      id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL);
+    INSERT OR IGNORE INTO writing_head VALUES(1,0);
     CREATE TABLE IF NOT EXISTS writing (
       revision INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS drafts (

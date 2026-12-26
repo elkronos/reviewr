@@ -3,6 +3,7 @@
 * Write a manuscript beside the evidence in a completed review. Attach multiple sources to selected text, return to the cursor and follow each citation back to the manuscript.
 * Keep autosaved versions and review suggestions individually. Accept, reject or rework changes against the current text. Restore earlier versions without deleting later history.
 * Check citations and export current Markdown with a separate machine-readable history, including suggestions and evidence links. Include manuscript revisions in project backups.
+* Keep signed decimals together during review. Recheck changed evidence, detect incomplete manuscript history and recover conflicting paragraphs in one revision.
 
 # reviewr 0.0.1.9006
 

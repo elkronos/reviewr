@@ -42,7 +42,11 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
   if ("project_info" %in% tables &&
       !identical(trimws(sqlite(dir,"SELECT project FROM project_info;",TRUE,db)),project))
     stop("Review database belongs to a different project.")
-  if ("writing" %in% tables) {
+  if (any(c("writing","writing_head") %in% tables)) {
+    if (!all(c("writing","writing_head") %in% tables) ||
+        trimws(sqlite(dir,"SELECT revision=(SELECT count(*) FROM writing)
+          FROM writing_head WHERE id=1;",TRUE,db))!="1")
+      stop("Incomplete manuscript history. Restore a verified backup.")
     valid <- sqlite(dir,"SELECT count(*)=COALESCE(max(revision),0)
       AND count(*)=sum(CASE WHEN revision>0 AND json_extract(body,'$.revision')=revision
         AND json_array_length(body,'$.doc.blocks')>0 THEN 1 ELSE 0 END)

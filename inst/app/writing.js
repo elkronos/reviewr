@@ -67,7 +67,18 @@ window.reviewrWriting = options => {
     $("writeError").hidden=true;
     modal.scrollTop=0;
   }
-  $("writeClose").onclick=()=>modal.close();
+  const unfinished=()=>modal.open && $("suggestText")?.dataset.edited==="true";
+  function closeDialog() {
+    if(unfinished()) {
+      message("Save your suggestion before closing, or discard these unsaved edits.");
+      if(!$("discardProposal")) content.append(action("Discard unsaved edits","discardProposal",()=>modal.close(),"stop"));
+    } else modal.close();
+  }
+  $("writeClose").onclick=closeDialog;
+  modal.oncancel=e=>{e.preventDefault();closeDialog();};
+  window.addEventListener("beforeunload",e=>{
+    if(unfinished()){e.preventDefault();e.returnValue="";}
+  });
   function message(text) {
     const m=modal.open?$("writeError"):$("writingError");
     if(!m) return;
@@ -79,6 +90,7 @@ window.reviewrWriting = options => {
     $("writingState").textContent=failure?"Save needs attention":unsaved()?"Saving…":
       revision()?"Saved locally · v"+revision():"Tracking on";
     $("reviewChanges").textContent="Review changes ("+doc().pending.length+")";
+    $("reviewChanges").disabled=!failure && !doc().pending.length;
     $("writeHistory").disabled=!revision();
   }
   function send(action,data={},done) {
@@ -143,12 +155,13 @@ window.reviewrWriting = options => {
       };
       if(changed.size) content.append(action("Keep my edits as new paragraphs","writeMerge",()=>{
         const copies=Array.from(changed.values());
-        reload();
-        function add(){
-          if(!copies.length) return;
-          send("add",{block:doc().blocks.at(-1).id,text:copies.shift()},()=>{draw();add();});
-        }
-        add();
+        send("recover",{revision:newer.revision,copies},()=>{
+          failure=null;
+          changed.clear();
+          modal.close();
+          draw();
+          focus(current().manuscript.block);
+        });
       },"primary"));
       content.append(action(changed.size?"Discard my unsaved edits":"Load latest version","writeReload",reload));
     } else content.append(action("Retry","writeRetry",()=>{failure=null;modal.close();flush();}));
@@ -161,7 +174,7 @@ window.reviewrWriting = options => {
     if($("writingSheet")) $("writingSheet").inert=false;
     if(data.error) {
       afterSave=null;
-      if(request.action==="edit" || data.latest) {failure=data;conflict();}
+      if(request.action==="edit" || request.action==="recover" || data.latest) {failure=data;conflict();}
       else message(data.error);
       status();
       return;
@@ -185,7 +198,7 @@ window.reviewrWriting = options => {
   // Word-level changes separated by unchanged words can be judged independently.
   // Use a single replacement for very long selections to bound memory.
   function differences(original,revised) {
-    const parts=s=>s.match(/\s+|[\p{L}\p{M}\p{N}]+|[^\s]/gu)||[];
+    const parts=s=>s.match(/(?:[+−-]\s*)?\d+(?:[.,·⋅]\d+|[ \u202f\u00a0\u2009]\d{3}(?!\d))*(?:[eE][+-]?\d+)?(?:\s*(?:%|(?:kg|ms|mg|km|mm|cm|ml|g|s|m)\b))?|\s+|[\p{L}\p{M}\p{N}]+|[^\s]/gu)||[];
     const a=parts(original), b=parts(revised);
     if(original===revised) return [];
     if((a.length+1)*(b.length+1)>250000 || !a.length || !b.length)
@@ -222,6 +235,7 @@ window.reviewrWriting = options => {
       content.append(el("p","Your earlier suggestion","muted"),mark(replaces),
         el("p","Edit the current paragraph below. Saving replaces the earlier proposal and keeps its history."));
     } else content.append(el("p","Edit a copy of this paragraph. You can review independent changes separately.","muted"));
+    edit.oninput=()=>{edit.dataset.edited=String(edit.value!==b.text);};
     const submit=action("Save suggestions","writePropose",()=>{
       const changes=differences(b.text,edit.value);
       if(!changes.length) return message("Edit the text before saving a suggestion.");
@@ -249,7 +263,7 @@ window.reviewrWriting = options => {
     if(!r.conflict) {
       p.prepend(document.createTextNode([...b.text].slice(0,r.from).join("")));
       p.append(document.createTextNode([...b.text].slice(r.to).join("")));
-    } else content.append(el("p","Overlapping edit. Compare with the current text before reworking.","writing-warning"),
+    } else content.append(el("p","The text or its citations changed. Compare the current version before reworking.","writing-warning"),
       el("p",b.text,"version"));
     content.append(p);
     const refs=r.evidence.map(l=>source(l.target)).filter(Boolean);
@@ -268,7 +282,7 @@ window.reviewrWriting = options => {
       const previous=action("‹ Earlier","writeEarlier",()=>versions(n-1));
       const next=action("Later ›","writeLater",()=>versions(n+1));
       previous.disabled=!n;next.disabled=n>=revision();
-      const names={edit:"Edited text",start:"Blank manuscript",add:"Added paragraph",delete:"Deleted paragraph",
+      const names={recover:"Recovered edits",edit:"Edited text",start:"Blank manuscript",add:"Added paragraph",delete:"Deleted paragraph",
         style:"Changed style",move:"Moved paragraph",cite:"Linked evidence",relocate:"Moved citation",unlink:"Removed citation",
         propose:"Suggested edits",accept:"Accepted suggestion",reject:"Rejected suggestion",restore:"Restored version "+row.detail?.prior};
       content.append(bar(previous,el("strong","v"+n+" of "+revision()),next),
@@ -325,7 +339,15 @@ window.reviewrWriting = options => {
       modal.close();draw();
     },"primary");
     move.disabled=!t.available;
-    content.append(bar(move,action("Remove link","unlinkCitation",()=>mutate("unlink",{source:b.id,link:l.id,block:b.id}),"quiet")));
+    const find=action("Select text","findCitation",()=>{
+      modal.close();
+      const t=area(b.id);
+      const chars=Array.from(b.text);
+      t.focus();
+      t.setSelectionRange(chars.slice(0,l.from).join("").length,chars.slice(0,l.to).join("").length);
+      caret(b);
+    });
+    content.append(bar(find,move,action("Remove link","unlinkCitation",()=>mutate("unlink",{source:b.id,link:l.id,block:b.id}),"quiet")));
   }
   function links(b) {
     const box=$("links-"+b.id);
@@ -334,11 +356,13 @@ window.reviewrWriting = options => {
     for(const l of b.links) {
       const t=source(l.target);
       const open=action(label(t),"linked-"+l.id,()=>ready(()=>{
-        if(!canSwitch())return;
-        caret(b);
+        if(!canSwitch(true))return;
+        if(!place().source || place().cursor?.block!==b.id) caret(b);
         place().link=l.id;
         openSource(t);
       }),"linked-source");
+      if(place().link===l.id && place().source?.id===t.id && !$("companion").hidden)
+        open.setAttribute("aria-current","true");
       open.disabled=!t.available;
       open.title=l.anchor || l.quote;
       const more=action("…","options-"+l.id,()=>ready(()=>manage(b,l)),"link-options");
@@ -439,6 +463,7 @@ window.reviewrWriting = options => {
       links(b);
     });
     resize();status();
+    if(place().source && !$("companion").hidden) locate();
     if(failure)message("Save needs attention. Choose Review changes to compare versions.");
   }
   function showWriter(box) {

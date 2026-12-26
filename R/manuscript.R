@@ -12,8 +12,12 @@ writing_origin <- function(dir) {
 writing_read <- function(dir,revision=NULL) {
   if (identical(revision,0L)) return(writing_origin(dir))
   where <- if (is.null(revision)) "" else paste0(" WHERE revision=",writing_int(revision))
-  row <- sqlite(dir,paste0("SELECT body FROM writing",where," ORDER BY revision DESC LIMIT 1;"),TRUE)
-  if (!nzchar(row)) {
+  row <- sqlite(dir,paste0("SELECT CASE WHEN (SELECT revision FROM writing_head WHERE id=1)
+    IS (SELECT COALESCE(MAX(revision),0) FROM writing)
+    THEN COALESCE((SELECT body FROM writing",where," ORDER BY revision DESC LIMIT 1),'')
+    ELSE 'incomplete' END;"),TRUE)
+  if (trimws(row)=="incomplete") stop("Incomplete manuscript history. Restore a verified backup.")
+  if (!nzchar(trimws(row))) {
     if (!is.null(revision)) stop("That writing revision is unavailable.")
     return(writing_origin(dir))
   }
@@ -87,7 +91,14 @@ writing_change <- function(dir,old,x) {
   doc <- old$doc
   focus <- x[["block"]]
   detail <- list()
-  if (action=="restore") {
+  if (action=="recover") {
+    copies <- x[["copies"]]
+    if (!length(copies)) stop("There are no edits to recover.")
+    extra <- lapply(copies,function(z) writing_block(text=writing_text(z)))
+    doc$blocks <- c(doc$blocks,unname(extra))
+    focus <- extra[[1L]]$id
+    detail$count <- length(extra)
+  } else if (action=="restore") {
     prior <- writing_int(x[["prior"]])
     if (prior>=old$revision) stop("Choose an earlier version.")
     doc <- writing_read(dir,prior)$doc
@@ -104,6 +115,13 @@ writing_change <- function(dir,old,x) {
       block <- doc$blocks[[i]]
       if (isTRUE(r$conflict) || !identical(writing_span(block$text,r)$before,r$before))
         stop("The text overlaps this suggestion. Rework it against the current text.")
+      for (link in r$evidence) {
+        cite <- resolve_claim(dir,link$target)
+        if (!original_unchanged(dir,cite) || !identical(cite$hash,link$source_version) ||
+            !identical(cite$quote,link$quote) || !identical(cite$page,link$page) ||
+            !identical(cite$record,link$record)) stop("The cited evidence changed. Check the original source.")
+        checked_pages(dir,cite)
+      }
       doc <- writing_replace(doc,i,r$from,r$to,r$after)
     }
   } else {
@@ -149,6 +167,11 @@ writing_change <- function(dir,old,x) {
           writing_link(dir,link$target,span,link$id)
         doc$blocks[[i]]$links <- append(doc$blocks[[i]]$links,list(link))
       }
+      affected <- c(focus,x[["source"]])
+      doc$pending <- lapply(doc$pending,function(r) {
+        if (r$block %in% affected) r$conflict <- TRUE
+        r
+      })
       detail$link <- link
     } else if (action=="propose") {
       changes <- x[["changes"]]
@@ -191,7 +214,8 @@ writing_save <- function(dir,x) project_lock(dir,{
   inserted <- sqlite(dir,paste0("BEGIN IMMEDIATE; INSERT INTO writing SELECT ",
     next_row$revision,",",sql_text(as_json(next_row)),
     " WHERE (SELECT COALESCE(MAX(revision),0) FROM writing)=",old$revision,
-    "; SELECT changes(); COMMIT;"))
+    "; SELECT changes(); UPDATE writing_head SET revision=",next_row$revision,
+    " WHERE id=1 AND changes()=1; COMMIT;"))
   if (trimws(inserted)!="1") stop("Another window changed this manuscript.")
   next_row
 })

@@ -28,7 +28,7 @@
   let place, incoming=null, restoring=false;
   const drafts=new Map();
   const writer=window.reviewrWriting({el,button,current:()=>job,place:()=>place,render,
-    openSource:citation,canSwitch:()=>!busy && !incoming && !target && !selected});
+    openSource:citation,canSwitch:within=>!busy && !selected && (within || (!incoming && !target))});
   function remember() {
     if (!job || !place || restoring || !keyReady()) return;
     if (selected && selected!==5) {
@@ -80,7 +80,7 @@
     $("companion").removeAttribute("aria-busy");
     $("work").classList.remove("split");
     $("companion").replaceChildren();
-    document.querySelector(".citation[aria-current]")?.removeAttribute("aria-current");
+    document.querySelector(".citation[aria-current],.linked-source[aria-current]")?.removeAttribute("aria-current");
   }
   function leaveProject() {
     if (busy || intake.active()) return false;
@@ -308,6 +308,7 @@
       $("companion").removeAttribute("aria-busy");
       if (form.current!==c.page) form.load(c.page);
       else centerQuote();
+      if(writer.inEditor()) writer.locate();
       return;
     }
     incoming={claim:c,src};
