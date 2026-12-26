@@ -1,6 +1,6 @@
 # reviewr
 
-A local Shiny workspace for checking a draft against the papers behind it. The [development plan](docs/PLAN.md) covers both repositories. The current offline prototype includes a manuscript editor, local questions, settings previews, the scripted workflow, evidence viewer, recovery, coding replay, independent reviews, citation corrections, local exports and a budget simulation. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
+A local Shiny workspace for checking a draft against the papers behind it. The [development plan](docs/PLAN.md) covers both repositories. The current offline prototype includes a manuscript editor, local questions, settings previews, the scripted workflow, evidence viewer, recovery, coding replay, independent patch checks, separate reviews, citation corrections, local exports and a budget simulation. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
 
 ## Open the app
 
@@ -110,6 +110,30 @@ The first time you open an intact, idle project from an earlier reviewr release,
 
 **Coding replay** shows two test attempts from a recorded offline harnessr example. Select the failed attempt, compare it with the successful repair and inspect the returned patch. **Open result.json** can also read an existing harnessr coding result under 5 MB. The viewer displays only known status labels, application state and recorded counts. Missing counts stay unknown. The uploaded result is temporary. The viewer never runs commands, applies a patch or submits a model request.
 
+## Review a patch
+
+Open **Project tools → Review a patch → Open example**. The example adds a deliberate regression to the patch returned by the recorded harnessr repair. The repository is disposable. No project code runs when you open the screen.
+
+1. Inspect **Test plan** and the selected changes. Choose **Check selection**. Each version fails one test. The first change fixes `f(1)` but the second makes `g(4)` return 5 instead of 3. Expand **Ask about this failure** to see the affected code.
+2. Clear the box for `R/b.R`. The prior comparison moves to **Check history**. Check the new selection. Close and reopen the task at any point. A retry creates a separate attempt.
+3. Choose **Review for approval**. Compare the final patch and its digest. **Approve patch** saves a decision. **Download patch** delivers the checked bytes. Nothing is applied, committed or pushed. **Decline** ends the review without requiring a run. **Request repair** saves a private request for a new proposal. It sends no message.
+
+### Register a local proposal
+
+A contributor selects a trusted local checkout and independently reviews a JSON case manifest kept outside that checkout. Use an ordinary Git diff against a committed base. Run the following from reviewr, replacing the paths. Registration reads Git metadata and the changed sources. It excludes uncommitted work from the base and records whether any was present.
+
+```sh
+Rscript --vanilla dev/prepare-code.R /path/to/repository HEAD /path/to/checks.json /path/to/proposal.patch
+```
+
+Reopen **Review a patch** and select the task. See [the example contract](inst/fixtures/checks.json). Provide a title and a unique case ID, label, file, function, scalar input, expected output and expected base outcome (`pass` or `fail`) for each required case. Cover every function in every changed file. Use this only when those cases are an adequate test contract. Keep trusted local copies of the original files. Register repairs as new tasks.
+
+**Supported scope.** This offline runner requires Git, macOS with `sandbox-exec` and a standard R installation. It handles UTF-8, LF-terminated modifications to existing, non-executable `R/name.R` files. Each file defines self-contained, single-argument scalar functions using `name <- function(x) ...`. The runner permits arithmetic, comparisons, simple branching and selected base math operations. Cases use numbers or logical values. The input string `"NA"` requests a missing number. Use finite scalar expected outputs. Review the [language and operation list](inst/worker/check-functions.R). Use at most 100 cases and 100 hunks, 256 KiB per original source, 512 KiB each for the patch and manifest.
+
+**What passes mean.** A separate supervisor supplies only inputs to the restricted process. It runs each version twice in a new workspace with no network, a restricted expression environment, a five-second limit and no repository startup files. The parent compares case IDs, results, expected base failures and repeats. Changed selections require fresh checks. Missing, unsupported or unstable results block approval. A pass covers the declared cases only. Package builds, arbitrary repository commands, hidden grading, automatic repair and branch creation are outside this runner.
+
+**Local storage.** `Code reviews/<task ID>` in the projects folder holds the base commit, tracked path list and object IDs, affected source text, test contract, changes and per-attempt records. Keep it private. This folder is separate from individual literature backups. A registered task stays pinned even if the original branch moves. Check the target commit before using the downloaded file elsewhere.
+
 ## Review records and local agents
 
 The default data folder is `~/Documents/reviewr-projects`. Keep the entire folder together for backup. It contains copies of source material and plain text notes. The app binds to the loopback address. It sends no papers to a model. System backup and file sync settings still apply. Use only trusted local projects.
@@ -148,6 +172,6 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 | Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Multiple citations, cross-page matches and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
 | Workflow | Settings revisions, expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
-| Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown and read-only coding replay | Live conversation with consent and tested code changes |
+| Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown, coding replay and scoped R patch checks | Live conversation with consent and broader execution environments |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

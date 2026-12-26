@@ -1,0 +1,182 @@
+# Revision tokens change on selection, retry and decision, even when two
+# selections produce the same bytes. A late result only belongs to its attempt.
+patch_read <- function(dir) {
+  s <- read_json(file.path(dir,"review.json"))
+  path <- file.path(dir,"pin.json")
+  if (!identical(s$id,basename(dir)) || !identical(s$pin,file_hash(path)))
+    stop("The saved comparison has changed. Register the task again.")
+  p <- read_json(path)
+  if (!identical(p$id,s$id) || !identical(p$format,1L) ||
+      !identical(p$contract,patch_hash(as_json(p$manifest))) ||
+      !identical(s$candidate$hash,patch_hash(s$candidate$patch)))
+    stop("The saved comparison is inconsistent.")
+  patch_contract(p$manifest)
+  list(state=s,pin=p)
+}
+
+patch_list <- function(root) {
+  home <- patch_dir(root)
+  ids <- list.files(home,pattern="^[0-9a-f]{20}$")
+  rows <- lapply(ids,function(id) tryCatch({
+    x <- patch_read(job_path(home,id))
+    list(id=id,title=x$pin$manifest$title,repo=x$pin$repository,created=x$pin$created,status=x$state$status)
+  },error=function(e) list(id=id,title="Unreadable task",repo="Check the saved folder",created="",status="incomplete")))
+  rows[order(vapply(rows,function(r) r$created,""),decreasing=TRUE)]
+}
+
+patch_save <- function(dir,state) write_json(file.path(dir,"review.json"),state)
+
+patch_rebuild <- function(pin,state) {
+  x <- patch_index(pin,unlist(state$candidate$selected,use.names=FALSE))
+  if (!identical(x,state$candidate)) stop("The selected patch changed. Recheck the candidate.")
+  x
+}
+
+patch_evidence <- function(dir,pin,state,verify=TRUE) {
+  attempt <- state$attempt
+  path <- job_path(dir,attempt$id)
+  request <- file.path(path,"request.json")
+  output <- file.path(path,"result.json")
+  if (!file.exists(request) || !file.exists(output) ||
+      !identical(file_hash(request),attempt$key) ||
+      !identical(read_json(request),patch_request(pin,state)) ||
+      (verify && !identical(attempt$result,file_hash(output))))
+    stop("The check inputs, runner or results changed. Run the checks again.")
+  result <- read_json(output)
+  if (!identical(result[["request"]],attempt$key)) stop("This result belongs to another attempt.")
+  patch_compare(pin$manifest$cases,result)
+}
+
+patch_finish <- function(dir,pin,state,stop_now=FALSE) {
+  if (state$status!="checking") return(state)
+  attempt <- state$attempt
+  path <- job_path(dir,attempt$id)
+  result <- file.path(path,"result.json")
+  reason <- if (stop_now) {
+    replace_text(file.path(path,"cancel"),"stop")
+    "Checks stopped. Run again when ready."
+  } else if (!file.exists(result)) {
+    if (as.numeric(Sys.time()) < attempt$expires) return(state)
+    "The worker did not finish in time. Retry the checks."
+  }
+  if (is.null(reason)) {
+    attempt$result <- file_hash(result)
+    verdict <- tryCatch(patch_evidence(dir,pin,state,FALSE),error=function(e)
+      list(status="incomplete",message=conditionMessage(e),rows=list()))
+  } else verdict <- list(status="incomplete",message=reason,rows=list())
+  state$status <- verdict$status
+  attempt$ended <- stamp()
+  attempt$verdict <- verdict
+  state$attempt <- attempt
+  state$history <- append(state$history,list(attempt))
+  patch_save(dir,state)
+  state
+}
+
+patch_start <- function(dir,pin,state) {
+  patch_rebuild(pin,state)
+  state$revision <- short_id()
+  key <- short_id()
+  path <- private_dir(job_path(dir,key))
+  request <- patch_request(pin,state)
+  state$attempt <- list(id=key,revision=state$revision,created=stamp(),expires=as.integer(Sys.time())+40L,
+      selected=state$candidate$selected,hash=state$candidate$hash,tree=state$candidate$tree,
+      key=patch_hash(paste0(as_json(request),"\n")))
+  state$status <- "checking"
+  patch_save(dir,state)
+  tryCatch({
+    job <- patch_launch(path,request)
+    if (!identical(job$key,state$attempt$key)) stop("The request changed on disk.")
+    state
+  },error=function(e) patch_finish(dir,pin,state,TRUE))
+}
+
+patch_certify <- function(dir,pin,state) {
+  if (!identical(state$status,"passed") || !identical(state$revision,state$attempt$revision))
+    stop("Only the current checked version can be approved.")
+  candidate <- patch_rebuild(pin,state)
+  verdict <- patch_evidence(dir,pin,state)
+  if (!identical(verdict$status,"passed") || !identical(verdict,state$attempt$verdict))
+    stop("A complete passing comparison is required.")
+  candidate
+}
+
+# Resolve the caller's version before taking the lock. An R caller can read
+# the version from the same project in the argument expression.
+patch_lock <- function(dir,revision,expr) {
+  force(revision)
+  project_lock(dir,expr)
+}
+
+patch_change <- function(dir,op,revision,fields=list()) patch_lock(dir,revision,{
+  data <- patch_read(dir)
+  s <- data$state
+  p <- data$pin
+  if (!identical(revision,s$revision)) stop("This task changed in another window. Reopen it before continuing.")
+  if (s$status %in% c("approved","declined","repair")) stop("This decision is final. Register a new patch.")
+  if (op=="stop") {
+    if (s$status!="checking") stop("No checks are running.")
+    s <- patch_finish(dir,p,s,TRUE)
+  } else {
+    if (s$status=="checking") stop("Wait for the checks or stop them.")
+    if (op=="check") {
+      s <- patch_start(dir,p,s)
+    } else if (op=="select") {
+      s$candidate <- patch_index(p,unlist(fields[["selected"]],use.names=FALSE))
+      s$revision <- short_id()
+      s$status <- "ready"
+      s$attempt <- NULL
+      patch_save(dir,s)
+    } else if (op %in% c("approve","decline","repair")) {
+      message <- if (op=="repair") patch_label(fields[["reason"]]) else ""
+      if (op=="approve") {
+        if (!identical(fields[["confirmed"]],TRUE) || !identical(fields[["hash"]],s$candidate$hash) ||
+            !identical(fields[["attempt"]],s$attempt$id)) stop("Review and explicitly approve this exact patch.")
+        patch_certify(dir,p,s)
+      }
+      s$status <- switch(op,approve="approved",decline="declined",repair="repair")
+      s$decision <- list(actor="human",action=s$status,created=stamp(),reason=message,
+                         attempt=s$attempt$id,revision=s$revision,tree=s$candidate$tree,hash=s$candidate$hash)
+      s$revision <- short_id()
+      patch_save(dir,s)
+    } else stop("Unknown review action.")
+  }
+  invisible(s)
+})
+
+# Approval records a decision only. A download separately rebuilds the tree,
+# verifies the old receipt and emits precisely the tested UTF-8 bytes.
+patch_download <- function(dir,revision,file) patch_lock(dir,revision,{
+  x <- patch_read(dir)
+  s <- x$state
+  decision <- s$decision
+  if (!identical(s$revision,revision) || !identical(s$status,"approved") ||
+      !identical(decision$action,"approved") || !identical(decision$actor,"human") ||
+      !identical(decision$attempt,s$attempt$id) || !identical(decision$hash,s$candidate$hash) ||
+      !identical(decision$tree,s$candidate$tree)) stop("Approve the current patch before downloading.")
+  s$revision <- decision$revision
+  s$status <- "passed"
+  candidate <- patch_certify(dir,x$pin,s)
+  writeBin(charToRaw(enc2utf8(candidate$patch)),file)
+  if (!identical(file_hash(file),candidate$hash)) stop("The download differs from the checked patch.")
+  invisible(TRUE)
+})
+
+patch_view <- function(dir) project_lock(dir,{
+  x <- patch_read(dir)
+  s <- patch_finish(dir,x$pin,x$state)
+  p <- x$pin
+  if (s$status=="passed") {
+    valid <- tryCatch(identical(patch_evidence(dir,p,s),s$attempt$verdict),error=function(e) FALSE)
+    if (!valid) {
+      s$status <- "incomplete"
+      s$attempt$verdict <- list(status="incomplete",message="The check evidence changed. Run the checks again.",rows=list())
+      patch_save(dir,s)
+    }
+  }
+  list(id=s$id,revision=s$revision,status=s$status,created=p$created,repository=p$repository,example=p$example,
+       base=p$base,head=p$head,dirty=p$dirty,baseTree=p$tree,hunks=p$hunks,contract=p$contract,
+       title=p$manifest$title,cases=p$manifest$cases,engine=patch_engine(),
+       candidate=s$candidate[c("selected","tree","patch","hash")],
+       attempt=s$attempt,history=s$history,decision=s$decision)
+})

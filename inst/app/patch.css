@@ -1,0 +1,20 @@
+.patch-state{border-radius:7px;background:var(--soft);padding:5px 10px;font-size:14px}
+.patch-state.passed,.patch-state.approved{background:var(--mint);color:var(--green)}
+.patch-state.blocked,.patch-state.incomplete,.patch-warning{background:#fff0db;color:var(--rust)}
+.patch-warning{padding:10px 14px;border-radius:10px}
+.patch-choices{min-width:0;border:1px solid var(--edge);border-radius:12px;padding:8px 16px;margin:20px 0}
+.patch-choices legend{padding:0 6px;font-weight:600}
+.patch-choices label{display:flex;align-items:center;gap:9px;cursor:pointer}
+.patch-choices input{width:18px;height:18px;accent-color:var(--green);flex:none}
+#toolsContent .patch-detail{margin:10px 0;padding:4px 0}
+#toolsContent .patch-detail summary{font-size:14px;color:var(--green)}
+#toolsContent .patch-choices summary{font:13px ui-monospace,monospace;color:var(--sub)}
+#toolsContent .patch-detail pre{margin-bottom:0;font-size:13px;white-space:pre-wrap}
+#toolsContent code{display:block;font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;margin-bottom:6px}
+.patch-choices .added,.patch-case .case-fixed,.patch-case .case-passed{color:var(--green)}
+.patch-choices .removed,.patch-case strong{color:var(--rust)}
+.patch-case strong{text-transform:capitalize}
+.patch-case{padding:12px 0;border-top:1px solid var(--edge)}
+.patch-case p{margin:4px 0;font-size:14px}
+.patch-actions:not(:empty){position:sticky;bottom:0;background:var(--paper);padding:12px 0;border-top:1px solid var(--edge)}
+@media(max-width:520px){.patch-actions:not(:empty){position:static}.patch-choices{padding:8px}}

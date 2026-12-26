@@ -55,6 +55,7 @@ window.reviewrTools = options => {
     notice("");
   }
   const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
+  const patchesUI=window.reviewrPatch({el,action,row,show,request,content,notice,dialog});
   function menu() {
     show("menu","Project tools",null);
     const job=current();
@@ -63,6 +64,7 @@ window.reviewrTools = options => {
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
     if (job) content.append(row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
     content.append(row("Citation trial","Practice checking claims and findings against three fictional reports.","citationTrial",trial),
+      row("Review a patch","Compare a proposed R change with its base and review each test.","patches",()=>request("patches")),
       row("Coding replay","Explore a two-attempt example or open a saved result.","coding",()=>request("coding")),
       row("Earlier reader","Import a database backup and browse its review history.","archives",()=>request("archives")));
   }
@@ -201,7 +203,7 @@ window.reviewrTools = options => {
     if (data.example) {
       const patch=el("details");
       patch.append(el("summary","Inspect returned patch"),el("pre",data.patch));
-      content.append(patch);
+      content.append(patch,action("Try the independent checks","fromReplay",()=>request("patches")));
     } else content.append(action("Return to example","showExample",()=>request("coding")));
     content.append(el("p","These are the runner’s recorded outcomes. Reviewing them does not execute commands or certify the change.","hint"));
   }
@@ -254,7 +256,7 @@ window.reviewrTools = options => {
     loading(false,"");
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);
-    else ({backups,restored,attempts,coding,archives,archive,manualPage,...controls.views})[message.view](message.data);
+    else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views})[message.view](message.data);
   });
   return {manual(index) {
     if (pending) return;

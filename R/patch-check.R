@@ -1,0 +1,80 @@
+# The contract, inputs and returned values are separate. Never treat process
+# success or equal totals as evidence that a particular case passed.
+patch_engine <- function() {
+  binary <- file.path(R.home(),"bin","exec","R")
+  list(schema=1L,runner=file_hash(assets("worker","check-functions.R")),
+       supervisor=file_hash(assets("worker","check-patch.R")),
+       binary=if (file.exists(binary)) file_hash(binary) else "unavailable",
+       platform=R.version$platform,os=unname(Sys.info()[["release"]]),r=R.version.string,
+       harnessr=as.character(utils::packageVersion("harnessr")),
+       jsonlite=as.character(utils::packageVersion("jsonlite")),
+       processx=as.character(utils::packageVersion("processx")),
+       profile=patch_hash(paste(deparse(body(harnessr::ag_seatbelt_profile)),collapse="\n")),
+       isolation="Restricted macOS process, scalar R only",options="vanilla, UTC, no default packages",
+       repeats=2L,timeout=5L,randomness="none")
+}
+
+patch_request <- function(pin,state) {
+  cnd <- state$candidate
+  list(id=state$id,revision=state$revision,pin=state$pin,baseCommit=pin$base,baseTree=pin$tree,
+       contract=pin$contract,patch=cnd$hash,tree=cnd$tree,selected=cnd$selected,
+       engine=patch_engine(),base=pin$sources,candidate=cnd$sources,
+       inputs=lapply(pin$manifest$cases,function(r) r[c("id","file","fn","input")]))
+}
+
+patch_compare <- function(cases,result) {
+  unavailable <- function(reason) list(status="incomplete",message=reason,rows=list())
+  if (!is.null(result[["error"]])) return(unavailable(result[["error"]]))
+  if (!is.list(cases) || !length(cases) || length(result[["passes"]])!=2L)
+    return(unavailable("Required cases or repeats are missing."))
+  ids <- vapply(cases,function(r) r$id,"")
+  lookup <- function(pass,side) {
+    rows <- pass[[side]]
+    if (!is.list(rows) || length(rows)!=length(ids) || anyDuplicated(ids)) return(NULL)
+    keys <- vapply(rows,function(r) if (is.list(r) && is.character(r[["id"]]) &&
+                length(r[["id"]])==1L) r[["id"]] else "","")
+    if (!setequal(keys,ids)) return(NULL)
+    rows[match(ids,keys)]
+  }
+  runs <- lapply(result$passes,function(pass) list(base=lookup(pass,"base"),candidate=lookup(pass,"candidate")))
+  if (any(vapply(runs,function(r) !length(r$base) || !length(r$candidate),logical(1))))
+    return(unavailable("Missing, duplicate or unexpected case IDs."))
+  verdict <- function(row,expected) {
+    value <- row[["value"]]
+    if (!identical(sort(names(row)),c("id","value")) || length(value)!=1L ||
+        !(is.numeric(value) || is.logical(value)) || !is.finite(value)) return("unavailable")
+    if (is.logical(value)==is.logical(expected) && value==expected) "pass" else "fail"
+  }
+  rows <- lapply(seq_along(cases),function(i) {
+    r <- cases[[i]]
+    b <- runs[[1]]$base[[i]]
+    a <- runs[[1]]$candidate[[i]]
+    before <- verdict(b,r$expected)
+    after <- verdict(a,r$expected)
+    outcome <- if (!identical(b,runs[[2]]$base[[i]]) || !identical(a,runs[[2]]$candidate[[i]]))
+      "unstable" else if ("unavailable" %in% c(before,after)) "unavailable" else
+      if (after=="pass") if (before=="fail") "fixed" else "passed" else
+        if (before=="pass") "new failure" else "existing failure"
+    list(id=r$id,before=before,after=after,base=b[["value"]],candidate=a[["value"]],
+         outcome=outcome,expectedBase=identical(before,r$base))
+  })
+  outcomes <- vapply(rows,function(r) r$outcome,"")
+  incomplete <- any(outcomes %in% c("unavailable","unstable")) ||
+    !all(vapply(rows,function(r) r$expectedBase,logical(1)))
+  failed <- sum(outcomes %in% c("new failure","existing failure"))
+  list(status=if (incomplete) "incomplete" else if (failed) "blocked" else "passed",
+       message=if (incomplete) "A result is unavailable, changed between repeats or differs from the expected base."
+         else if (failed) sprintf("New failures %d. Existing failures %d. Fixed %d.",
+              sum(outcomes=="new failure"),sum(outcomes=="existing failure"),sum(outcomes=="fixed"))
+         else sprintf("All %d required cases passed twice.",length(rows)),rows=rows)
+}
+
+patch_launch <- function(dir,request) {
+  write_json(file.path(dir,"request.json"),request)
+  key <- file_hash(file.path(dir,"request.json"))
+  log <- file.path(dir,"check.log")
+  child <- processx::process$new(file.path(R.home("bin"),"Rscript"),
+    c("--vanilla",assets("worker","check-patch.R"),dir,key),env=local_env(),
+    stdout=log,stderr="2>&1",cleanup=FALSE,supervise=FALSE)
+  list(key=key,process=child)
+}

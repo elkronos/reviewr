@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9009
+
+* Review Git patches for scalar R functions from Project tools. Keep the original checkout untouched and select individual changes.
+* Compare independent case results twice in fresh restricted processes. Catch swapped failures, preserve retries and require explicit approval for an exact patch download.
+
 # reviewr 0.0.1.9008
 
 * Preview workflow pauses, per-step overrides and a word threshold for uncoded sources. Save revisions before starting. Resuming uses the same settings.

@@ -1,6 +1,14 @@
 project_tools <- function(input, output, session, root, current) {
   preview <- NULL
   bundle <- NULL
+  delivery <- new.env(parent=emptyenv())
+  output$patchDownload <- shiny::downloadHandler(
+    filename=function() "reviewed.patch",contentType="text/x-diff",
+    content=function(file) {
+      dir <- job_path(patch_dir(root),delivery$id)
+      patch_download(dir,delivery$revision,file)
+    })
+  shiny::outputOptions(output,"patchDownload",suspendWhenHidden=FALSE)
   output$exportDownload <- shiny::downloadHandler(
     filename=function() "reviewr-evidence.zip",
     content=function(file) {
@@ -17,6 +25,16 @@ project_tools <- function(input, output, session, root, current) {
     tryCatch({
       if (x$op=="coding") {
         reply("coding",read_json(assets("fixtures","coding.json")))
+      } else if (x$op=="patches") {
+        reply("patches",list(rows=patch_list(root)))
+      } else if (x$op %in% c("patchExample","patchOpen","patchChange")) {
+        id <- if (x$op=="patchExample") patch_example(root) else x[["id"]]
+        path <- job_path(patch_dir(root),id)
+        if (x$op=="patchChange") patch_change(path,x[["action"]],x[["revision"]],x)
+        view <- patch_view(path)
+        delivery$id <- id
+        delivery$revision <- view$revision
+        reply("patch",view)
       } else if (x$op=="archives") {
         reply("archives",list(archives=list_archives(root)))
       } else if (x$op=="archive") {

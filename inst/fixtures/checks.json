@@ -1,0 +1,7 @@
+{
+  "title": "Add one with f and keep g subtracting one",
+  "cases": [
+    {"id":"increment","label":"Add one to a positive number","file":"R/a.R","fn":"f","input":1,"expected":2,"base":"fail"},
+    {"id":"decrement","label":"Subtract one from a positive number","file":"R/b.R","fn":"g","input":4,"expected":3,"base":"pass"}
+  ]
+}

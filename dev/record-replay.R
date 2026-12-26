@@ -8,7 +8,7 @@ edit <- function(id,from,to) {
 turns <- list(edit("e1","x + 0","x + 3"), "Check the first change.",
               edit("e2","x + 3","x + 1"), "Check the correction.")
 client <- hr_script_client(turns)
-res <- ag_run(task,client,hr_config("automated",repair.rounds=1L),model="mock-model",
+res <- ag_run(task,client,hr_config("automated",repair.rounds=1L,safety.apply_patch=FALSE),model="mock-model",
       sandbox="copy",deliver="patch",run_dir=tempfile("two-round-"))
 stopifnot(identical(res$status,"passed"),length(res$rounds)==2,identical(readLines(file.path(repo,"R","a.R")),"f <- function(x) x + 0"))
 # Exercise the same restricted reader used for real result uploads.

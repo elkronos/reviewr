@@ -58,3 +58,7 @@ RV57 test-context-sweep.R 3
 RV58 test-context-sweep.R 7
 RV59 test-context-sweep.R 11
 RV60 test-context-sweep.R 11
+RV61 test-patch.R 18
+RV62 test-patch.R 22
+RV63 test-patch.R 12
+RV64 test-patch.R 7
