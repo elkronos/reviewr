@@ -25,7 +25,8 @@ project_tools <- function(input, output, session, root, current) {
     x <- input$utility
     tryCatch({
       if (x$op=="coding") {
-        reply("coding",read_json(assets("fixtures","coding.json")))
+        example <- read_json(assets("fixtures","coding.json"))
+        reply("coding",c(example,list(map=map_replay(example))))
       } else if (x$op=="patches") {
         reply("patches",list(rows=patch_list(root)))
       } else if (x$op %in% c("patchExample","patchOpen","patchChange")) {
@@ -131,7 +132,8 @@ project_tools <- function(input, output, session, root, current) {
       upload <- input$codingFile
       if (nrow(upload)!=1L || tolower(tools::file_ext(upload$name))!="json")
         stop("Choose one local result.json file.")
-      reply("coding",coding_summary(upload$datapath))
+      run <- coding_summary(upload$datapath)
+      reply("coding",c(run,list(map=map_replay(run))))
     },error=problem)
   })
 }

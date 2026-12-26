@@ -1,7 +1,7 @@
 // Project utilities are opened on demand. The draft and source stay mounted.
 window.reviewrTools = options => {
   "use strict";
-  const {current,ready,open}=options;
+  const {current,ready,open,runMap}=options;
   const $=id=>document.getElementById(id);
   const dialog=$("utility"), content=$("toolsContent"), msg=$("toolsMsg");
   const names=["Plan","Gather","Screen","Extract","Draft"];
@@ -55,8 +55,8 @@ window.reviewrTools = options => {
     notice("");
   }
   const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
-  const runs=window.reviewrRuns({el,action,row,show,request,content,notice,current,ready,open,dialog});
-  const patchesUI=window.reviewrPatch({el,action,row,show,request,content,notice,dialog});
+  const runs=window.reviewrRuns({runMap,el,action,row,show,request,content,notice,current,ready,open,dialog});
+  const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,content,notice,dialog});
   function menu() {
     show("menu","Project tools",null);
     const job=current();
@@ -167,7 +167,8 @@ window.reviewrTools = options => {
       const item=el("div",null,"tool-item");
       item.append(el("strong","Attempt "+(data.runs.length-i)+" · "+r.state),
         el("p",r.first?"Started at "+names[r.first-1]+" · Last step "+names[r.step-1]:"Earlier run · Step history unavailable"),
-        el("small",time(r.started)+(r.finished?" to "+time(r.finished):"")));
+        el("small",time(r.started)+(r.finished?" to "+time(r.finished):"")),
+        action("Inspect attempt","inspect-"+r.id,()=>runMap.reading(r.id,r.step)));
       content.append(item);
     });
   }
@@ -207,7 +208,8 @@ window.reviewrTools = options => {
       flow.append(node);
     });
     if (rounds.length) {
-      content.append(flow,info);
+      content.append(flow,info,action("Inspect attempts","inspectReplay",()=>runMap.coding(data.map,
+        Array.from(flow.children).findIndex(b=>b.getAttribute("aria-pressed")==="true")+1)));
       select(rounds.length-1);
     } else content.append(el("p","No test attempts were recorded."));
     if (data.example) {

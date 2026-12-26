@@ -78,3 +78,9 @@ RV77 test-workflow-sweep.R 6
 RV78 test-workflow-sweep.R 4
 RV79 test-workflow-sweep.R 5
 RV80 test-workflow-sweep.R 5
+RV81 test-map.R 15
+RV82 test-map.R 13
+RV83 test-map.R 16
+RV84 test-map.R 11
+RV85 test-map.R 9
+RV86 test-map.R 8

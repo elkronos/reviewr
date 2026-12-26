@@ -2,7 +2,7 @@
 // revision returned for this view. The browser never supplies a verdict.
 window.reviewrPatch=options=>{
   "use strict";
-  const {el,action,row,show,request,content,dialog}=options;
+  const {el,action,row,show,request,content,dialog,runMap}=options;
   const labels={ready:"Not checked",checking:"Checking…",incomplete:"Checks incomplete",
     blocked:"Approval blocked",passed:"Ready for review",approved:"Approved",declined:"Declined",repair:"Repair requested"};
   const bar=(...children)=>{const group=el("div",null,"bar");group.append(...children);return group;};
@@ -65,6 +65,11 @@ window.reviewrPatch=options=>{
     banner.setAttribute("role","status");
     content.append(bar(banner,el("small",data.repository+" · "+short(data.base))),
       el("h3",data.title),el("p","Local only · No cost · No automatic edits","muted"));
+    if(data.history.length && !checking)content.append(action("Inspect checks","inspectPatch",()=>runMap.patch(data,(file,selection)=>{
+      const h=data.hunks.find(h=>h.file===file && selection.includes(h.id));
+      const target=h && content.querySelector('[data-hunk="'+h.id+'"]');
+      if(target){target.open=true;target.querySelector("summary").focus();target.scrollIntoView({block:"center"});}
+    })));
     if(data.dirty || data.head!==data.base) content.append(el("p",
       "Only the pinned commit is included. "+(data.dirty?"Uncommitted work was excluded. ":"")+
       (data.head!==data.base?"HEAD was "+short(data.head)+" at registration.":""),"patch-warning"));

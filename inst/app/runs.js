@@ -1,7 +1,7 @@
 // The browser edits a proposal. Only the server chooses which outputs match.
 window.reviewrRuns = options=>{
   "use strict";
-  const {el,action,show,request,content,notice,ready,open,dialog}=options;
+  const {el,action,show,request,content,notice,ready,open,dialog,runMap}=options;
   const steps=["Plan","Gather","Screen","Extract","Draft"];
   const short=id=>id.slice(0,7);
   const refresh=()=>request("runs");
@@ -41,6 +41,7 @@ window.reviewrRuns = options=>{
     const actions=group();
     if (complete) actions.append(action("Revise workflow","reviseRun",()=>edit(data),"primary"));
     else content.append(el("p","Complete this run to revise or compare it."));
+    actions.append(action("Inspect run","runInspector",()=>runMap.reading()));
     const parent=others.find(r=>r.id===run.parent);
     if (parent) actions.append(action("Return to parent","returnParent",()=>go(parent.id)));
     content.append(actions);

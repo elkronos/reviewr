@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9011
+
+* Inspect workflow steps, inputs, outputs, warnings, measurements and filtered events without closing a source or a code change.
+* Compare saved attempts in the map or list. Preview the same approved settings from a form or a local question.
+
 # reviewr 0.0.1.9010
 
 * Preview a revision of the local workflow. Reuse matching steps, preserve the original and compare evidence across runs.

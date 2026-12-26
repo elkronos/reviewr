@@ -67,7 +67,10 @@
     e.preventDefault();
     e.returnValue = "";
   });
-  const projectTools=window.reviewrTools({
+  const runMap=window.reviewrMap({el,button,current:()=>job,inspect,
+    ready:()=>!busy && !needsBackup() && !incoming && !intake.active() && !writer.unsaved(),
+    open:id=>{if(leaveProject())send("open",{id});}});
+  const projectTools=window.reviewrTools({runMap,
     current:()=>job,
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active(),
     open:id=>{if (leaveProject()) send("open",{id});},
@@ -280,6 +283,10 @@
       matched+(matched===1?" source checked":" sources checked"):
       matched+(matched===1?" excerpt checked":" excerpts checked");
     box.append(heading(label),el("p",desc[i-1],"lede"));
+    if(selected || job.state==="planned") {
+      const view=button("Inspect step",()=>runMap.reading("current",i),"quiet");
+      view.id="inspectStep";box.append(view);
+    }
     if (job.settings.revision && (i===1 || i===3)) {
       const pauses=["gather","screen","extract"].filter(k=>job.settings.effective[k])
         .map(k=>k[0].toUpperCase()+k.slice(1));

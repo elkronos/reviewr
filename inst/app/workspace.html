@@ -12,6 +12,14 @@
   <button id="new">+ New review</button>
   <div id="history" hidden></div>
 </header>
+<dialog id="runMap" aria-labelledby="mapTitle">
+  <div class="map-head">
+    <div><small id="mapKind">WORKFLOW</small><h2 id="mapTitle" tabindex="-1">Run map</h2></div>
+    <button id="mapClose">Back to review</button>
+  </div>
+  <div id="mapMsg" role="status" hidden></div>
+  <div id="mapBody"></div>
+</dialog>
 <dialog id="utility" aria-labelledby="toolsTitle">
   <div class="bar tools-heading">
     <button id="toolsBack" class="quiet" hidden>‹ Back</button>
@@ -60,7 +68,7 @@
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9010" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9011" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>
@@ -71,6 +79,7 @@
     <h1 id="title"></h1>
     <nav id="flow" aria-label="Review steps"></nav>
     <div id="flowTools" hidden role="group" aria-label="Workflow zoom">
+      <button id="inspectMap" aria-haspopup="dialog">Inspect run</button>
       <button id="smaller" aria-label="Zoom out">−</button>
       <button id="fit">Fit</button>
       <button id="larger" aria-label="Zoom in">+</button>

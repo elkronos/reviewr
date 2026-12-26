@@ -16,7 +16,8 @@ flow_copy_refs <- function(child,plan,refs) {
 
 # Build a self-contained child under a staging root. Only verified, complete
 # prefixes can cross the boundary. Never copy verdicts, notes or writing.
-flow_save <- function(dir,preview) project_lock(dir,{
+flow_save <- function(dir,preview,method="form") project_lock(dir,{
+  if (!isTRUE(method %in% c("form","conversation"))) stop("Unknown revision method.")
   fresh <- flow_preview(dir,preview$version,preview$edit)
   if (!identical(preview,fresh)) stop("The workflow or original review changed. Preview it again.")
   root <- dirname(dir)
@@ -28,7 +29,7 @@ flow_save <- function(dir,preview) project_lock(dir,{
   plan$lineage <- fresh$link
   if (!is.null(plan[["settings"]])) {
     diff <- settings_diff(workflow_defaults(),fresh$values)
-    plan$settings_history <- list(list(revision=1L,actor="human",method="form",created=plan$created,
+    plan$settings_history <- list(list(revision=1L,actor="human",method=method,created=plan$created,
                   changes=fresh$values[vapply(diff,function(row) row$key,"")],diff=diff))
   }
   child <- private_dir(job_path(staging,plan$id))

@@ -24,6 +24,15 @@ In **Write**, choose **Ask about this paragraph**. Expand **Include excerpts** t
 
 These shortcuts use a small set of local rules. They cannot judge support, check reasoning, execute instructions or contact a provider. Review notes are excluded. The paragraph itself is included, so removing an excerpt leaves any text you typed or pasted in the paragraph.
 
+## Inspect a run
+
+Choose **Expand workflow** and then **Inspect run**. You can also start at **Inspect step** on a plan or an opened step. The map opens over the paper or manuscript. Close it with Escape or the back button to return to the same place.
+
+- Select a step or use the arrow keys and Enter. Tap or double-click a node to focus its inspector. Switch to **List** on smaller screens. Zoom in for timings, drag the background to pan and use **Fit** to return to the overview.
+- Pick an attempt to see what had finished at that point. **Inputs & outputs** shows dependencies and source records. **Event log** links recorded operations such as splitting an excerpt to the paper it came from. Private messages and raw paths stay out of the log. Missing measurements read **Unavailable**.
+- In **Settings**, preview an approved pause or word threshold. **Ask locally** accepts the same changes, for example “Require 2 matching words” on Screen. The latest unstarted plan can accept settings. Completed runs produce new revisions. No question starts a run.
+- Under **Project tools**, try **Coding replay** then **Inspect attempts**, or **Review a patch** then **Inspect checks** after a check. Dashed connections show recorded order only. Imported results expose selected counts and outcomes. The example and registered checks have richer detail.
+
 ## Revise or compare a workflow
 
 Open a finished review and choose **Workflow runs**. Select **Revise workflow** to change the question, keep a subset of papers or adjust the offline settings. **Preview revision** shows which steps will repeat and why. You can request an earlier restart. Use **Save revision**, **Open revision** and then **Run revised steps** when ready.
