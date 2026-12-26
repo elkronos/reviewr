@@ -2,6 +2,7 @@
 
 * Preview workflow pauses, per-step overrides and a word threshold for uncoded sources. Save revisions before starting. Resuming uses the same settings.
 * Ask local questions about a step or paragraph. Choose excerpts, compare figures and send proposed wording to tracked changes for individual decisions. No external calls are enabled.
+* Recheck settings at worker startup. Keep excerpt selections after reopening a question, skip quoted wording and compare figures within each excerpt separately.
 
 # reviewr 0.0.1.9007
 

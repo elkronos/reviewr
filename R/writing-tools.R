@@ -9,6 +9,11 @@ writing_numbers <- function(text) {
   unique(gsub("(*UCP)\\s+","",hits,perl=TRUE))
 }
 
+# Separate excerpts cannot form one thousands group or supply each other's unit.
+excerpt_numbers <- function(quotes) {
+  unique(unlist(lapply(quotes,writing_numbers),use.names=FALSE))
+}
+
 writing_checks <- function(dir,row) {
   job <- catalogue(dir)
   items <- c(job$claims,job$findings)
@@ -44,7 +49,7 @@ writing_checks <- function(dir,row) {
       if (!any(grepl(substr(q,2,nchar(q)-1L),quotes,fixed=TRUE)))
         flag("Quote","A quotation differs from the linked excerpts.")
     }
-    nums <- writing_numbers(paste(quotes,collapse=" "))
+    nums <- excerpt_numbers(quotes)
     magnitude <- function(x) sub("[^0-9.,]+$","",sub("^[-+]","",x))
     for (n in setdiff(writing_numbers(b$text),nums)) {
       matches <- nums[magnitude(nums)==magnitude(n)]

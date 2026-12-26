@@ -6,7 +6,7 @@ stage_data <- function(dir, i) {
 }
 
 catalogue <- function(dir) {
-  p <- read_json(file.path(dir, "plan.json"))
+  p <- check_plan(dir)
   status <- job_status(dir)
   screen <- stage_data(dir, 3L)
   draft <- if (status$state == "complete") checked_draft(dir) else NULL
@@ -78,7 +78,7 @@ reviewr_server <- function(root, workers) {
       replace_text(file.path(root, "last"), id)
       current(id)
       dispatch("job", catalogue(dir))
-      dispatch("thread", list(project = id, entries = read_thread(dir)))
+      dispatch("thread", list(project = id, entries = thread_summary(read_thread(dir))))
     }
     home <- function() dispatch("home",intake_summary(intake_state(root)))
     session$onFlushed(function() {
@@ -137,7 +137,7 @@ reviewr_server <- function(root, workers) {
             dispatch("job", catalogue(dir))
           } else if (x$op == "ask") {
             thread <- ask_step(dir, x$step, x$prompt)
-            dispatch("thread", list(project = current(), entries = thread, focus = TRUE))
+            dispatch("thread", list(project = current(), entries = thread_summary(thread), focus = TRUE))
           } else if (x$op == "source") {
             claim <- resolve_claim(dir, x$id)
             view <- source_view(dir, claim, x$page, render_page)

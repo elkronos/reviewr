@@ -6,6 +6,17 @@ read_thread <- function(dir) {
   lapply(strsplit(rows, "\n", fixed = TRUE)[[1L]], jsonlite::fromJSON, simplifyVector = FALSE)
 }
 
+# Send only the displayed exchanges for the project-wide log.
+thread_summary <- function(entries) {
+  lapply(entries,function(t) t[c("label","question","answer")])
+}
+
+target_history <- function(entries,pin) {
+  key <- if (pin$type=="step") "step" else "block"
+  Filter(function(t) identical(t$context$type,pin$type) &&
+           identical(t$context[[key]],pin[[key]]),entries)
+}
+
 ask_step <- function(dir, step, prompt) {
   if (length(step) != 1L || !is.numeric(step) || !step %in% 1:5 ||
       !is.character(prompt) || length(prompt) != 1L || !prompt %in% c("explain", "check"))

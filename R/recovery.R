@@ -201,6 +201,9 @@ restore_project <- function(backup, root, as_copy=FALSE) {
                        "\n",fixed=TRUE)[[1L]]
     sql <- vapply(intersect(c("history","conversation","drafts","reference_history","writing"),tables),function(tbl)
       paste0("UPDATE ",tbl," SET body=json_set(body,'$.project',",sql_text(id),");"),"")
+    if ("conversation" %in% tables)
+      sql <- c(sql,paste0("UPDATE conversation SET body=json_set(body,'$.proposal.project',",
+        sql_text(id),") WHERE json_type(body,'$.proposal')='object';"))
     if ("project_info" %in% tables)
       sql <- c(sql,paste0("UPDATE project_info SET project=",sql_text(id),";"))
     sqlite(dir,paste0("BEGIN IMMEDIATE;",paste(sql,collapse=" "),"COMMIT;"))

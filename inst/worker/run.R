@@ -171,6 +171,8 @@ run_stage <- function(k, plan) {
 
 main <- function() {
   plan <- read("plan.json")
+  version <- digest::digest(enc2utf8(encode(plan)),algo="sha256",serialize=FALSE)
+  if (!identical(job[["version"]],version)) stop("The plan changed before the worker started.")
   if (!identical(plan$engine, as.character(utils::packageVersion("harnessr"))))
     stop("The package version changed. Create a new plan.")
   check_sources(plan)

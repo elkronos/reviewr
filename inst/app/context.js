@@ -48,8 +48,11 @@ window.reviewrContext=options=>{
   });
   function diff(p) {
     const rows=el("div",null,"change-list");
-    for(const row of p.diff) rows.append(bar(el("strong",row.label),
-      el("span",row.before+" → "+row.after)));
+    for(const row of p.diff) {
+      const label=stages.slice(1).includes(row.label)?row.label+" · Pause after this step":
+        row.key==="minimum"?"Screen · "+row.label:row.label;
+      rows.append(bar(el("strong",label),el("span",row.before+" → "+row.after)));
+    }
     return rows;
   }
   function preview(offer,back) {
@@ -59,7 +62,7 @@ window.reviewrContext=options=>{
       diff(p),el("p",p.impact),el("strong","Pause after · "+p.pauses),
       el("p",p.cost,"muted"),
       bar(action("Save settings","saveSettings",()=>send("commit",{token:offer.token},dismiss),"primary"),
-        button("Back",back,"quiet")));
+        action("Back","previewBack",back,"quiet")));
   }
   function select(label,id,entries,selected) {
     const input=el("select");
@@ -70,10 +73,11 @@ window.reviewrContext=options=>{
     row.append(input);
     return row;
   }
-  function settings(scope=1) {
+  function settings(scope=1,unsaved) {
     show("Workflow settings");
     send("settings",{},info=>{
-      const v=info.values;
+      const v=info.editable && unsaved?.version===info.version?
+        {...info.values,...unsaved.patch}:info.values;
       const fields=el("div");
       const which=select("Show settings for","settingsScope",stages.map((s,i)=>[i+1,s]),scope);
       body.append(which,fields);
@@ -106,7 +110,7 @@ window.reviewrContext=options=>{
             if(!$("minimumWords").reportValidity()) return;
             patch.minimum=$("minimumWords").valueAsNumber;
           }
-          send("preview",{version:info.version,patch},offer=>preview(offer,()=>settings(step)));
+          send("preview",{version:info.version,patch},offer=>preview(offer,()=>settings(step,{patch,version:info.version})));
         },"primary"));
         else fields.append(el("p","Read only. This run has already started."));
         actions.append(action("Ask about this step","askStep",()=>askStep(step),"quiet"));
@@ -127,14 +131,14 @@ window.reviewrContext=options=>{
   $("workflowSettings").onclick=()=>settings();
   function quick(pause) {
     show("Preview changes");
-    send("preview",{version:current().settings.version,patch:{pause}},offer=>preview(offer,()=>settings()));
+    send("preview",{version:current().settings.version,patch:{pause}},offer=>preview(offer,()=>settings(1,{patch:{pause},version:offer.proposal.version})));
   }
   function prompts(c) {
     if(c.type==="paragraph") return ["Check the figures","Suggest concise wording","Sketch an outline"];
     const choices=["How does this step work?"];
     if(!c.editable) return choices;
     if(c.step===1) choices.push(c.values.pause?"Continue after each step":"Pause after each step");
-    if(c.step===3 && c.uncoded) choices.push("Require "+(c.values.minimum===2?1:2)+" matching words");
+    if(c.step===3 && c.uncoded) choices.push(c.values.minimum===2?"Require 1 matching word":"Require 2 matching words");
     if(c.step>=2 && c.step<=4) {
       const value=c.values[stages[c.step-1].toLowerCase()];
       if(value!=="pause") choices.push("Pause after this step");
@@ -149,7 +153,12 @@ window.reviewrContext=options=>{
     send("pin",target,pin=>{
       const c=pin.context;
       const key=JSON.stringify([pin.project,c.type,c.block||c.step,c.revision,c.version,c.attempt,c.state,c.done]);
-      const draft=drafts.get(key)||{question:"",include:c.links.map(l=>l.id)};
+      const matches=t=>t.context?.type===c.type && (paragraph?t.context.block===c.block:t.context.step===c.step);
+      const isCurrent=t=>matches(t) && t.context.revision===c.revision && (paragraph ||
+        (t.context.version===c.version && t.context.attempt===c.attempt &&
+         t.context.state===c.state && t.context.done===c.done));
+      const lastSent=pin.entries.slice().reverse().find(isCurrent);
+      const draft=drafts.get(key)||{question:"",include:(lastSent?.context.links??c.links).map(l=>l.id)};
       const remember=()=>drafts.set(key,draft);
       const source=el("details");
       source.append(el("summary",c.label+" · "+(paragraph?"Document v":"Settings v")+c.revision),
@@ -180,28 +189,35 @@ window.reviewrContext=options=>{
       const history=el("details"), reply=el("div");
       reply.id="localReply";
       reply.setAttribute("aria-live","polite");
-      function result(turn,canQueue) {
+      function result(turn,latest) {
         const out=el("div",null,"local-answer");
         out.append(el("strong",turn.question),el("p",turn.answer,"context-text"));
+        if(paragraph) {
+          const used=el("details");
+          used.append(el("summary","Saved context · "+turn.context.links.length+(turn.context.links.length===1?" excerpt":" excerpts")),
+            el("p",turn.context.text,"context-text"));
+          for(const l of turn.context.links)
+            used.append(el("p",l.target+" · p. "+l.page+" · "+l.quote));
+          out.append(used);
+        }
         if(turn.proposal) out.append(diff(turn.proposal));
         if(turn.edits?.length) {
           for(const edit of turn.edits) out.append(bar(el("del",edit.before),el("ins",edit.after)));
-          if(canQueue) out.append(action("Send to Review changes","queueWording",()=>{
+          if(isCurrent(turn)) out.append(action("Send to Review changes",latest?"queueWording":"queue-"+turn.id,()=>{
             dismiss();queue(turn.id);
           },"primary"));
         }
         return out;
       }
       function display(entries) {
-        const same=entries.filter(t=>t.context?.type===c.type && (paragraph?t.context.block===c.block:t.context.step===c.step));
+        const same=entries.filter(matches);
         const last=same.pop();
-        const recent=last && last.context.revision===c.revision && (paragraph ||
-          (last.context.version===c.version && last.context.attempt===c.attempt &&
-           last.context.state===c.state && last.context.done===c.done));
+        const recent=last && isCurrent(last);
         reply.replaceChildren();
         if(recent) reply.append(result(last,true));
         else if(last) same.push(last);
         history.hidden=!same.length;
+        history.id="priorQuestions";
         history.replaceChildren(el("summary","Earlier questions ("+same.length+")"));
         for(const t of same.reverse()) history.append(el("small",t.label+" · v"+t.context.revision),result(t,false));
       }

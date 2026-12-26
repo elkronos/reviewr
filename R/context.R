@@ -31,7 +31,7 @@ paragraph_context <- function(dir,id,revision) {
   i <- writing_index(row$doc$blocks,id)
   block <- row$doc$blocks[[i]]
   list(type="paragraph",block=id,label=paste("Paragraph",i),revision=row$revision,
-       text=block$text,links=block$links)
+       text=block$text,style=block$style,links=block$links)
 }
 
 selected_context <- function(dir,pin,include) {
@@ -73,7 +73,9 @@ setting_request <- function(step,question) {
     }
   }
   if (step==3L) {
-    m <- regexec("^(?:require |use |set (?:the )?minimum matching words to |minimum matching words )([0-9]+)(?: matching words?)?$",q,perl=TRUE)
+    if (grepl("^(?:require|use) [0-9]+ matching words?$",q,perl=TRUE))
+      return(list(minimum=as.numeric(strsplit(q," ",fixed=TRUE)[[1L]][2L])))
+    m <- regexec("^(?:set (?:the )?minimum matching words to |minimum matching words )([0-9]+)$",q,perl=TRUE)
     parts <- regmatches(q,m)[[1L]]
     if (length(parts)) return(list(minimum=as.numeric(parts[2L])))
   }
@@ -86,7 +88,12 @@ wording_edits <- function(text) {
                "at the present time"="now","in spite of the fact that"="although",
                "for the purpose of"="for","with regard to"="about","is able to"="can",
                "on a daily basis"="daily","prior to"="before")
-  at <- gregexpr(paste0("(?i)\\b(?:",paste(names(phrases),collapse="|"),")\\b"),text,perl=TRUE)[[1L]]
+  # Skip quoted passages, including an unfinished quote while drafting.
+  # Apostrophes inside a word do not start or end a single-quoted passage.
+  protected <- paste0("(?:\"[^\"]*(?:\"|$)|\u201c[^\u201d]*(?:\u201d|$)|",
+    "\u00ab[^\u00bb]*(?:\u00bb|$)|(?<!\\w)['\u2018](?s:.*?)(?:['\u2019](?!\\w)|$))(*SKIP)(*F)")
+  at <- gregexpr(paste0("(*UCP)(?i)",protected,"|\\b(?:",paste(names(phrases),collapse="|"),
+                       ")\\b"),text,perl=TRUE)[[1L]]
   if (at[1L]<0) return(list())
   lapply(seq_along(at),function(i) {
     a <- at[i]-1L
@@ -102,6 +109,8 @@ paragraph_reply <- function(context,question) {
   text <- context$text
   quotes <- vapply(context$links,function(l) l$quote,"")
   if (grepl("shorten|concise|tighten|clarity|simplif|suggest|reword|rewrite",question,ignore.case=TRUE)) {
+    if (identical(context$style,"quotation"))
+      return(list(answer="This paragraph is a quotation. Check the wording against the source."))
     edits <- wording_edits(text)
     if (!length(edits)) return(list(answer=paste("No phrase matched the local wording rules.",
       "Use Suggest edits to write an alternative. I have not checked the meaning.")))
@@ -118,7 +127,7 @@ paragraph_reply <- function(context,question) {
   }
   if (grepl("check|support|evidence|number|figure|citation|source|verify|quote",question,ignore.case=TRUE)) {
     if (!length(quotes)) return(list(answer="No excerpts were included. Add one to compare the wording and figures."))
-    absent <- setdiff(writing_numbers(text),writing_numbers(paste(quotes,collapse=" ")))
+    absent <- setdiff(writing_numbers(text),excerpt_numbers(quotes))
     return(list(answer=paste(c(
       if (length(absent)) paste("Figures absent from the included excerpts:",paste(absent,collapse=", ")) else
         "I found no unmatched figures in this comparison.",
@@ -154,7 +163,7 @@ context_turn <- function(dir,pin,question,include=list()) project_lock(dir,{
     patch <- setting_request(context$step,question)
     if (!is.null(patch)) {
       proposal <- settings_preview(dir,context$version,patch)
-      reply <- list(answer="Review the proposed settings. Nothing has been saved or started.",proposal=proposal)
+      reply <- list(answer="This is a preview. Only you can save it before the run starts.",proposal=proposal)
     } else {
       reply <- list(answer=if (grepl("how|why|explain|check|summar|what|status",question,ignore.case=TRUE))
         step_reply(context) else "I can explain this step or preview a listed setting. No other controls are available.")
@@ -178,7 +187,8 @@ discussion_proposal <- function(dir,old,id) {
       !length(turn$edits)) stop("The suggestion needs its original paragraph version.")
   current <- paragraph_context(dir,pin$block,pin$revision)
   live <- selected_context(dir,current,lapply(pin$links,function(l) l$id))
-  if (!identical(pin,live) || !identical(wording_edits(pin$text),turn$edits))
+  if (!identical(pin,live) || identical(live$style,"quotation") ||
+      !identical(wording_edits(pin$text),turn$edits))
     stop("The suggestion or its evidence changed. Ask again.")
   list(block=pin$block,changes=turn$edits,reason="Simplify wording",evidence=pin$links,turn=id)
 }

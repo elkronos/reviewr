@@ -150,9 +150,10 @@ start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) pr
   if (!old$state %in% c("planned","paused","stopped","failed","interrupted"))
     stop("This review is already running or finished.")
   if (plan$schema != 2L) stop("Reopen this project to upgrade it before starting.")
-  if (!is.null(version) && !identical(file_hash(file.path(dir,"plan.json")),version))
+  if (!is.null(version) && !identical(workflow_version(plan),version))
     stop("Settings changed. Reopen the plan before starting.")
   if (old$state == "planned" && !is.null(manual)) {
+    if (file.exists(file.path(dir,"recipe.json"))) stop("Run settings are fixed.")
     if (!is.null(plan[["settings"]]) && !identical(plan$manual,manual))
       stop("Use a settings preview to change this plan.")
     plan$manual <- isTRUE(manual)
@@ -162,7 +163,7 @@ start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) pr
   attempt <- short_id()
   watch <- private_dir(file.path(dir,attempt))
   first <- min(5L,last+1L)
-  job <- list(state="dispatching",step=first,first=first,started=stamp(),attempt=attempt)
+  job <- list(state="dispatching",version=workflow_version(plan),step=first,first=first,started=stamp(),attempt=attempt)
   record_job(dir,job)
   child <- processx::process$new(file.path(R.home("bin"),"Rscript"),
     c("--vanilla", assets("worker","run.R"),dir,attempt), env=local_env(),

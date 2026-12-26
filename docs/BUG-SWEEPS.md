@@ -71,3 +71,19 @@ The owner reported a successful gate 4 walkthrough and chose an offline trial. T
 **Verification.** The [sweep cases](../tests/testthat/test-writing-sweep.R) reproduced 13 failed assertions in RV49 to RV51 on the candidate. RV52 adds migration and recovery coverage. The corrected build covers 578 assertions across 52 cases. The [browser workflow](../dev/smoke.mjs) exercises the scenarios above, checks the ZIP and verifies that rejected wording and private review notes stay outside the clean manuscript.
 
 **Limits.** Direct typing changes the working text immediately and records a version after a pause. Suggestions require an explicit decision. History keeps full snapshots. Test longer manuscripts and recovery on other platforms before release. This check covers the local editor and does not evaluate model suggestions, semantic verification, multi-user collaboration or Word interchange.
+
+## 26 December 2026 · Gate 7 · Local questions and settings
+
+**Scope.** The owner approved the offline control labels, limits, selected context and human decisions. Candidate `ffcb9fa` passed 634 assertions across 55 cases. RV53 to RV55 compare manual and conversational changes, exercise pause and resume, and verify that questions exclude private review notes. The sweep revisited the earlier reader's storage and retry cases, the gate 4 to 6 sweeps and related entries in the [error register](../../harnessr/_plan/analysis/ERROR-REGISTER.csv). Tests use disposable projects.
+
+| Risk | Reproduction and retained check |
+|---|---|
+| Two windows and interrupted starts, E01, E71 and E75 | A delayed view could pair older settings with the newest file hash. A legacy pause request could also overwrite a plan after its recipe was fixed. RV56 binds the version to the displayed values and checks that a rejected launch leaves the file intact. The browser saves a competing revision and checks that the older preview fails. |
+| Changed inputs at launch, E19, E32 and E54 | The worker could start with a plan changed since dispatch. RV57 replaces the plan just before startup. The worker now compares the loaded plan with the dispatched version before gathering a page. |
+| Misleading history and project ownership | A changed or missing displayed difference passed validation. Restoring a copy left the original identifier inside a proposal. RV58 checks the displayed values against the recorded settings and verifies both copies. An old proposal cannot authorize a save in a new project. |
+| Literal wording and numbers, E86 to E88 | Wording rules proposed edits inside direct quotations. Joining two excerpts ending and starting with 1 and 523 could produce a false match for 1523. RV59 protects quotation blocks and common quotation marks, compares numbers per excerpt and rejects ambiguous requests such as “Use 2”. |
+| Reopening a question | Reloading reselected excluded excerpts. The browser now checks the last sent selection for the same version, asks another question and queues an earlier suggestion for a separate human decision. RV60 checks the fully coded case, restricted step history and the project conversation summary. |
+
+**Verification.** [RV56 to RV59](../tests/testthat/test-context-sweep.R) produced 18 failing assertions on the candidate. The [browser test](../dev/smoke.mjs) reproduced the reselected excerpts separately. The corrected version passed 672 assertions across 60 cases, retaining all 634 prior assertions in their original cases. Full checks include the package build, local replay, backup and restore, 100-source import and browser walkthrough.
+
+**Limits.** Number matching and wording rules cannot establish source support or preserve meaning automatically. The outline is a template. Unsent questions last only in the current tab and version. The checks cover the offline build on this Mac. Provider calls, spending and editing running workflows remain disabled.

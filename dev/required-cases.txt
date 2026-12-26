@@ -53,3 +53,8 @@ RV52 test-writing-sweep.R 10
 RV53 test-context.R 22
 RV54 test-context.R 14
 RV55 test-context.R 20
+RV56 test-context-sweep.R 6
+RV57 test-context-sweep.R 3
+RV58 test-context-sweep.R 7
+RV59 test-context-sweep.R 11
+RV60 test-context-sweep.R 11

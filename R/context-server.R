@@ -31,14 +31,14 @@ context_server <- function(input,session,root,current) {
         ctx <- if (x$type=="paragraph") paragraph_context(dir,x$block,x$revision) else
           step_context(dir,x$step)
         state$pinned <- list(token=short_id(),project=current(),context=ctx)
-        reply(c(state$pinned,list(entries=read_thread(dir))))
+        reply(c(state$pinned,list(entries=target_history(read_thread(dir),ctx))))
       } else if (x$op=="ask") {
         if (is.null(state$pinned) || !identical(state$pinned$project,current()) ||
             !identical(state$pinned$token,x$token)) stop("Reopen the question.")
         turn <- context_turn(dir,state$pinned$context,x$question,x$include)
         entries <- read_thread(dir)
-        send("thread",list(project=current(),entries=entries))
-        reply(list(turn=turn,entries=entries,offer=if (!is.null(turn$proposal))
+        send("thread",list(project=current(),entries=thread_summary(entries)))
+        reply(list(entries=target_history(entries,state$pinned$context),offer=if (!is.null(turn$proposal))
           offer(turn$proposal,"conversation")))
       } else stop("Unknown context action.")
     },error=function(e) reply(list(error=conditionMessage(e))))

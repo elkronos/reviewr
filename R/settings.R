@@ -38,6 +38,23 @@ workflow_patch <- function(values,patch,uncoded) {
 
 has_uncoded <- function(plan) any(vapply(plan$papers,function(p) is.null(p[["coding"]]),logical(1)))
 
+# Compute the token from exactly the object that supplies the visible values.
+# A second disk read might already see a different window's revision.
+workflow_version <- function(plan) {
+  digest::digest(enc2utf8(as_json(plan)),algo="sha256",serialize=FALSE)
+}
+
+settings_diff <- function(current,proposed) {
+  changed <- names(current)[!vapply(names(current),function(k)
+    identical(current[[k]],proposed[[k]]),logical(1))]
+  if (!length(changed)) stop("Change at least one setting to preview it.")
+  labels <- c(pause="Pause after each step",gather="Gather",screen="Screen",extract="Extract",
+              minimum="Minimum matching words")
+  display <- function(x) if (is.logical(x)) if (x) "On" else "Off" else as.character(x)
+  lapply(changed,function(k) list(key=k,label=labels[[k]],before=display(current[[k]]),
+                                         after=display(proposed[[k]])))
+}
+
 check_settings <- function(plan) {
   log <- plan[["settings_history"]]
   if (is.null(log) && is.null(plan[["settings"]])) return(invisible(TRUE))
@@ -45,9 +62,14 @@ check_settings <- function(plan) {
   values <- workflow_defaults()
   for (i in seq_along(log)) {
     r <- log[[i]]
-    if (!identical(r$revision,i) || !identical(r$actor,"human") ||
-        !isTRUE(r$method %in% c("form","conversation"))) stop("Invalid settings history.")
-    values <- workflow_patch(values,r$changes,has_uncoded(plan))
+    if (!identical(r[["revision"]],i) || !identical(r[["actor"]],"human") ||
+        !isTRUE(r[["method"]] %in% c("form","conversation"))) stop("Invalid settings history.")
+    next_values <- workflow_patch(values,r[["changes"]],has_uncoded(plan))
+    diff <- settings_diff(values,next_values)
+    if (!identical(r[["diff"]],diff) ||
+        !identical(r[["changes"]],next_values[vapply(diff,function(row) row$key,"")]))
+      stop("Inconsistent settings history.")
+    values <- next_values
   }
   if (!identical(values,plan[["settings"]]) || !identical(plan$manual,values$pause))
     stop("The settings differ from the saved revisions.")
@@ -60,7 +82,7 @@ workflow_info <- function(dir,plan=check_plan(dir)) {
        revision=length(plan[["settings_history"]]),history=plan[["settings_history"]],
        uncoded=has_uncoded(plan),
        editable=job_status(dir)$state=="planned" && !file.exists(file.path(dir,"recipe.json")),
-       version=file_hash(file.path(dir,"plan.json")))
+       version=workflow_version(plan))
 }
 
 # Both the form and local conversation call this exact preview. Do not trust
@@ -72,14 +94,8 @@ settings_preview <- function(dir,version,patch) {
   if (!identical(version,info$version)) stop("The plan changed. Reopen settings before editing.")
   current <- info$values
   proposed <- workflow_patch(current,patch,info$uncoded)
-  changed <- names(current)[!vapply(names(current),function(k)
-    identical(current[[k]],proposed[[k]]),logical(1))]
-  if (!length(changed)) stop("Change at least one setting to preview it.")
-  labels <- c(pause="Pause after each step",gather="Gather",screen="Screen",extract="Extract",
-              minimum="Minimum matching words")
-  display <- function(x) if (is.logical(x)) if (x) "On" else "Off" else as.character(x)
-  diff <- lapply(changed,function(k) list(key=k,label=labels[[k]],before=display(current[[k]]),
-                                         after=display(proposed[[k]])))
+  diff <- settings_diff(current,proposed)
+  changed <- vapply(diff,function(row) row$key,"")
   effects <- workflow_effective(proposed)
   stages <- pause_stages()
   affected <- unname(stages[effects!=workflow_effective(current)])

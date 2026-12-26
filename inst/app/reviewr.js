@@ -280,6 +280,14 @@
       matched+(matched===1?" source checked":" sources checked"):
       matched+(matched===1?" excerpt checked":" excerpts checked");
     box.append(heading(label),el("p",desc[i-1],"lede"));
+    if (job.settings.revision && (i===1 || i===3)) {
+      const pauses=["gather","screen","extract"].filter(k=>job.settings.effective[k])
+        .map(k=>k[0].toUpperCase()+k.slice(1));
+      const saved=["Settings v"+job.settings.revision];
+      if (i===1) saved.push("Pause after "+(pauses.join(", ")||"no steps"));
+      if (job.settings.uncoded) saved.push("Minimum matching words for uncoded papers · "+job.settings.values.minimum);
+      box.append(el("p",saved.join(" · "),"muted"));
+    }
     if (job.completed < i) box.append(el("p","Waiting for this step to finish.","tag"));
     for (const p of papers) {
       const row = el("div",null,"paper");
