@@ -112,7 +112,7 @@ window.reviewrContext=options=>{
           }
           send("preview",{version:info.version,patch},offer=>preview(offer,()=>settings(step,{patch,version:info.version})));
         },"primary"));
-        else fields.append(el("p","Read only. This run has already started."));
+        else fields.append(el("p","Read only. This run’s settings are fixed."));
         actions.append(action("Ask about this step","askStep",()=>askStep(step),"quiet"));
         fields.append(actions);
       }

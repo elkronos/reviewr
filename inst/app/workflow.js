@@ -23,6 +23,7 @@ window.reviewrWorkflow = (() => {
       state=({planned:"Ready",running:job.stopping?"Stopping":"Running",paused:"Paused",
         interrupted:"Interrupted",stopped:"Stopped",failed:"Needs attention"})[job.state] || "Waiting";
     }
+    if (ready && job.lineage && k>0 && k+1<job.lineage.first) state="Reused";
     return {state,metric:ready?metrics[k]:"",note:ready?notes[k]:"",
       available:ready||current,done:ready&&job.state!=="planned"};
   }

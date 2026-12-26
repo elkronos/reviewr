@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9010
+
+* Preview a revision of the local workflow. Reuse matching steps, preserve the original and compare evidence across runs.
+* Save settings templates, revisit step discussions and keep one simulated allowance across linked runs.
+
 # reviewr 0.0.1.9009
 
 * Review Git patches for scalar R functions from Project tools. Keep the original checkout untouched and select individual changes.

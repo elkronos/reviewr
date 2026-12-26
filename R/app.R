@@ -20,6 +20,7 @@ catalogue <- function(dir) {
                      logical(1))
   list(id = p$id, question = p$question, state = status$state, step = status$step,
     attempt = if (status$state=="planned") "planned" else status$attempt,
+    lineage = p[["lineage"]][c("first","parent","reason")],
     coded = any(vapply(p$papers,function(x) !is.null(x$coding),logical(1))),
     exercise = any(vapply(p$papers,function(x) isTRUE(x$coding$exercise),logical(1))),
     restored = !is.null(p$restored_from), message = status$message, completed = 1L + sum(complete),
@@ -215,6 +216,7 @@ reviewr_app <- function(root) {
       shiny::includeCSS(assets("app", "reviewr.css")),
       shiny::includeCSS(assets("app", "writing.css")),
       shiny::includeCSS(assets("app", "context.css")),
+      shiny::includeCSS(assets("app", "runs.css")),
       shiny::includeCSS(assets("app", "patch.css"))
     ),
     shiny::includeHTML(assets("app", "workspace.html")),
@@ -227,6 +229,7 @@ reviewr_app <- function(root) {
       shiny::fileInput("codingFile", "Read a saved coding result", accept = ".json")),
     shiny::includeScript(assets("app", "controls.js")),
     shiny::includeScript(assets("app", "patch.js")),
+    shiny::includeScript(assets("app", "runs.js")),
     shiny::includeScript(assets("app", "tools.js")),
     shiny::includeScript(assets("app", "queue.js")),
     shiny::includeScript(assets("app", "reading.js")),

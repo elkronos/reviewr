@@ -87,7 +87,7 @@ recent_plans <- function(root) {
   plans <- lapply(ids, function(id) {
     tryCatch({
       x <- read_json(file.path(root, id, "plan.json"))
-      list(id = id, question = x$question, created = x$created, restored = !is.null(x$restored_from))
+      list(id = id, question = x$question, created = x$created, linked = !is.null(x[["lineage"]]), restored = !is.null(x$restored_from))
     }, error = function(e) NULL)
   })
   plans <- Filter(Negate(is.null), plans)
@@ -116,6 +116,8 @@ job_status <- function(dir) {
     return(list(state = "planned", step = 1L))
   }
   x <- read_json(path)
+  if (identical(x,list(state="planned",step=1L)) && !is.null(check_plan(dir)[["lineage"]]) &&
+      !length(list.files(dir,pattern="^[0-9a-f]{20}$"))) return(x)
   if (!valid_id(x$attempt)) stop("Invalid attempt record.")
   if (x$state == "running") {
     live <- tryCatch({

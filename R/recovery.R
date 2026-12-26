@@ -111,6 +111,7 @@ snapshot_locked <- function(dir, reason="manual") {
   copy_parts(dir,dest,setdiff(files,"reviews.sqlite3"))
   # VACUUM INTO reads a consistent transaction, including committed WAL pages.
   sqlite(dir,paste0("VACUUM INTO ",sql_text(file.path(dest,"reviews.sqlite3")),";"))
+  if (!is.null(plan[["lineage"]])) flow_budget_snapshot(dir,dest)
   meta <- list(format=1L,id=short_id(),project=plan$id,question=plan$question,created=stamp(),
                state=status$state,reason=reason,revisions=verify_database(dest,plan$id),
                hashes=part_hashes(dest,files))

@@ -24,6 +24,15 @@ In **Write**, choose **Ask about this paragraph**. Expand **Include excerpts** t
 
 These shortcuts use a small set of local rules. They cannot judge support, check reasoning, execute instructions or contact a provider. Review notes are excluded. The paragraph itself is included, so removing an excerpt leaves any text you typed or pasted in the paragraph.
 
+## Revise or compare a workflow
+
+Open a finished review and choose **Workflow runs**. Select **Revise workflow** to change the question, keep a subset of papers or adjust the offline settings. **Preview revision** shows which steps will repeat and why. You can request an earlier restart. Use **Save revision**, **Open revision** and then **Run revised steps** when ready.
+
+- A different question or minimum starts at Screen. Removing papers starts at Gather. With matching evidence, you can draft again or repeat Extract. Older runs without matching records repeat all steps. The order is fixed.
+- A revision copies the source files and citation corrections. Each run has its own decisions, notes, writing and history. **Compare** shows step counts, source passages and step discussions. **Return to parent** reopens the earlier work in the same window.
+- The simulated allowance covers all linked runs. A restored copy starts a separate history with the captured balance. No provider is contacted.
+- Under **Workflow templates**, save just the steps and settings to the local projects folder. On a new plan, use **Project tools** then **Workflow runs** to preview and save a template's settings. Templates stay outside individual project backups.
+
 ## Try it with fictional papers
 
 1. Choose **Try a sample review**. Check the proposed sources and select **Start review**. For a slower walkthrough, select **Pause after each step** and **Save settings** before starting.
@@ -171,7 +180,7 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 |---|---|---|
 | Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Multiple citations, cross-page matches and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
-| Workflow | Settings revisions, expandable steps, attempt history, stop, resume and restore | Branching diagrams and broader recovery drills |
+| Workflow | Linked revisions, templates, comparisons, selective reruns, stop, resume and restore | Branching diagrams and broader recovery drills |
 | Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown, coding replay and scoped R patch checks | Live conversation with consent and broader execution environments |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

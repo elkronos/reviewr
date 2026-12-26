@@ -220,7 +220,7 @@
       const b = button(r.question, () => {
         if (leaveProject()) { hideHistory(); send("open", {id:r.id}); }
       });
-      b.append(el("small",(r.restored?"Restored copy · ":"")+new Date(r.created).toLocaleString()));
+      b.append(el("small",(r.restored?"Restored copy · ":r.linked?"Revision "+r.id.slice(0,7)+" · ":"")+new Date(r.created).toLocaleString()));
       box.append(b);
     }
   });
@@ -298,7 +298,11 @@
       row.append(el("small",note));
       box.append(row);
     }
-    if (job.state==="planned") {
+    if (job.lineage && i===1) {
+      box.append(el("p",(job.restored?"Copy of a revision. ":"Revision of "+job.lineage.parent.slice(0,7)+". ")+
+        job.lineage.reason+" Start at "+names[job.lineage.first-1]+".","lede"));
+    }
+    if (job.state==="planned" && !job.lineage) {
       const label = el("label",null,"check");
       const check = el("input"); check.type = "checkbox"; check.id="manual"; check.checked=job.settings.values.pause;
       check.disabled=!job.settings.editable;
@@ -463,6 +467,7 @@
     $("project").hidden=false; $("welcome").hidden=true; $("title").textContent=job.question;
     $("phase").textContent=(job.restored?"Restored copy · ":"")+({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
       stopped:"Review stopped",failed:"Step needs attention",interrupted:"Run interrupted",complete:"Draft · Your review"})[job.state];
+    $("workflowRuns").hidden=!(done || job.lineage);
     workflow.render(job,i,inspect);
     const bar=$("controls");
     bar.replaceChildren();
@@ -473,7 +478,7 @@
       bar.append(el("span",planned?"No cost · "+job.papers.length+(job.papers.length===1?" source":" sources"):
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
         job.message || "Inspect the results, then continue.", "muted"),el("span","","spacer"));
-      const action=button(running?"Stop":planned?"Start review →":job.state==="paused"?"Continue →":"Resume review",()=>{
+      const action=button(running?"Stop":planned?(job.lineage?"Run revised steps →":"Start review →"):job.state==="paused"?"Continue →":"Resume review",()=>{
         action.disabled=true;selected=place.step=0;send(running?"stop":"run",{version:job.settings.version,expected:job.attempt});
       },running?"stop":"primary");
       action.disabled=!!job.stopping;

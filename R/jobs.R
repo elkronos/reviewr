@@ -23,6 +23,7 @@ check_plan <- function(dir, plan = read_json(file.path(dir, "plan.json"))) {
       stop("The source list is inconsistent.")
   }
   check_settings(plan)
+  flow_link(plan)
   plan
 }
 
@@ -62,6 +63,7 @@ verify_steps <- function(dir, plan, legacy = FALSE) {
     recipe$settings <- plan$settings
     recipe$settings_history <- plan$settings_history
   }
+  if (!is.null(plan[["lineage"]])) recipe$lineage <- plan$lineage
   if (file.exists(identity)) {
     if (!identical(read_json(identity),recipe))
       stop("The question, workflow or input list has changed. Create a new project.")
@@ -160,10 +162,12 @@ start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) pr
     write_json(file.path(dir,"plan.json"),plan)
   }
   last <- verify_steps(dir, plan, legacy=old$state=="planned")
+  pipeline <- flow_start(dir,plan,old,last)
   attempt <- short_id()
   watch <- private_dir(file.path(dir,attempt))
   first <- min(5L,last+1L)
-  job <- list(state="dispatching",version=workflow_version(plan),step=first,first=first,started=stamp(),attempt=attempt)
+  job <- list(state="dispatching",version=workflow_version(plan),pipeline=pipeline,
+              receipts=flow_receipts(dir,last),step=first,first=first,started=stamp(),attempt=attempt)
   record_job(dir,job)
   child <- processx::process$new(file.path(R.home("bin"),"Rscript"),
     c("--vanilla", assets("worker","run.R"),dir,attempt), env=local_env(),

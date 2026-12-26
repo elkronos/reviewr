@@ -175,6 +175,19 @@ main <- function() {
   if (!identical(job[["version"]],version)) stop("The plan changed before the worker started.")
   if (!identical(plan$engine, as.character(utils::packageVersion("harnessr"))))
     stop("The package version changed. Create a new plan.")
+  for (file in names(job$pipeline$runtime$worker)) {
+    path <- file.path(dirname(script),file)
+    if (!identical(digest::digest(file=path,algo="sha256"),job$pipeline$runtime$worker[[file]]))
+      stop("The workflow code changed before startup.")
+  }
+  for (file in names(job$receipts)) {
+    if (!identical(digest::digest(file=file.path(dir,file),algo="sha256"),job$receipts[[file]]))
+      stop("A checkpoint changed before startup.")
+    receipt <- read(file)
+    for (item in names(receipt))
+      if (!identical(digest::digest(file=file.path(dir,item),algo="sha256"),receipt[[item]]))
+        stop("A saved result changed before startup.")
+  }
   check_sources(plan)
   labels <- c("Plan", "Gather", "Screen", "Extract", "Draft")
   for (k in 2:5) {
@@ -199,6 +212,8 @@ main <- function() {
     names(hashes) <- c(receipt,extras)
     put(paste0("receipt-",k,".json"),hashes)
     if (!file.rename(temp,file.path(dir,receipt))) stop("Cannot finish this step.")
+    job$receipts[[paste0("receipt-",k,".json")]] <<- digest::digest(
+      file=file.path(dir,paste0("receipt-",k,".json")),algo="sha256")
     hr_progress(labels[[k]], event = "end")
     check_stop()
     if (k < 5L) {

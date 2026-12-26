@@ -55,12 +55,16 @@ window.reviewrTools = options => {
     notice("");
   }
   const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
+  const runs=window.reviewrRuns({el,action,row,show,request,content,notice,current,ready,open,dialog});
   const patchesUI=window.reviewrPatch({el,action,row,show,request,content,notice,dialog});
   function menu() {
     show("menu","Project tools",null);
     const job=current();
     if (job) content.append(el("p",job.question,"tool-question"));
-    if (job) controls.menu(job);
+    if (job) {
+      content.append(row("Workflow runs","Revise, compare or open another run. Save or use a template.","runs",()=>request("runs")));
+      controls.menu(job);
+    }
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
     if (job) content.append(row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
     content.append(row("Citation trial","Practice checking claims and findings against three fictional reports.","citationTrial",trial),
@@ -72,6 +76,12 @@ window.reviewrTools = options => {
     if (!dialog.open) dialog.showModal();
     if (pending) return;
     menu();
+  };
+  $("workflowRuns").onclick=()=>{
+    if (pending) return;
+    dialog.showModal();
+    show("runs","Workflow runs");
+    request("runs");
   };
   $("toolsDone").onclick=()=>dialog.close();
   dialog.oncancel=e=>{
@@ -256,7 +266,7 @@ window.reviewrTools = options => {
     loading(false,"");
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);
-    else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views})[message.view](message.data);
+    else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...runs})[message.view](message.data);
   });
   return {manual(index) {
     if (pending) return;
