@@ -124,7 +124,7 @@ mark{background:var(--warm);color:var(--ink)}
 <section id="one-workspace-for-evidence-writing-and-coding" class="level1">
 <h1>One workspace for evidence, writing and coding</h1>
 <p><strong>reviewr · Development plan · 26 December 2026</strong><br />
-Based on harnessr 0.9.0 at <code>f35d9e67</code>. The first local, offline workflow is in progress in reviewr 0.0.1.9000. The <a href="../README.md">prototype guide</a> lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.</p>
+Based on harnessr 0.9.0 at <code>f35d9e67</code>. The reviewr 0.0.1.9001 prototype covers the first two offline walkthroughs. The next work is project migration, recovery and a read-only coding replay. The <a href="../README.md">prototype guide</a> lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.</p>
 <details class="preview" open>
 <summary>Design example · Checking a sentence</summary>
 <div class="mock">
@@ -556,7 +556,7 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <h3>How the repositories stay compatible</h3>
 <p>Start by testing against the audited 0.9.0 build. Declare supported versions only after checks pass. Pin dependencies and version the app schema and package adapter independently. The package's <a href="../../harnessr/CONTRACT.md#L3">internal module contract</a> is a different interface.</p>
 <p>Run private compatibility tests against the minimum supported package, latest supported release and proposed upgrade. Use synthetic cases for a stopped job, repeated attempts, missing trace, unknown cost, changed PDF, saved annotations and a rejected configuration. Unsupported combinations open safely for inspection and block affected actions. Back up before upgrading, test restore and keep the last known working pair available.</p>
-<p>The local reviewr repository owns this plan and its implementation backlog. Keep the package backlog and a versioned dependency pointer in harnessr. Each cross-repository change links its matching fixture, version requirement and counterpart change. The current <a href="../../harnessr/_plan/PLAN.md">local plan</a> is excluded from Git. Source and audit links assume the two repositories are sibling folders. The historical audit files stay local to harnessr.</p>
+<p>The private reviewr repository owns this plan and its implementation backlog. Keep the package backlog and a versioned dependency pointer in harnessr. Each cross-repository change links its matching fixture, version requirement and counterpart change. The current <a href="../../harnessr/_plan/PLAN.md">local plan</a> is excluded from Git. Source and audit links assume the two repositories are sibling folders. The historical audit files stay local to harnessr.</p>
 </section>
 <a class="back" href="#contents">Contents ↑</a>
 </section>
@@ -573,17 +573,17 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 </thead>
 <tbody>
 <tr>
-<td data-label="Gate and owner">1 · reviewr · A1.01 · Offline work started</td>
+<td data-label="Gate and owner">1 · reviewr · A1.01 · Offline prototype</td>
 <td data-label="Build">A working, scripted literature review in the background. Plan, gather supplied papers, screen, extract and draft. Include one conversation, live diagram, scope, pauses, Stop and minimal saved identities.</td>
 <td data-label="Evidence needed to proceed">Run from question to one cited paragraph and save one judgment. Inspect a step, stop and recover without losing work or spending. This tests the riskiest interaction first.</td>
 </tr>
 <tr>
-<td data-label="Gate and owner">2 · App · A1.01</td>
+<td data-label="Gate and owner">2 · reviewr · A1.01 · Offline prototype</td>
 <td data-label="Build">Reusable viewer, return history and accessible step list.</td>
 <td data-label="Evidence needed to proceed">Follow a citation, switch pages, view a separate result and return to the exact text position. One window throughout.</td>
 </tr>
 <tr>
-<td data-label="Gate and owner">3 · App · A1.01</td>
+<td data-label="Gate and owner">3 · reviewr · A1.01 · Next</td>
 <td data-label="Build">Project migration, durable worker, job reconciliation, backup and restoration. Include a read-only fixture with repeated coding attempts.</td>
 <td data-label="Evidence needed to proceed">Reopen after simulated interruption with complete history, the correct attempt and no duplicate submission. Restore to a clean folder.</td>
 </tr>

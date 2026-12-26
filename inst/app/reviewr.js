@@ -13,35 +13,122 @@
     b.onclick = onClick;
     return b;
   }
-  const names = ["Plan", "Gather", "Screen", "Extract", "Draft"];
+  const names = window.reviewrWorkflow.labels;
   const verdict = {unreviewed:"Unreviewed", verified:"Verified", incorrect:"Incorrect",
     needs_investigation:"Needs investigation"};
-  let job, selected = 0, request = 0, target = null, changes = false, busy = false;
+  let job, selected = 0, request = 0, target = null, busy = false;
   let thread=[], threadOpen=false;
-  let demo = false, hasFiles = false, manual = false, form, lastButton;
+  let demo = false, hasFiles = false, manual = false, form;
   const tell = message => { $("announcement").textContent = message; };
   function send(op, data = {}) {
     $("warning").hidden = true;
     Shiny.setInputValue("command", {op, project:job?.id, ...data}, {priority:"event"});
   }
-  function canLeave() {
-    return !busy && (!changes || confirm("Leave this source and discard the unsaved note or verdict?"));
+  const reading=window.reviewrReading, workflow=window.reviewrWorkflow;
+  let place, incoming=null, restoring=false;
+  const drafts=new Map();
+  function remember() {
+    if (!job || !place || restoring || !keyReady()) return;
+    if (selected && selected!==5) {
+      place.step=selected;
+      place.stepY=scrollY;
+    } else if (target) {
+      reading.captureSource(target,form);
+    } else {
+      place.draft.y=scrollY;
+      place.draft.width=innerWidth;
+      place.draft.exclusions=!!$("excluded")?.open;
+      const active=document.activeElement;
+      if (active?.classList.contains("citation")) place.draft.focus=active.id;
+    }
+    place.discussion=threadOpen;
+    reading.defer();
   }
+  function keyReady() {
+    return job?.state==="complete" && !$("project").hidden;
+  }
+  window.addEventListener("scroll",remember,{passive:true});
+  document.addEventListener("focusin",remember);
+  document.addEventListener("selectionchange",()=>{
+    if (!keyReady() || restoring || !place) return;
+    if (target) { if (document.activeElement===form?.note) remember(); }
+    else if (!selected && window.getSelection()?.anchorNode?.parentElement?.classList.contains("claim-text"))
+      reading.captureDraft();
+  });
+  window.addEventListener("pagehide",()=>{remember();reading.write();});
   window.addEventListener("beforeunload", e => {
-    if (!changes && !busy) return;
+    if (!needsBackup() && !busy) return;
     e.preventDefault();
     e.returnValue = "";
   });
-  function closeSource() {
-    if (!canLeave()) return false;
-    changes = false;
-    target = null;
+  function resetPanel() {
     request++;
-    $("companion").hidden = true;
+    incoming=null;
+    target=null;
+    form=null;
+    $("companion").hidden=true;
     $("work").classList.remove("split");
     $("companion").replaceChildren();
-    if (lastButton?.isConnected) lastButton.focus();
+    document.querySelector(".citation[aria-current]")?.removeAttribute("aria-current");
+  }
+  function leaveProject() {
+    if (busy) return false;
+    if (needsBackup()) {
+      $("warning").textContent="Your draft is still saving. Wait for confirmation before leaving.";
+      $("warning").hidden=false;
+      return false;
+    }
+    remember();
+    reading.detach();
+    place=null;
+    drafts.clear();
+    resetPanel();
     return true;
+  }
+  function closeSource() {
+    if (busy) return;
+    const id=target?.id;
+    resetPanel();
+    place.source=null;
+    if (id) place.draft.focus="open-"+id;
+    reading.restoreDraft(place.draft.focus);
+    reading.write();
+  }
+  function returnToWork() {
+    selected=0;
+    place.step=0;
+    const src=place.source;
+    render();
+    if (src && form && target) {
+      $("companion").hidden=false;
+      $("work").classList.add("split");
+      $("open-"+target.id)?.setAttribute("aria-current","true");
+      reading.restoreSource(form,src);
+    } else if (src) {
+      const claim=job.claims.find(c=>c.id===src.id);
+      if (claim) citation(claim,src);
+    } else if (job.state==="complete") reading.restoreDraft();
+    else $("step-"+job.step)?.focus();
+    remember();
+  }
+  function inspect(i) {
+    if (busy || incoming) return;
+    if (job.state==="complete" && i===5) {
+      if (selected) returnToWork();
+      else if (target) closeSource();
+      return;
+    }
+    if (!selected && keyReady()) {
+      if (target) reading.captureSource(target,form);
+      else reading.captureDraft();
+    }
+    selected=i;
+    place.step=i;
+    $("companion").hidden=true;
+    $("work").classList.remove("split");
+    render();
+    $("document").querySelector("h2")?.focus();
+    remember();
   }
   function home() {
     job = null;
@@ -61,7 +148,7 @@
     $("history").hidden = true;
     $("recent").setAttribute("aria-expanded","false");
   }
-  $("new").onclick = () => {if (closeSource()) { hideHistory(); send("new"); }};
+  $("new").onclick = () => {if (leaveProject()) { hideHistory(); send("new"); }};
   $("recent").onclick = () => {
     if (!$("history").hidden) return hideHistory();
     send("recent");
@@ -74,8 +161,9 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
     if (!$("history").hidden) { hideHistory(); $("recent").focus(); }
-    else if (target) closeSource();
-    else if (selected) { selected = 0; render(); }
+    else if (selected) returnToWork();
+    else if (target || incoming) closeSource();
+    else if (place?.expanded) $("expand").click();
   });
   Shiny.addCustomMessageHandler("home", data => home());
   Shiny.addCustomMessageHandler("recent", data => {
@@ -84,7 +172,7 @@
     if (!data.reviews.length) box.append(el("p","Your saved reviews will appear here.","muted"));
     for (const r of data.reviews) {
       const b = button(r.question, () => {
-        if (closeSource()) { hideHistory(); send("open", {id:r.id}); }
+        if (leaveProject()) { hideHistory(); send("open", {id:r.id}); }
       });
       b.append(el("small", new Date(r.created).toLocaleString()));
       box.append(b);
@@ -114,21 +202,34 @@
   };
   $("start").onsubmit = plan;
   Shiny.addCustomMessageHandler("problem", data => {
+    if (data.op==="source") {
+      if (data.request!==request || data.project!==job?.id) return;
+      incoming=null;
+      restoring=false;
+      if (!target) place.source=null;
+      $("companion").removeAttribute("aria-busy");
+    }
+    if (data.op==="backup") {
+      const draft=drafts.get(data.id);
+      if (job?.id!==data.project || !draft) return;
+      if (target?.id===data.id && form) form.feedback.textContent="Draft save failed · Save review or copy your note";
+    }
+    if (data.op==="discard" && form && data.id===target?.id) lockForm(false);
+    if (data.op==="save" && form && data.id===target?.id && data.project===job?.id) {
+      lockForm(false);
+      form.feedback.textContent="Save failed · Retry";
+      if (data.latest && data.latest.revision!==form.revision) {
+        compare(data.latest);
+        return;
+      }
+    }
     $("warning").replaceChildren(el("span",data.message),
       button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
     $("warning").hidden = false;
     $("example").disabled = false;
     $("question").oninput();
-    busy = false;
-    if (form) form.save.disabled = form.status.disabled = form.note.disabled = false;
-    if (job && !target) render();
+    if (job && !target && data.op!=="source") render();
   });
-  function inspect(i) {
-    if (!closeSource()) return;
-    selected = i;
-    render();
-    $("document").querySelector("h2")?.focus();
-  }
   function heading(text) {
     const h = el("h2", text);
     h.tabIndex = -1;
@@ -167,11 +268,24 @@
       box.append(label);
     }
   }
-  function citation(c,b) {
-    if (!closeSource()) return;
-    lastButton=b;
-    target=c;
-    send("source",{id:c.id,page:c.page,request:++request});
+  function citation(c,src=null) {
+    if (busy || !c || !c.available) return;
+    if (!target && !src) reading.captureDraft("open-"+c.id);
+    if (target?.id===c.id && form) {
+      if (form.current!==c.page) form.load(c.page);
+      else centerQuote();
+      return;
+    }
+    incoming={claim:c,src};
+    $("companion").setAttribute("aria-busy","true");
+    send("source",{id:c.id,page:src?.page || c.page,request:++request,opening:true});
+  }
+  function badgeFor(c) {
+    const badge=$("flag-"+c.id);
+    if (!badge) return;
+    const unsaved=drafts.has(c.id);
+    badge.textContent=!c.available?"Source changed":unsaved?"Review pending":c.pending?"Draft available":verdict[c.verdict];
+    badge.className="decision "+(unsaved?"needs_investigation":c.verdict);
   }
   function displayDraft(box) {
     box.append(heading("Evidence for your review"));
@@ -183,15 +297,24 @@
     }
     job.claims.forEach((c,i)=>{
       const row=el("div",null,"claim");
-      const b=button(c.name+"  ·  p. "+c.page,()=>citation(c,b),"citation");
+      const b=button(c.name+"  ·  p. "+c.page,()=>citation(c),"citation");
+      b.disabled=!c.available;
+      b.setAttribute("aria-label","Open claim "+(i+1)+", "+c.name+", page "+c.page);
+      b.setAttribute("aria-controls","companion");
+      if (!selected && target?.id===c.id) b.setAttribute("aria-current","true");
       b.id="open-"+c.id;
       const badge=el("span",verdict[c.verdict],"decision "+c.verdict);
       badge.id="flag-"+c.id;
-      row.append(el("p","“"+c.quote+"”"),b,badge);
+      const text=el("p","“"+c.quote+"”","claim-text");
+      text.id="text-"+c.id;
+      row.append(text,b,badge);
       box.append(row);
+      badgeFor(c);
     });
     if (missing.length) {
       const details=el("details");
+      details.id="excluded";details.open=!!place.draft.exclusions;
+      details.ontoggle=()=>{if(details.isConnected) remember();};
       details.append(el("summary","Needs manual review ("+missing.length+")"));
       for (const p of missing) details.append(el("p",p.name+" · "+p.reason,"muted"));
       box.append(details);
@@ -203,26 +326,17 @@
     $("project").hidden=false; $("welcome").hidden=true; $("title").textContent=job.question;
     $("phase").textContent=({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
       stopped:"Review stopped",failed:"Step needs attention",interrupted:"Run interrupted",complete:"Draft · Your review"})[job.state];
-    const flow=$("flow");
-    flow.replaceChildren();
-    names.forEach((n,k)=>{
-      const number=k+1, b=button("",()=>inspect(number),"step");
-      b.disabled=number>job.completed && !(!done && number===job.step);
-      b.setAttribute("aria-current",number===i ? "step" : "false");
-      const complete=number<=job.completed;
-      b.append(el("span",complete && !(number===1&&planned)?"✓":number,"num"),document.createTextNode(n));
-      flow.append(b);
-    });
+    workflow.render(job,i,inspect);
     const bar=$("controls");
     bar.replaceChildren();
     if (selected && i!==(done ? 5 : job.step))
-      bar.append(button(done?"← Back to draft":"← Current step",()=>{selected=0;render();},"quiet"));
+      bar.append(button(done?(place.source?"← Back to claim "+(job.claims.findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
     if (!done) {
       bar.append(el("span",planned?"No cost · "+job.papers.length+(job.papers.length===1?" source":" sources"):
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
         job.message || "Inspect the results, then continue.", "muted"),el("span","","spacer"));
       const action=button(running?"Stop":planned?"Start review →":job.state==="paused"?"Continue →":"Resume review",()=>{
-        action.disabled=true;selected=0;send(running?"stop":"run",{manual});
+        action.disabled=true;selected=place.step=0;send(running?"stop":"run",{manual});
       },running?"stop":"primary");
       action.disabled=!!job.stopping;
       bar.append(action);
@@ -235,12 +349,27 @@
   }
   Shiny.addCustomMessageHandler("job", data => {
     if (!Array.isArray(data.claims)) data.claims=[];
-    if (job?.id!==data.id) {selected=0;manual=!!data.manual;thread=[];threadOpen=false;}
-    const noChange=JSON.stringify(job)===JSON.stringify(data);
+    const entering=job?.id!==data.id || !place;
+    const noChange=!entering && JSON.stringify(job)===JSON.stringify(data);
+    if (noChange) return;
     job=data;
-    if (!noChange && !target) {
+    if (entering) {
+      place=reading.open(job);
+      selected=place.step;
+      manual=!!job.manual;
+      thread=[];
+      threadOpen=place.discussion;
+      workflow.setup(place,reading.write);
+    }
+    if (!target) {
       render();
       tell($("phase").textContent);
+      if (entering && selected) window.scrollTo(0,place.stepY);
+      else if (entering && place.source) {
+        restoring=true;
+        citation(job.claims.find(c=>c.id===place.source.id),place.source);
+      } else if (entering && keyReady()) reading.restoreDraft();
+      else if (entering) window.scrollTo(0,0);
     }
   });
 
@@ -256,7 +385,7 @@
   function showThread(box,step) {
     const details=el("details",null,"discussion");
     details.open=threadOpen;
-    details.ontoggle=()=>{if(details.isConnected){threadOpen=details.open;fillThread();}};
+    details.ontoggle=()=>{if(details.isConnected){threadOpen=details.open;fillThread();remember();}};
     const log=el("div");log.id="conversation";log.tabIndex=0;log.setAttribute("role","log");
     log.setAttribute("aria-label","Review conversation");
     const bar=el("div",null,"bar");
@@ -323,6 +452,7 @@
       else if (atQuote && pieces.length===1) info+=" · Wording unavailable";
       caption.textContent=info;
       centerQuote();
+      remember();
     }
     mode.onclick=()=>{form.preferPDF=!form.preferPDF;refresh();};
     zoom.onclick=()=>{form.large=!form.large;refresh();};
@@ -331,73 +461,258 @@
     form.prev.disabled=data.page<=1;
     form.next.disabled=data.page>=target.count;
     form.jump.hidden=atQuote;
+    linkControls();
     refresh();
+    tell(target.name+", page "+data.page+" of "+target.count);
+  }
+
+  let serial=0;
+  function needsBackup() {
+    return [...drafts.values()].some(d=>!d.confirmed);
+  }
+  function backupSoon(c,draft) {
+    const previous=drafts.get(c.id);
+    clearTimeout(previous?.timer);
+    draft.serial=++serial;
+    draft.confirmed=false;
+    draft.timer=setTimeout(()=>{
+      if (drafts.get(c.id)!==draft) return;
+      const {revision,status,notes,resultPage,serial,recovered}=draft;
+      send("backup",{id:c.id,revision,status,notes,resultPage,serial,recovered});
+    },350);
+    drafts.set(c.id,draft);
+  }
+  Shiny.addCustomMessageHandler("backedUp",data=>{
+    if (data.project!==job?.id) return;
+    const draft=drafts.get(data.id);
+    if (!draft || data.serial!==draft.serial) return;
+    draft.confirmed=true;
+    if (!busy && form && target?.id===data.id && form.conflict.hidden)
+      form.feedback.textContent="Draft saved · Review pending";
+  });
+  function discard(own,token) {
+    if (busy || !confirm("Discard this unfinished review? Your saved decision will stay in place.")) return;
+    clearTimeout(drafts.get(target.id)?.timer);
+    lockForm(true);
+    send("discard",{id:target.id,own,recovered:token});
+  }
+  Shiny.addCustomMessageHandler("discarded",data=>{
+    if (data.project!==job?.id || data.id!==target?.id || !form) return;
+    lockForm(false);
+    if (data.own) applyReview(form.saved);
+    recoveryOptions(data.backups);
+  });
+  function recoveryOptions(rows=[]) {
+    const recovery=form.recovery;
+    recovery.replaceChildren();
+    recovery.hidden=!rows.length || drafts.has(target.id);
+    target.pending=!!rows.length;
+    badgeFor(target);
+    if (recovery.hidden) return;
+    recovery.append(el("strong","Unfinished review"),el("p","Your saved verdict stays in place until you save the review."));
+    for (const row of rows) {
+      const item=el("div",null,"draft-choice");
+      item.append(el("small",new Date(row.time).toLocaleString()+" · "+verdict[row.status]+
+        (row.resultPage?" · Result on p. "+row.resultPage:"")));
+      if (row.notes) item.append(el("p",row.notes,"stored-note"));
+      item.append(button("Restore draft",()=>{
+        if (busy || drafts.has(target.id)) return;
+        form.recovered=row.token;
+        form.revision=row.revision;
+        form.status.value=row.status;
+        form.note.value=row.notes;
+        form.resultPage=row.resultPage ?? null;
+        linkControls();
+        dirty();
+        if (form.revision!==form.saved.revision) compare(form.saved);
+        else form.note.focus();
+      }),button("Discard",()=>discard(false,row.token),"quiet"));
+      recovery.append(item);
+    }
+  }
+  function lockForm(state) {
+    busy=state;
+    for (const name of ["save","status","note","revert","link"]) form[name].disabled=state;
   }
   function dirty() {
-    changes=true;
-    form.feedback.textContent="Unsaved review";
+    form.recovery.hidden=true;
+    backupSoon(target,{revision:form.revision,status:form.status.value,notes:form.note.value,
+      resultPage:form.resultPage,recovered:form.recovered});
+    form.feedback.textContent="Saving draft…";
+    form.revert.hidden=false;
+    badgeFor(target);
+    remember();
   }
-  Shiny.addCustomMessageHandler("source", data=>{
-    if (job?.id!==data.project || target?.id!==data.id || data.request!==request) return;
+  function linkControls() {
+    const {current,resultPage,link,goResult}=form;
+    goResult.hidden=!resultPage || resultPage===current;
+    goResult.textContent=resultPage?"View result · p. "+resultPage:"";
+    link.hidden=current===target.page;
+    link.disabled=busy;
+    link.textContent=current===resultPage ? "Unlink result" :
+      resultPage ? "Use p. "+current+" instead" : "Link as result";
+  }
+  function applyReview(row) {
+    form.revision=row.revision;
+    form.status.value=row.status;
+    form.note.value=row.notes;
+    form.resultPage=row.context?.result_page ?? null;
+    form.feedback.textContent=row.revision?"Saved locally":"";
+    form.revert.hidden=true;
+    form.conflict.hidden=true;
+    form.saved=row;
+    form.recovered=null;
+    form.save.disabled=false;
+    clearTimeout(drafts.get(target.id)?.timer);
+    drafts.delete(target.id);
+    target.verdict=row.status;
+    badgeFor(target);
+    linkControls();
+    workflow.render(job,5,inspect);
+  }
+  function compare(latest) {
+    const box=form.conflict;
+    form.saved=latest;
+    form.feedback.textContent="Another window saved a change";
+    form.save.disabled=true;
+    const result=latest.context?.result_page;
+    box.replaceChildren(el("strong","Compare your draft with the saved review"),
+      el("p",verdict[latest.status]+(result?" · Result on p. "+result:" · No result link")),
+      el("p",latest.notes || "No saved notes","stored-note"),
+      button("Load saved review",()=>discard(true,form.recovered)),
+      button("Keep my edits",()=>{
+        form.revision=latest.revision;
+        form.save.disabled=false;
+        box.hidden=true;
+        dirty();
+        form.feedback.textContent="Your edits are ready to save";
+      }));
+    box.hidden=false;
+    box.focus();
+  }
+  function showSource(data,claim,src) {
+    resetPanel();
+    target=claim;
     const panel=$("companion");
-    if (!panel.hidden) {showPage(data);return;}
     panel.hidden=false;
     $("work").classList.add("split");
+    $("open-"+target.id).setAttribute("aria-current","true");
     const close=button("← Back to draft",closeSource,"quiet");
+    close.id="backToDraft";
+    const index=job.claims.indexOf(target);
+    const claimBar=el("div",null,"claim-bar");
+    const previousClaim=button("‹",()=>citation(job.claims[index-1]));
+    const nextClaim=button("Next claim ›",()=>citation(job.claims[index+1]));
+    previousClaim.id="previousClaim";
+    nextClaim.id="nextClaim";
+    previousClaim.setAttribute("aria-label","Previous claim");
+    nextClaim.setAttribute("aria-label","Next claim");
+    previousClaim.disabled=!job.claims[index-1]?.available;
+    nextClaim.disabled=!job.claims[index+1]?.available;
+    claimBar.append(previousClaim,el("span","Claim "+(index+1)+" of "+job.claims.length),nextClaim);
+    claimBar.hidden=job.claims.length<2;
+    const top=el("div",null,"source-top");
+    top.append(close,claimBar);
     const number=el("input");number.type="number";number.min=1;number.max=target.count;
-    number.setAttribute("aria-label","Page number");number.className="page-number";
-    const load=n=>send("source",{id:target.id,page:n,request:++request});
+    number.id="pageNumber";number.setAttribute("aria-label","Page number");number.className="page-number";
+    const load=n=>{
+      if (incoming || busy || n<1 || n>target.count) return;
+      panel.setAttribute("aria-busy","true");
+      send("source",{id:target.id,page:n,request:++request});
+    };
     const prev=button("‹",()=>load(form.current-1)),next=button("›",()=>load(form.current+1));
+    prev.id="prevPage";next.id="nextPage";
     prev.setAttribute("aria-label","Previous page");next.setAttribute("aria-label","Next page");
     const jump=button("Go to quote",()=>load(target.page),"quiet");
+    jump.id="goQuote";
+    const goResult=button("",()=>load(form.resultPage),"quiet");
+    goResult.id="goResult";
+    const link=button("",()=>{
+      if (busy) return;
+      form.resultPage=form.current===form.resultPage?null:form.current;
+      linkControls();
+      dirty();
+    },"quiet");
+    link.id="linkResult";
     number.onchange=()=>{
       if(number.value && number.checkValidity() && Number(number.value)!==form.current) load(Number(number.value));
       else number.value=form.current;
     };
     number.onkeydown=e=>{if(e.key==="Enter") number.blur();};
-    const nav=el("div",null,"bar");
-    nav.append(prev,number,el("span","of "+target.count,"muted"),next,jump);
+    const nav=el("div",null,"bar page-nav");
+    nav.append(prev,number,el("span","of "+target.count,"muted"),next,jump,goResult,link);
     nav.hidden=target.count===1;
     const viewport=el("div",null,"viewport");viewport.tabIndex=0;
-    const page=el("div","","page"), overlay=el("div",null,"page-art");
+    viewport.id="sourcePage";
+    viewport.onscroll=remember;
+    viewport.setAttribute("role","region");
+    viewport.setAttribute("aria-label","Source page");
+    const page=el("div","","page"),overlay=el("div",null,"page-art");
     viewport.append(overlay,page);
     const tools=el("div",null,"bar view-options"),caption=el("small");
     const mode=button("Text view",null,"quiet"),zoom=button("Enlarge",null,"quiet");
     mode.id="mode";zoom.id="zoom";
     tools.append(caption,el("span","","spacer"),zoom,mode);
     const status=el("select");status.id="verdict";
-    for(const [value,text] of Object.entries(verdict))status.append(new Option(text,value));
-    status.value=data.review.status;status.onchange=dirty;
+    for(const [value,text] of Object.entries(verdict)) status.append(new Option(text,value));
+    const draft=drafts.get(target.id);
+    status.value=draft?.status ?? data.review.status;status.onchange=dirty;
     const note=el("textarea");note.id="note";note.rows=3;note.maxLength=8000;
-    note.placeholder="What should you remember?";note.value=data.review.notes;note.oninput=dirty;
-    const feedback=el("span",data.review.revision ? "Saved" : "","muted");
+    note.placeholder="What should you remember?";
+    note.value=draft?.notes ?? data.review.notes;note.oninput=dirty;note.onscroll=remember;
+    const feedback=el("span",draft?(draft.confirmed?"Draft saved · Review pending":"Saving draft…"):data.review.revision?"Saved locally":"","muted");
     feedback.setAttribute("role","status");
+    const conflict=el("div",null,"conflict");
+    conflict.hidden=true;conflict.tabIndex=-1;
+    const recovery=el("div",null,"recovery");recovery.hidden=true;
+    const revert=button("Discard edits",()=>discard(true,form.recovered),"quiet");
+    revert.id="discard";revert.hidden=!draft;
     const save=button("Save review",()=>{
-      busy=save.disabled=status.disabled=note.disabled=true;
+      if (busy || incoming) return;
+      clearTimeout(drafts.get(target.id)?.timer);
+      lockForm(true);
       feedback.textContent="Saving…";
-      send("save",{id:target.id,notes:note.value,status:status.value,revision:form.revision});
+      send("save",{id:target.id,notes:note.value,status:status.value,revision:form.revision,
+        editLink:true,resultPage:form.resultPage,recovered:form.recovered});
     },"primary");
     save.id="save";
-    const actions=el("div",null,"bar");actions.append(save,feedback);
+    const actions=el("div",null,"bar");actions.append(save,feedback,revert);
     const vlabel=el("label","Does this passage support the draft?");vlabel.htmlFor=status.id;
     const nlabel=el("label","Notes");nlabel.htmlFor=note.id;
-    form={page,number,prev,next,jump,save,status,note,feedback,revision:data.review.revision,
-      viewport,overlay,mode,zoom,caption,preferPDF:true,large:false};
-    panel.replaceChildren(close,heading(target.name),nav,tools,viewport,vlabel,status,nlabel,note,actions);
+    form={page,number,prev,next,jump,save,status,note,feedback,revision:draft?.revision ?? data.review.revision,
+      viewport,overlay,mode,zoom,caption,preferPDF:src?.preferPDF!==false,large:src?.large===true,
+      resultPage:draft ? draft.resultPage : data.review.context?.result_page ?? null,
+      goResult,link,load,revert,conflict,recovery,recovered:draft?.recovered,saved:data.review};
+    const quote=el("p","“"+target.quote+"”","compact-quote");
+    panel.replaceChildren(top,heading(target.name),quote,nav,tools,viewport,recovery,vlabel,status,nlabel,note,actions,conflict);
     showPage(data);
-    close.focus({preventScroll:true});
-    if (matchMedia("(max-width: 800px)").matches || panel.getBoundingClientRect().top < 0)
-      panel.scrollIntoView({block:"start"});
+    recoveryOptions(data.backups);
+    if (src) reading.restoreSource(form,src);
+    else {
+      close.focus({preventScroll:true});
+      if (matchMedia("(max-width: 800px)").matches || panel.getBoundingClientRect().top<0)
+        panel.scrollIntoView({block:"start"});
+    }
+    if (draft && draft.revision!==data.review.revision) compare(data.review);
+    restoring=false;
+    remember();
+    reading.write();
+  }
+  Shiny.addCustomMessageHandler("source",data=>{
+    if (job?.id!==data.project || data.request!==request) return;
+    $("companion").removeAttribute("aria-busy");
+    if (incoming?.claim.id===data.id) {
+      showSource(data,incoming.claim,incoming.src);
+    } else if (target?.id===data.id && form) {
+      showPage(data);
+    }
   });
-  Shiny.addCustomMessageHandler("saved", data=>{
-    busy=false;
-    if (data.project!==job?.id || data.id!==target?.id) return;
-    changes=false;
-    form.save.disabled=form.status.disabled=form.note.disabled=false;
-    form.revision=data.review.revision;
+  Shiny.addCustomMessageHandler("saved",data=>{
+    if (data.project!==job?.id || data.id!==target?.id || !form) return;
+    lockForm(false);
+    applyReview(data.review);
+    recoveryOptions(data.backups);
     form.feedback.textContent=data.exported?"Saved locally":"Saved locally · export pending";
-    target.verdict=data.review.status;
-    const badge=$("flag-"+data.id);
-    badge.textContent=verdict[target.verdict];badge.className="decision "+target.verdict;
+    remember();
   });
 })();

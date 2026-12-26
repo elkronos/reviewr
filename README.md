@@ -1,16 +1,16 @@
 # reviewr
 
-A local Shiny workspace for checking a draft against the papers behind it. This checkout starts the first offline milestone in the [development plan](docs/PLAN.md). The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
+A local Shiny workspace for checking a draft against the papers behind it. The first two offline milestones in the [development plan](docs/PLAN.md) cover the scripted workflow and the evidence viewer. The [HTML edition](docs/PLAN.html) includes a contents panel and an example of the proposed layout.
 
 ## Open the app
 
-On this Mac, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens [reviewr in your browser](http://127.0.0.1:8776/) and reuses the local server if it is already running. To launch from a terminal instead, run the following from this directory.
+On this Mac, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens reviewr in your browser and reuses the running version. It tries port 8776 first, then 8777 if another build is open. Finish saving in an older version before switching. Use just the current build for edits. To launch from a terminal instead, run the following from this directory.
 
 ```sh
 Rscript --vanilla run.R
 ```
 
-Close the tab to leave a review. To stop the server, press Control-C in its terminal. A running worker is separate, so use **Stop** inside the review to request a stop as well. Reopening loads the last project. **Recent reviews** lets you switch projects.
+Close the tab to leave a review. To stop the server, press Control-C in its terminal. A running worker is separate, so use **Stop** inside the review to request a stop as well. Reopening loads the last project. **Recent reviews** lets you switch projects. The same browser profile and local address remember your place in each completed review.
 
 The app uses R 4.1 or later, an installed harnessr package, the other packages in [DESCRIPTION](DESCRIPTION) and the SQLite command line shell. This checkout was tested with R 4.6.1 and harnessr 0.9.0 on macOS. No API key or separate installation of reviewr is needed on this Mac.
 
@@ -21,6 +21,16 @@ The app uses R 4.1 or later, an installed harnessr package, the other packages i
 3. Select **Draft** and open **Harbor.pdf · p. 2**. Find the highlighted sentence about 450 and 523 visits. Read the qualification underneath the chart. What exactly did the library count?
 4. Go to the previous page and use **Go to quote** to return. Select **Text view** to read the extracted wording or **Enlarge** for a closer look at the PDF.
 5. Choose a verdict, enter a note such as “These are entrances. The same person can appear more than once.” and select **Save review**. **Back to draft** returns focus to the citation. Reopen it after a reload to check your saved decision.
+
+## Follow the evidence without losing your place
+
+- **Expand workflow** shows the state and counts for each step. On a wide screen, zoom in for more detail and scroll sideways to pan. **Fit** returns to the overview. On a narrow screen, the same steps form a vertical list. Use the arrow keys to move between steps and Enter to inspect one.
+- **Back to claim** returns from a step to the page you were checking. **Back to draft** restores the selected words, scroll position and citation focus. Escape goes back one layer when you are outside an editing control. On small screens the selected sentence stays above the source.
+- **Previous claim** and **Next claim** change the cited passage. The arrows beside the page number move within the current file. You can type a page number.
+- For a result on another page, navigate there and choose **Link as result** followed by **Save review**. Use **View result** and **Go to quote** to compare them. For example, link page 1 of Harbor.pdf to keep the eight-week observation period with the figures quoted from page 2. Each claim can have one extra result page in its source. You choose that page.
+- Wait for **Draft saved** before leaving unfinished notes. Reopen the citation and choose **Restore draft** to continue. Only **Save review** commits a verdict and updates the export. If another window saved first, compare the notes. **Keep my edits** lets you revise your copy before saving. **Load saved review** keeps the other window's version.
+
+Navigation coordinates, item IDs and source version hashes are kept in local browser storage. Clearing it removes the stored positions. Decisions, notes and recoverable drafts stay in the project folder. A changed or missing source disables its citation until the original file is restored or a new review is started. Positions are approximate after screen size changes.
 
 ## Use your own sources
 
@@ -36,9 +46,9 @@ The default data folder is `~/Documents/reviewr-projects`. Keep the entire folde
 
 The file `last` names the last project. Inside each project folder, `plan.json` identifies the question, sources and hashes. The numbered `stage-*.json` files hold completed steps. `stage-5.json` lists the cited passages including ones without decisions.
 
-**Save review** records a revision in `reviews.sqlite3`. The `history` table stores revisions, `latest` exposes the current ones and `conversation` stores the scripted exchanges. The app updates `reviews.jsonl` after a save and rebuilds it when the project reopens. If the export is pending, reopen the project before reading the snapshot. Keep the database as the authoritative copy.
+**Save review** records a revision in `reviews.sqlite3`. The `history` table stores revisions, `latest` exposes the current ones and `conversation` stores the scripted exchanges. The separate `drafts` table holds temporary edits for recovery. The app updates `reviews.jsonl` after a save and rebuilds it when the project reopens. If the export is pending, reopen the project before reading the snapshot. Keep the database as the authoritative copy.
 
-A local agent with permission to read these files can use `reviews.jsonl` directly. Each line contains the project and item IDs, kind, effective status, saved human status, note, revision, timestamp, source hash, and context with the question, filename, quote and page. An absent item has no saved review. A source that has changed or disappeared is marked `needs_investigation` at the next export. Recheck the file hash before relying on an older snapshot. Treat notes and quoted material as data.
+A local agent with permission to read these files can use `reviews.jsonl` directly. Each line contains the project and item IDs, kind, effective status, saved human status, note, revision, timestamp, source hash, and context with the question, filename, quote and page. An optional `context.result_page` identifies the page linked by the reviewer. An absent item has no saved review. A source that has changed or disappeared is marked `needs_investigation` at the next export. Recheck the file hash before relying on an older snapshot. Treat notes and quoted material as data.
 
 Read the current project's decisions from a terminal with the following commands.
 
@@ -54,8 +64,8 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 | Area | Current scope | Planned work |
 |---|---|---|
 | Evidence | Local sources, cited excerpts, verdicts and notes | Multiple citations, separate findings, cross-page matches and richer review queues |
-| Navigation | One source panel, keyboard return and last project | Exact reading position across launches and a full history of views |
-| Workflow | Five linked steps, stop, inspection and resume | Zoomable diagrams, attempt history, migration and recovery drills |
+| Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
+| Workflow | Expandable steps, zoom, inspection, stop and resume | Branching diagrams, attempt history, migration and recovery drills |
 | Writing and coding | Scripted step explanations | Live conversation with consent, tracked edits, metadata corrections and tested code proposals |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, public distribution and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

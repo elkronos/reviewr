@@ -1,7 +1,7 @@
 # One workspace for evidence, writing and coding
 
 **reviewr · Development plan · 26 December 2026**<br>
-Based on harnessr 0.9.0 at `f35d9e67`. The first local, offline workflow is in progress in reviewr 0.0.1.9000. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
+Based on harnessr 0.9.0 at `f35d9e67`. The reviewr 0.0.1.9001 prototype covers the first two offline walkthroughs. The next work is project migration, recovery and a read-only coding replay. The [prototype guide](../README.md) lists the features you can try now. The sections below describe the full intended product. Human usability testing is still ahead.
 
 ## 1. What the person sees
 
@@ -228,7 +228,7 @@ Start by testing against the audited 0.9.0 build. Declare supported versions onl
 
 Run private compatibility tests against the minimum supported package, latest supported release and proposed upgrade. Use synthetic cases for a stopped job, repeated attempts, missing trace, unknown cost, changed PDF, saved annotations and a rejected configuration. Unsupported combinations open safely for inspection and block affected actions. Back up before upgrading, test restore and keep the last known working pair available.
 
-The local reviewr repository owns this plan and its implementation backlog. Keep the package backlog and a versioned dependency pointer in harnessr. Each cross-repository change links its matching fixture, version requirement and counterpart change. The current [local plan](../../harnessr/_plan/PLAN.md) is excluded from Git. Source and audit links assume the two repositories are sibling folders. The historical audit files stay local to harnessr.
+The private reviewr repository owns this plan and its implementation backlog. Keep the package backlog and a versioned dependency pointer in harnessr. Each cross-repository change links its matching fixture, version requirement and counterpart change. The current [local plan](../../harnessr/_plan/PLAN.md) is excluded from Git. Source and audit links assume the two repositories are sibling folders. The historical audit files stay local to harnessr.
 
 ## 9. Delivery sequence and acceptance
 
@@ -236,9 +236,9 @@ The master plan records the earlier [agreed order](../../harnessr/_plan/discussi
 
 | Gate and owner | Build | Evidence needed to proceed |
 |---|---|---|
-| 1 · reviewr · A1.01 · Offline work started | A working, scripted literature review in the background. Plan, gather supplied papers, screen, extract and draft. Include one conversation, live diagram, scope, pauses, Stop and minimal saved identities. | Run from question to one cited paragraph and save one judgment. Inspect a step, stop and recover without losing work or spending. This tests the riskiest interaction first. |
-| 2 · App · A1.01 | Reusable viewer, return history and accessible step list. | Follow a citation, switch pages, view a separate result and return to the exact text position. One window throughout. |
-| 3 · App · A1.01 | Project migration, durable worker, job reconciliation, backup and restoration. Include a read-only fixture with repeated coding attempts. | Reopen after simulated interruption with complete history, the correct attempt and no duplicate submission. Restore to a clean folder. |
+| 1 · reviewr · A1.01 · Offline prototype | A working, scripted literature review in the background. Plan, gather supplied papers, screen, extract and draft. Include one conversation, live diagram, scope, pauses, Stop and minimal saved identities. | Run from question to one cited paragraph and save one judgment. Inspect a step, stop and recover without losing work or spending. This tests the riskiest interaction first. |
+| 2 · reviewr · A1.01 · Offline prototype | Reusable viewer, return history and accessible step list. | Follow a citation, switch pages, view a separate result and return to the exact text position. One window throughout. |
+| 3 · reviewr · A1.01 · Next | Project migration, durable worker, job reconciliation, backup and restoration. Include a read-only fixture with repeated coding attempts. | Reopen after simulated interruption with complete history, the correct attempt and no duplicate submission. Restore to a clean folder. |
 | 4 · App · A1.01 | Full review controls, metadata corrections, exports, provider controls and budgets. | Confirm offline that an independent reader can recover decisions. Test stale saves and cost recovery. Owner completes the scripted walkthrough before any live trial. |
 | 5 · Owner and app · A1.02 | One separately approved, bounded review using supplied papers. | Trace any sampled claim unaided. Include a correctly located quote that fails to support the sentence. Review exclusions, uncertainty, omissions, cost, errors, time and friction. Correct critical issues before proceeding. |
 | 6 · App · A1.03 | Structured editor, always-on tracking, evidence links and proposal history. | Move a citation, accept part of a suggestion, reject another, resolve an overlapping edit and reopen with links and decisions intact. |

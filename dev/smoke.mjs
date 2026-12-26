@@ -51,6 +51,11 @@ async function until(expr){
   for(let i=0;i<140;i++){if(await js(expr))return;await wait(100);}
   throw new Error("Timed out waiting for "+expr);
 }
+async function reload(){
+  const prev=await js("performance.timeOrigin");
+  await call("Page.reload");
+  await until("performance.timeOrigin!=="+prev+" && document.readyState==='complete' && window.Shiny?.shinyapp?.isConnected()");
+}
 async function click(selector){
   await until("document.querySelector("+JSON.stringify(selector)+")?.disabled===false");
   await js("document.querySelector("+JSON.stringify(selector)+").click()");
@@ -88,18 +93,74 @@ try{
     await until('!document.querySelector("#controls .primary:disabled")');
   }
   await until('document.querySelectorAll(".citation").length===2');
+  // This text selection must survive a change of layout, a source and a step.
+  await click("#expand");
+  await until('document.querySelector("#flow").classList.contains("expanded")');
+  await screenshot("workflow");
+  assert.match(await js('document.querySelector("#step-3").getAttribute("aria-label")'),/2 of 3/);
+  await click("#larger");await click("#fit");
+  await js('document.querySelector("#step-2").focus()');
+  await call("Input.dispatchKeyEvent",{type:"keyDown",key:"ArrowRight",code:"ArrowRight"});
+  assert.equal(await js('document.activeElement.id'),"step-3");
+  await click("#expand");
+  await js('const para=document.getElementById("text-claim-1").firstChild;window.getSelection().setBaseAndExtent(para,1,para,23);window.scrollTo(0,76)');
+  const selectedText=await js("String(window.getSelection())");
+  const draftY=await js("scrollY");
+  assert(selectedText.length===22 && draftY>0);
   await click(".citation");
   await until('document.querySelector("mark")');
   assert.match(await js('document.querySelector("mark").textContent'),/450 to 523/);
   await until('document.querySelector(".page-art img")?.naturalWidth>0 && document.querySelectorAll(".pdf-hit").length>5');
   await screenshot("quote");
+  await click("#prevPage");
+  await until('document.querySelector("#pageNumber")?.value==="1"');
+  await click("#linkResult");
+  assert.equal(await js('document.querySelector("#linkResult").textContent'),"Unlink result");
+  await click("#goQuote");
+  await until('document.querySelector("#pageNumber")?.value==="2"');
+  await click("#goResult");
+  await until('document.querySelector("#pageNumber")?.value==="1"');
+  await click("#zoom");
+  await js('document.querySelector("#sourcePage").scrollTo(96,143)');
+  await wait(120);
+  await click("#step-3");
+  await until('document.querySelector("#companion").hidden && document.querySelector("#controls .quiet").textContent.includes("claim 1")');
+  await click("#controls .quiet");
+  await until('!document.querySelector("#companion").hidden && document.querySelector("#pageNumber").value==="1"');
+  assert.deepEqual(await js('[document.querySelector("#sourcePage").scrollLeft,document.querySelector("#sourcePage").scrollTop]'),[96,143]);
+  await click("#nextClaim");await until('document.querySelector("#companion h2").textContent==="Maple.txt"');
+  assert.equal(await js('document.querySelector("#note").value'),"");
+  await click("#previousClaim");
+  await until('document.querySelector("#companion h2").textContent==="Harbor.pdf" && !document.querySelector("#goResult").hidden');
+  await click("#goResult");await until('document.querySelector("#pageNumber").value==="1"');
+  await click("#zoom");
+  await js('document.querySelector("#sourcePage").scrollTo(96,143)');
   await js('document.querySelector("#verdict").value="verified";document.querySelector("#note").value="A note, line 1\\nLine 2 <literal>";document.querySelector("#note").dispatchEvent(new Event("input"))');
   await click("#save");await until('document.querySelector("#flag-claim-1").textContent==="Verified"');
-  await call("Page.reload");
+  await reload();
   await until('document.querySelector("#flag-claim-1")?.textContent==="Verified"');
   await until('document.querySelector("#conversation")?.textContent.includes("3 files")');
+  await until('document.querySelector("#note")?.value.includes("<literal>")');
+  assert.deepEqual(await js('[document.querySelector("#pageNumber").value,document.querySelector("#sourcePage").scrollLeft,document.querySelector("#sourcePage").scrollTop,document.querySelector("#zoom").textContent]'),["1",96,143,"Fit page"]);
+  assert.equal(await js('document.querySelector("#linkResult").textContent'),"Unlink result");
+  await click("#goQuote");
+  await until('document.querySelector("#pageNumber").value==="2"');
+  await click("#zoom");
+  await click("#backToDraft");
+  assert.equal(await js('document.activeElement.id'),"open-claim-1");
+  assert.equal(await js("String(window.getSelection())"),selectedText);
+  assert.equal(await js("scrollY"),draftY);
   await click(".citation");await until('document.querySelector("#note")?.value.includes("<literal>")');
+  await js('document.querySelector("#note").value="Pending local note";document.querySelector("#note").dispatchEvent(new Event("input"))');
+  await click("#nextClaim");
+  await until('document.querySelector("#companion h2").textContent==="Maple.txt"');
+  assert.equal(await js('document.querySelector("#note").value'),"");
+  await click("#previousClaim");await until('document.querySelector("#note")?.value==="Pending local note"');
+  await js('document.querySelector("#note").value="A note, line 1\\nLine 2 <literal>";document.querySelector("#note").dispatchEvent(new Event("input"))');
+  await click("#save");
+  await until('document.querySelector("#flag-claim-1").textContent==="Verified"');
   await resize(390);await screenshot("mobile");
+  assert(await js('document.querySelector(".compact-quote").offsetHeight>0'));
   await click("#companion .quiet");
   assert(await js('document.querySelector("#companion").hidden && document.activeElement.id==="open-claim-1"'));
   await click("#flow button:nth-child(3)");await until('document.querySelector("#document h2").textContent.includes("2 of 3")');
@@ -107,7 +168,52 @@ try{
   assert(await js('document.querySelectorAll(".citation").length===2'));
   const folder=join(root,readdirSync(root).find(x=>/^[0-9a-f]{20}$/.test(x)));
   const row=JSON.parse(readFileSync(join(folder,"reviews.jsonl"),"utf8"));
+  assert.equal(row.context.result_page,1);assert.equal(row.context.page,2);
   assert.equal(row.status,"verified");assert.equal(row.notes,"A note, line 1\nLine 2 <literal>");
+  // Edits backed up in SQLite must not become human decisions during recovery.
+  await click(".citation");
+  await until('document.querySelector("#note")?.value.includes("<literal>")');
+  await js('document.querySelector("#note").value="Unfinished note";document.querySelector("#note").dispatchEvent(new Event("input"))');
+  await until('document.querySelector("#companion [role=status]")?.textContent.includes("Draft saved")');
+  assert(!readFileSync(join(folder,"reviews.jsonl"),"utf8").includes("Unfinished note"));
+  assert(!await js('JSON.stringify(localStorage).includes("Unfinished note")'));
+  await reload();
+  await until('document.querySelector(".recovery .stored-note")?.textContent==="Unfinished note"');
+  assert.notEqual(await js('document.querySelector("#note").value'),"Unfinished note");
+  await click(".recovery button");
+  await until('document.querySelector("#note").value==="Unfinished note"');
+  await click("#save");await until('document.querySelector("#flag-claim-1").textContent==="Verified"');
+  assert.equal(JSON.parse(readFileSync(join(folder,"reviews.jsonl"),"utf8")).notes,"Unfinished note");
+  // Another window updates this review. A stale save must bring up both copies.
+  const first=sessionId;
+  sessionId=undefined;
+  const other=await call("Target.createTarget",{url:"about:blank"});
+  sessionId=(await call("Target.attachToTarget",{targetId:other.targetId,flatten:true})).sessionId;
+  await call("Runtime.enable");await call("Page.enable");await call("Page.navigate",{url});
+  await until('document.querySelector("#note")?.value==="Unfinished note"');
+  await js('document.querySelector("#note").value="Second window";document.querySelector("#note").dispatchEvent(new Event("input"))');
+  await click("#save");
+  await until('document.querySelector("#flag-claim-1").textContent==="Verified"');
+  sessionId=undefined;
+  await call("Target.closeTarget",{targetId:other.targetId});
+  sessionId=first;
+  await js('document.querySelector("#note").value="My original window";document.querySelector("#note").dispatchEvent(new Event("input"))');
+  await click("#save");
+  await until('document.querySelector(".conflict .stored-note")?.textContent==="Second window"');
+  assert.equal(await js('document.querySelector("#note").value'),"My original window");
+  assert.equal(JSON.parse(readFileSync(join(folder,"reviews.jsonl"),"utf8")).notes,"Second window");
+  await click(".conflict button:last-child");await click("#save");
+  await until('document.querySelector("#flag-claim-1").textContent==="Verified"');
+  assert.equal(JSON.parse(readFileSync(join(folder,"reviews.jsonl"),"utf8")).notes,"My original window");
+  await click("#step-3");
+  await until('document.querySelector("#controls .quiet")?.textContent.includes("claim 1")');
+  await wait(170);
+  await reload();
+  await until('document.querySelector("#step-3")?.getAttribute("aria-current")==="step"');
+  await js('document.getElementById("step-3").focus()');
+  await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape"});
+  await until('document.querySelector("#note")?.value==="My original window" && !document.querySelector("#companion").hidden');
+  assert.equal(await js('document.querySelectorAll("#companion").length'),1);
   await click("#new");await until('!document.querySelector("#welcome").hidden');
   // Test a separate two-page PDF and a citation pointing to page two.
   const pdf=join(tmp,"paper.pdf");
@@ -140,8 +246,9 @@ try{
   await until('document.querySelector(".page")?.textContent.includes("Footnotes") && !document.querySelector(".pdf-hit")');
   await click('button[aria-label="Next page"]');
   await until('document.querySelector(".pdf-hit")');
-  await resize(320);await resize(1050);
+  await resize(320);await click("#expand");await resize(320);await js('document.getElementById("flow").scrollIntoView()');await screenshot("list");await click("#expand");await resize(1050);
   assert.deepEqual(errors,[]);
+  console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");
 } catch(err){
   console.error(errors);

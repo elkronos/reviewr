@@ -31,10 +31,19 @@
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
     <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
   </div>
-  <section id="project" hidden>
-    <p class="eyebrow" id="phase">Review plan</p>
+  <section id="project" data-reviewr-build="0.0.1.9001" hidden>
+    <div class="bar phase-line">
+      <p class="eyebrow" id="phase">Review plan</p>
+      <span class="spacer"></span>
+      <button id="expand" class="quiet" aria-expanded="false" aria-controls="flow">Expand workflow</button>
+    </div>
     <h1 id="title"></h1>
     <nav id="flow" aria-label="Review steps"></nav>
+    <div id="flowTools" hidden role="group" aria-label="Workflow zoom">
+      <button id="smaller" aria-label="Zoom out">−</button>
+      <button id="fit">Fit</button>
+      <button id="larger" aria-label="Zoom in">+</button>
+    </div>
     <div id="controls" class="bar"></div>
     <div id="work">
       <article id="document"></article>

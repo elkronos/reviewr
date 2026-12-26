@@ -28,7 +28,9 @@ fi
 } >"$out/versions.txt"
 
 bash -n "Open reviewr.command"
-node --check inst/app/reviewr.js
+for file in inst/app/*.js; do node --check "$file"; done
+release=$(awk '/^Version: / {print $2}' DESCRIPTION)
+grep -Fq "data-reviewr-build=\"$release\"" inst/app/workspace.html
 node --check dev/smoke.mjs
 (
   cd "$out"

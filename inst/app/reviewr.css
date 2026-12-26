@@ -115,3 +115,55 @@ mark{background:#f7e3a5;color:#282c20}
 #conversation{max-height:260px;overflow:auto;padding:14px;background:var(--soft);border-radius:10px;margin:12px 0;font-size:14px}
 #conversation p{margin:4px 0 16px}
 #conversation p:last-child{margin-bottom:0}
+
+/* The overview expands in place. Small screens use a vertical step list. */
+.phase-line {margin-bottom:8px}
+.phase-line .eyebrow {margin:0}
+#expand {padding:6px 8px;font-size:13px}
+.stage-state,.stage-metric,.stage-detail {display:none}
+.step[aria-disabled=true] {color:var(--sub);cursor:default}
+#flow.expanded {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px;padding:6px;align-items:stretch;overflow:auto;margin:20px -6px 12px}
+#flow.expanded.closer {grid-template-columns:repeat(5,minmax(var(--node-width),1fr))}
+.expanded .step {position:relative;display:grid;grid-template-columns:auto 1fr;gap:5px 7px;text-align:left;background:var(--paper);border:1px solid var(--edge);padding:14px;white-space:normal;align-content:start}
+.expanded .step+.step:before {position:absolute;display:block;top:50%;left:-16px;margin:0;width:15px}
+.expanded .step[aria-current=step] {border-color:var(--green);background:var(--mint)}
+.expanded .step-name {font-size:16px;font-weight:620}
+.expanded .stage-state,.expanded .stage-metric,.expanded.closer .stage-detail {display:block;grid-column:1/-1;color:var(--sub);font-weight:400;font-size:13px}
+.expanded .stage-state {font-weight:550;color:var(--green);margin-top:6px}
+#flowTools {display:flex;justify-content:flex-end;gap:6px;margin-bottom:16px}
+#flowTools button {padding:6px 10px}
+.citation[aria-current=true] {border-color:var(--green)}
+.source-top,.claim-bar {display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.source-top {justify-content:space-between;margin:-6px 0 14px}
+.source-top .quiet {padding:7px 0}
+.claim-bar {font-size:12px;color:var(--sub)}
+.claim-bar button {padding:6px 9px;font-size:13px}
+#companion .page-nav {gap:6px;margin-bottom:6px}
+.page-nav button {padding:7px 10px}
+.page-nav .quiet {font-size:13px;padding:6px}
+.compact-quote {display:none}
+#companion[aria-busy=true] .viewport {opacity:.6}
+.recovery {margin:14px 0;background:var(--soft);padding:14px;border-radius:10px;font-size:14px}
+.recovery p,.recovery button {margin:6px 0}
+.draft-choice {border-top:1px solid var(--edge);padding-top:8px}
+.conflict {background:#fff5db;padding:14px;border-radius:10px;font-size:14px}
+.conflict p {margin:9px 0}
+.conflict button {margin:6px 6px 0 0}
+.stored-note {white-space:pre-wrap;max-height:200px;overflow:auto}
+@media(max-width:950px){
+  #flow.expanded,#flow.expanded.closer {grid-template-columns:minmax(0,1fr);gap:10px}
+  .expanded .step {grid-template-columns:27px 1fr auto;align-items:center;gap:3px 9px;padding:9px 12px}
+  .expanded .stage-state {grid-column:3;grid-row:1;margin:0}
+  .expanded .stage-metric,.expanded.closer .stage-detail {grid-column:2/-1}
+  .expanded .step+.step:before {top:-11px;left:25px;width:1px;height:10px}
+  #flowTools {display:none}
+}
+@media(max-width:800px){
+  #work.split #document {display:none}
+  .compact-quote {display:block;font:16px/1.4 Georgia,serif;margin:12px 0;padding:6px 12px;border-left:3px solid #a4bfac;max-height:130px;overflow:auto}
+  #companion {padding:18px}
+  .phase-line {gap:2px}
+}
+@media(pointer:coarse){
+  .claim-bar button,.page-nav button,#expand,.step,.view-options button {min-height:44px}
+}
