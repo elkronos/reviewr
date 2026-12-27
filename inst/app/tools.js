@@ -25,7 +25,7 @@ window.reviewrTools = options => {
     b.append(body,el("span","›","tool-arrow"));
     return b;
   }
-  let pending=false,view="",shortcut="";
+  let pending=false,discardReply=false,view="",shortcut="";
   function notice(text,error=false) {
     msg.textContent=text;
     msg.hidden=!text;
@@ -88,8 +88,11 @@ window.reviewrTools = options => {
   }
   $("tools").onclick=()=>{
     if (!dialog.open) dialog.showModal();
-    if (pending) return;
+    // Closing a reader does not cancel its server request. Keep the new
+    // menu inert until that reply arrives, then discard the old view.
+    discardReply=pending;
     menu();
+    if(pending) notice("Finishing the previous request…");
   };
   $("workflowRuns").onclick=()=>{
     if (pending) return;
@@ -298,6 +301,7 @@ window.reviewrTools = options => {
   });
   Shiny.addCustomMessageHandler("utility",message=>{
     loading(false,"");
+    if(discardReply) {discardReply=false;return;}
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);
     else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...library.views,...runs})[message.view](message.data);

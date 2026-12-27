@@ -404,3 +404,16 @@ The first paired run at `0604774` stopped in the recovered window exercise on bo
 ### Gate 17 follow-up · Keep the Mac awake during paired checks
 
 The run at `1c0823a` passed both package suites. The Mac entered idle sleep and both import workers exceeded their deadlines. The release runner withheld its receipt. Bind the system's idle-sleep hold to the runner PID and verify it ends on exit. This leaves the test limits, display settings and failure criteria unchanged. Keep the lid open. Repeat both configurations from a clean commit.
+
+## 27 December 2026 · Gate 14 follow-up · Compare cited passages
+
+The baseline at `551e649` has 192 cases and 1,771 assertions. Its writing check found 523 in Harbor and 320 in Maple without flagging that the numbers came from separate reports. The first comparison build was `7742e0e`. The sweep revisited RV100 to RV107, RV130 to RV135, RV139, RV141, RV160 to RV165, the earlier reader's eight storage tests and local register entries E01, E19, E25, E32, E54, E61 and E86 to E88. The sweep used fictional reports and stayed offline.
+
+| Reproduction | Permanent check |
+| --- | --- |
+| A number from another paragraph or a typed extraction could be mistaken for page text. | [RV193 to RV196](../tests/testthat/test-passage-comparison.R) check the selected Unicode range, individual pages, signs, units, direction, quotes and the exported JSON. A cursor has no selected words. Check the draft, decision and private note after export. |
+| The first build joined 17 at the end of one page with kg on the next. It also combined 81 and 234 into one figure. Four RV197 assertions failed. | Check figures and directions within individual pages for the citation and the paragraph. Keep a verified cross-page quotation intact. |
+| Closing a page request and opening Project tools before the reply showed Harbor.pdf over the new menu. | The [browser exercise](../dev/check-comparison.mjs) issues both commands before a reply can arrive. Discard the previous view. Check PDF and text jumps, return focus, scrolling at 360 pixels, the selected words and the tools menu. |
+| A repeated phrase could select the wrong occurrence. A changed source, bibliographic correction or later edit could leave the earlier comparison open. | RV194, RV195, RV198 and RV199 exercise the chosen occurrence, a changed file of the same size and date, the latest label, revision conflicts and missing originals. Refuse stale jumps. Never substitute another passage. |
+
+The [paired check](RELEASE.md#build-and-verify-the-bundle) requires 199 cases and 1,845 assertions on each harnessr version, including 74 new assertions. Require the passage walkthrough in both browser logs. Keep the final commit, case comparison, captures, package logs and verification results with the private build. These checks cannot establish semantic support or replace a reader's judgment. Human sessions, a clean Mac and live assistance remain open.

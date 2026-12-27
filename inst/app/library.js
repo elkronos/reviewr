@@ -13,6 +13,12 @@ window.reviewrLibrary=options=>{
   const pageLabel=l=>"p. "+l.spans.map(s=>s.page).join(", ");
   const bar=(...nodes)=>{const b=el("div",null,"bar lib-bar");b.append(...nodes);return b;};
   const hint=t=>el("p",t,"hint");
+  dialog.addEventListener("close",()=>{
+    if(dialog.open || !selectCitation) return;
+    reader=selectCitation=null;
+    content.replaceChildren();
+    $("toolsBack").onclick=null;
+  });
   function input(id,title,value="",limit=500,parent=content) {
     const box=el("div",null,"editor-field");
     const lab=el("label",title);
@@ -304,6 +310,8 @@ window.reviewrLibrary=options=>{
     else left.append(el("p","Linked at the cursor. Move this citation to a selection to check the wording."));
     if(view.recheck) left.append(el("p","The cited text changed. Check the selection.","writing-warning"));
     if(view.split) left.append(el("p","The numbers appear in separate passages. Check what each one measures.","writing-warning"));
+    if(view.passages.some(p=>p.issues?.some(issue=>issue.type==="Causality")))
+      left.append(el("p","Check whether the study design supports causal wording.","writing-warning"));
     left.append(action(view.selected?"Select in manuscript":"Go to cursor","compareSelect",()=>{
       dialog.close();selectCitation();
     }),hint("Read the surrounding text before deciding what the evidence supports."));

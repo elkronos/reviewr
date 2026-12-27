@@ -45,13 +45,17 @@ comparison_view <- function(dir,x) {
   extra <- library_checked_links(dir,Filter(function(l) identical(l$target,link$target),links))
   text <- writing_span(b$text,link)$before
   view <- passage_comparison(text,link,valid,extra,TRUE)
-  labels <- reference_list(dir)
+  # Reading one citation should not hash every unrelated paper in the review.
+  refs <- latest_references(dir)
+  papers <- check_plan(dir)$papers
+  names(extra) <- vapply(extra,function(l) l$id,"")
   view$passages <- lapply(view$passages,function(p) {
     original <- p$kind=="original"
-    l <- if (!original) extra[[writing_index(extra,p$id)]]
-    ref <- labels[[if (original) item$index else l$source]]
-    p$label <- ref$label
-    p$file <- ref$file
+    l <- if (!original) extra[[p$id]]
+    index <- if (original) item$index else l$source
+    ref <- refs[[as.character(index)]]
+    p$file <- papers[[index]]$name
+    p$label <- if (is.null(ref)) p$file else citation_label(ref$fields,p$file)
     p$pages <- if (original) list(link$page) else lapply(l$spans,function(s) s$page)
     p
   })

@@ -37,7 +37,7 @@ writing_direction <- function(x) {
   if (sum(matches)==1L) names(patterns)[matches]
 }
 
-passage_checks <- function(text,quotes) {
+passage_checks <- function(text,quotes,passages=quotes) {
   issues <- list()
   add <- function(type,msg) issues[[length(issues)+1L]] <<- list(type=type,message=msg)
   if (!length(quotes) || !nzchar(trimws(text))) return(issues)
@@ -45,7 +45,9 @@ passage_checks <- function(text,quotes) {
     if (!any(grepl(substr(q,2,nchar(q)-1L),quotes,fixed=TRUE)))
       add("Quote","A quotation differs from the linked excerpts.")
   }
-  nums <- excerpt_numbers(quotes)
+  # A quotation can continue across pages. Read figures and direction
+  # separately so the next page cannot supply a unit, digits or a sign.
+  nums <- excerpt_numbers(passages)
   magnitude <- function(x) sub("[^0-9.,]+$","",sub("^[-+]","",x))
   for (n in setdiff(writing_numbers(text),nums)) {
     matches <- nums[magnitude(nums)==magnitude(n)]
@@ -54,7 +56,7 @@ passage_checks <- function(text,quotes) {
     add(type,paste("Check",n,"against the cited wording."))
   }
   direction <- writing_direction(text)
-  for (q in unique(quotes)) {
+  for (q in unique(passages)) {
     other <- writing_direction(q)
     if (!is.null(direction) && !is.null(other) && !identical(direction,other)) {
       add("Possible contradiction",paste("The text suggests",direction,

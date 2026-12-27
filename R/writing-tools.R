@@ -36,7 +36,7 @@ writing_checks <- function(dir,row,offers=FALSE) {
     }
     if (b$style %in% c("heading","subheading") && !length(b$links)) next
     if (!length(b$links) && nzchar(trimws(b$text))) flag("Citation","No linked evidence.")
-    quotes <- character()
+    quotes <- passages <- character()
     covered <- character()
     for (link in b$links) {
       item <- items[[link$target]]
@@ -46,12 +46,15 @@ writing_checks <- function(dir,row,offers=FALSE) {
       extra <- Filter(function(l) identical(l$target,link$target),support)
       if (valid) {
         writing_source(dir,link)
-        linked_quotes <- item$quote
+        linked_quotes <- linked_pages <- item$quote
         for (l in extra) {
-          if (l$current) linked_quotes <- c(linked_quotes,l$quote)
-          else flag("Source","A linked passage or result has changed. Recheck its source.")
+          if (l$current) {
+            linked_quotes <- c(linked_quotes,l$quote)
+            linked_pages <- c(linked_pages,vapply(l$spans,function(s) s$text,""))
+          } else flag("Source","A linked passage or result has changed. Recheck its source.")
         }
         quotes <- c(quotes,linked_quotes)
+        passages <- c(passages,linked_pages)
         if (item$verdict!="verified" || item$pending)
           flag("Review",paste(item$label,gsub("_"," ",item$verdict),if (item$pending) "with draft" else ""))
       } else flag("Source","A cited source or excerpt is unavailable or changed.")
@@ -61,7 +64,7 @@ writing_checks <- function(dir,row,offers=FALSE) {
         flag("Split figures",paste0(item$label,". The numbers appear in separate passages. Compare their context."))
       if (valid && link$to>link$from) {
         available <- offers
-        for (issue in passage_checks(span$before,linked_quotes)) {
+        for (issue in passage_checks(span$before,linked_quotes,linked_pages)) {
           offer <- NULL
           if (offers && identical(span$before,b$text)) covered <- c(covered,issue$message)
           if (available && issue$type=="Number" && editorial_possible(b,link,extra)) {
@@ -84,7 +87,7 @@ writing_checks <- function(dir,row,offers=FALSE) {
     if (!length(quotes)) next
     # A citation covering the whole paragraph already showed this warning.
     # Keep the complete set of checks for the machine-readable export.
-    for (issue in passage_checks(b$text,quotes)) {
+    for (issue in passage_checks(b$text,quotes,passages)) {
       if (!issue$message %in% covered) flag(issue$type,issue$message)
     }
   }

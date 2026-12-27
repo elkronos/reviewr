@@ -448,12 +448,12 @@ window.reviewrWriting = options => {
         const list=el("div");
         for(const ref of data.links) {
           const b=block(ref.block),l=b.links.find(x=>x.id===ref.id);
-          const name="¶ "+(doc().blocks.indexOf(b)+1)+" · "+ref.label+" · p. "+ref.page;
+          const name="¶ "+(doc().blocks.indexOf(b)+1)+" · "+ref.label+" · p. "+ref.page+" · "+ref.target.split("-")[0];
           const btn=action("Compare passages",null,()=>compare(b,l),"check-link compare-link");
-          const words=Array.from(b.text).slice(l.from,l.to).join("");
+          const words=Array.from(b.text).slice(l.from,l.to);
           btn.append(el("small",name+" · "+ref.comparison.passages.length+" "+
             (ref.comparison.passages.length===1?"passage":"passages")),
-            el("span",words.length>88?words.slice(0,85)+"…":words||"Linked at the cursor"));
+            el("span",words.length>88?words.slice(0,85).join("")+"…":words.join("")||"Linked at the cursor"));
           list.append(btn);
         }
         if(data.links.length>2) {

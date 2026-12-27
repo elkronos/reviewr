@@ -37,7 +37,14 @@ export async function checkComparison({js,click,until,typeIn,choose,savedWriting
   assert.equal(await js('document.activeElement.id'),"comparePage3");
   await click("#toolsDone");
   assert.equal(await js('document.getElementById("writeHeading").textContent'),"Check & export");
-  await click("#writeClose");
+  await click(".compare-link");
+  await until('document.querySelector("#comparePage0") && !document.getElementById("toolsContent").inert');
+  // Reopen the tools menu while the previous page request is in flight.
+  await js('["comparePage0","toolsDone","writeClose","tools"].forEach(id=>document.getElementById(id).click())');
+  await until('!document.getElementById("toolsContent").inert');
+  assert.equal(await js('document.getElementById("toolsTitle").textContent'),"Project tools");
+  assert.equal(await js('!!document.getElementById("libText")'),false);
+  await click("#toolsDone");
   await click(".link-options");await click("#compareCitation");
   await click("#compareSelect");
   assert.equal(await js('document.activeElement.value.slice(document.activeElement.selectionStart,document.activeElement.selectionEnd)'),text);

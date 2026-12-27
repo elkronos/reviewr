@@ -2,6 +2,7 @@
 
 * In **Write**, choose **Compare passages** to see the cited words alongside each source page. Follow a page link, return to the comparison or select the words in your manuscript.
 * **Check & export** flags numbers spread across passages. The checks file records matches, missing figures and warnings for each passage. Read the surrounding text to judge the claim.
+* Check figures and units on each page separately. A late page reply can no longer replace the Project tools menu after you close the reader.
 
 # reviewr 0.0.1.9027
 

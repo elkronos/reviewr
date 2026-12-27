@@ -194,3 +194,6 @@ RV193 test-passage-comparison.R 16
 RV194 test-passage-comparison.R 14
 RV195 test-passage-comparison.R 11
 RV196 test-passage-comparison.R 8
+RV197 test-passage-comparison.R 8
+RV198 test-passage-comparison.R 8
+RV199 test-passage-comparison.R 9
