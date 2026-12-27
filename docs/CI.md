@@ -1,6 +1,12 @@
 # Application checks
 
-[Full application checks](../.github/workflows/application.yml) runs on pushes to main, pull requests targeting main, merge queue checks and manual requests. It uses one Apple silicon Mac because the patch checker needs the macOS restricted runner. The [Pages workflow](../.github/workflows/pages.yml) checks and publishes the public examples independently.
+[Full application checks](../.github/workflows/application.yml) runs on pushes to main, pull requests targeting main, merge queue checks and manual requests. Each run uses one Mac because the patch checker needs the macOS restricted runner. The [Pages workflow](../.github/workflows/pages.yml) checks and publishes the public examples independently.
+
+## When GitHub loses a runner
+
+The first attempt uses Apple silicon. Retries alternate between the [standard Intel and Apple silicon Mac pools](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). The job has two hours to finish. A separate [recovery workflow](../.github/workflows/recover-application.yml) reads GitHub metadata on Ubuntu without checking out project code. It asks GitHub to rerun the same revision when GitHub reports that no Mac picked up the job or that the runner disconnected. It can recover a job-level timeout once. A scheduled check looks for missed events on the latest push to main. Recovery stops after five total attempts.
+
+An application failure, a missed response target or a manual cancellation stays visible. Recovery checks that the branch or pull request is still current and that a new attempt has not already started. Only a complete application pass counts. CI archives record the architecture they were tested on. Release installers still require native Apple silicon.
 
 ## What a pass means
 
@@ -17,7 +23,7 @@ The hosted Mac uses available public R binaries. Its disposable installer record
 
 ## Repeat locally without downloads
 
-Use a clean checkout with full history, a local harnessr repository containing both commits, native R 4.6.1, the installed dependencies and testthat, Node 20 or newer, Ruby, Chrome and the [Mac prerequisites](RELEASE.md#before-you-start). Run from the reviewr root. The new folder must be outside both repositories.
+Use a clean checkout with full history, a local harnessr repository containing both commits, native R 4.6.1, the installed dependencies and testthat, Node 20 or newer, Ruby, Python 3, Chrome and the [Mac prerequisites](RELEASE.md#before-you-start). Run from the reviewr root. The new folder must be outside both repositories.
 
 ```sh
 work=$(mktemp -d)

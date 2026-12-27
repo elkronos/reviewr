@@ -2,7 +2,7 @@
 # copies the same dependency closure from existing libraries without a mirror.
 args <- commandArgs(TRUE)
 stopifnot(length(args)==2L, args[1] %in% c("--download","--local"),
-          identical(Sys.info()[["sysname"]],"Darwin"), R.version$arch=="aarch64",
+          identical(Sys.info()[["sysname"]],"Darwin"), R.version$arch %in% c("aarch64","x86_64"),
           as.character(getRversion())=="4.6.1", !file.exists(args[2]),
           dir.create(args[2],mode="0700"))
 lib <- normalizePath(args[2])

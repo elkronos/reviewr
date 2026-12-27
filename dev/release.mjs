@@ -28,7 +28,6 @@ const exec=(cmd,args,opts={})=>execFileSync(cmd,args,{env,encoding:"utf8",...opt
 const git=(...args)=>exec("git",args).trimEnd();
 const commit=git("rev-parse","HEAD");
 const version=read(root,"DESCRIPTION").toString().match(/^Version: ([\d.]+)$/m)[1];
-const filename="reviewr-"+version+"-macOS-arm64.zip";
 const tarname="reviewr_"+version+".tar.gz";
 const prepared="Offline installer";
 const engines=read(root,"packaging/packages.lock").toString().match(/^harnessr ([\d.]+)\|([\d.]+)$/m).slice(1);
@@ -36,6 +35,9 @@ assert.notEqual(engines[0],engines[1]);
 const roles=["stable","candidate"];
 const args=process.argv.slice(2);
 const ci=args[0]==="--ci" || args[0]==="--verify-ci";
+const arch=process.arch==="arm64"?"arm64":"x86_64";
+if(ci) assert(["arm64","x64"].includes(process.arch),"Unsupported Mac architecture");
+const filename="reviewr-"+version+"-macOS-"+(ci?"ci-"+arch:"arm64")+".zip";
 const verify=args[0]==="--verify" || args[0]==="--verify-ci";
 if(ci || verify) args.shift();
 assert(args.length===(verify?1:3) && !args[0].startsWith("--"),
@@ -65,7 +67,10 @@ function inspect(expectedZip) {
   // A CI build captures that runner's dependencies. Only the checked-in
   // runtime and package locks can qualify a normal release candidate.
   const platform=extract("platform.lock");
-  if(ci) assert.match(platform.toString(),/^Scope: ci\nPoppler: [0-9.]+\n$/);
+  if(ci) {
+    const pin=platform.toString().match(/^Scope: ci\nArch: (aarch64|x86_64)\nPoppler: [0-9.]+\n$/);
+    assert.equal(pin?.[1],arch==="arm64"?"aarch64":"x86_64","Wrong CI platform lock");
+  }
   else {
     assert.match(platform.toString(),/^Scope: release\nPoppler: [0-9.]+\n$/);
     assert.deepEqual(platform,read(root,"packaging/platform.lock"));

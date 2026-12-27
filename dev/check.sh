@@ -51,7 +51,11 @@ if [ "${1:-}" = --release ]; then
     # A paired release run supplies its one trusted, locally built archive.
     test -z "$(git status --porcelain)"
     mkdir "$out/bundle"
-    filename="reviewr-$release-macOS-arm64.zip"
+    filename=$(basename "$2")
+    case "$filename" in
+      "reviewr-$release-macOS-arm64.zip"|"reviewr-$release-macOS-ci-$(uname -m).zip") ;;
+      *) echo "Unexpected bundle for this machine"; exit 1 ;;
+    esac
     cp "$2" "$out/bundle/$filename"
     (
       cd "$out/bundle"
@@ -60,7 +64,8 @@ if [ "${1:-}" = --release ]; then
       /usr/bin/unzip -q "$filename"
     )
   fi
-  cp "$out/bundle"/reviewr-*-arm64/reviewr_*.tar.gz "$out/"
+  kit=$(cd "$out/bundle"/reviewr-*-macOS-*/ && pwd)
+  cp "$kit"/reviewr_*.tar.gz "$out/"
   bash dev/check-offline.sh "$out" 2>&1 | tee "$out/install.log"
 else
   (cd "$out" && R CMD build --no-manual "$repo" >build.log 2>&1)
@@ -94,7 +99,7 @@ cmp "$out/source.sha256" "$out/after.sha256"
 if [ "${1:-}" = --release ]; then
   test -z "$(git status --porcelain)"
   test "$(cat "$out/base.txt")" = "$(git rev-parse HEAD)"
-  (cd "$out"/bundle/reviewr-*-arm64 && shasum -a 256 --status -c SHA256SUMS)
-  cmp "$out"/bundle/reviewr-*-arm64/reviewr_*.tar.gz "$out"/reviewr_*.tar.gz
+  (cd "$kit" && shasum -a 256 --status -c SHA256SUMS)
+  cmp "$kit"/reviewr_*.tar.gz "$out"/reviewr_*.tar.gz
 fi
 printf 'PASS  source files match the tested version\n'

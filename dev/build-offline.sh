@@ -23,6 +23,7 @@ git archive --format=tar "$rev" | tar -xf - -C "$stage/reviewr"
 cd "$stage"
 release=$(awk '/^Version: / {print $2}' reviewr/DESCRIPTION)
 name="reviewr-$release-macOS-arm64"
+if [ "$#" -eq 2 ]; then name="reviewr-$release-macOS-ci-$(uname -m)"; fi
 mkdir "$name"
 R CMD build --no-manual reviewr > "$out/build.log" 2>&1 || { tail -15 "$out/build.log";exit 1; }
 mv "reviewr_$release.tar.gz" "$name/"

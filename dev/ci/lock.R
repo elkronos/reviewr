@@ -16,4 +16,6 @@ stopifnot(length(pin)==1L, "harnessr" %in% names(versions),
           versions[["harnessr"]]==strsplit(pin,"[ |]")[[1]][2])
 versions["harnessr"] <- sub("^harnessr ","",pin)
 writeLines(paste(names(versions),versions),"packages.lock")
-writeLines(c("Scope: ci",paste("Poppler:",pdftools::poppler_config()$version)),"platform.lock")
+stopifnot(R.version$arch %in% c("aarch64","x86_64"))
+writeLines(c("Scope: ci",paste("Arch:",R.version$arch),
+             paste("Poppler:",pdftools::poppler_config()$version)),"platform.lock")

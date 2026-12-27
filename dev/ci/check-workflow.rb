@@ -14,7 +14,8 @@ def verify(workflow)
   required(!workflow.key?("concurrency"), "Do not replace pending runs")
   job=workflow.fetch("jobs").fetch("application")
   required((job.keys-%w[name runs-on timeout-minutes defaults env steps]).empty?, "An optional job cannot certify the build")
-  required(job["runs-on"]=="macos-latest" && job["timeout-minutes"]==60, "Use the complete Mac runner")
+  runner=%q!${{ contains(fromJSON('["2","4","6","8","10"]'), github.run_attempt) && 'macos-26-intel' || 'macos-latest' }}!
+  required(job["runs-on"]==runner && job["timeout-minutes"]==120, "Keep both Mac pools and the full check budget")
   required(job.dig("defaults","run")=={"shell"=>"bash","working-directory"=>"reviewr"}, "Check the app workspace")
   required(job.dig("env","CI_BASE").to_s.include?("pull_request.base.sha") &&
            job.dig("env","CI_BASE").include?("github.event.before"), "A comparison base is missing")
@@ -57,6 +58,8 @@ failures=[
   proc { |w,s| w["concurrency"]={"cancel-in-progress"=>true} },
   proc { |w,s| w["permissions"]["contents"]="write" },
   proc { |w,s| w["jobs"]["application"]["if"]="false" },
+  proc { |w,s| w["jobs"]["application"]["runs-on"]="macos-latest" },
+  proc { |w,s| w["jobs"]["application"]["timeout-minutes"]=15 },
   proc { |w,s| s[0]["with"]["persist-credentials"]=true },
   proc { |w,s| s[2]["with"]["ref"]="main" },
   proc { |w,s| s[5]["continue-on-error"]=true },
@@ -75,3 +78,15 @@ failures.each do |change|
   abort "An incomplete workflow passed"
 end
 puts "PASS  application workflow and #{failures.length} rejected regressions"
+
+recovery=YAML.safe_load(File.read(".github/workflows/recover-application.yml"))
+required(recovery["on"]=={"workflow_run"=>{"workflows"=>["Application CI"],"types"=>["completed"]},
+  "schedule"=>[{"cron"=>"13,43 * * * *"}]}, "Check completion and missed events")
+required(recovery["permissions"]=={"actions"=>"write","checks"=>"read","contents"=>"read",
+  "pull-requests"=>"read"}, "Limit permissions to reading metadata and retrying jobs")
+required(recovery["jobs"].keys==["recover"],"Use one recovery job")
+steps=recovery.dig("jobs","recover","steps")
+required(steps.size==1 && steps[0]["shell"]=="python" && steps[0]["env"]=={"GH_TOKEN"=>"${{ github.token }}"} &&
+  !steps[0].key?("uses") && !steps[0]["run"].include?("${{"), "Never run triggering code in recovery")
+IO.popen(["python3","-I","dev/ci/check-recovery.py"],"w"){|io| io.write(steps[0].fetch("run"))}
+required($?.success?,"Recovery fixtures failed")

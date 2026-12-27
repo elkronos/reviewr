@@ -28,13 +28,17 @@ private_library <- function(path) {
 # Compare the runtime, including libraries brought in by other packages.
 # Keep a single exact harnessr selection after installing.
 preflight <- function() {
-  supported <- identical(Sys.info()[["sysname"]],"Darwin") &&
-    identical(R.version$arch,"aarch64") && as.character(getRversion())=="4.6.1"
-  cat("R",as.character(getRversion()),if (supported) "on macOS arm64" else "outside candidate platform","\n")
-  require_ok(supported,"Use native R 4.6.1 on an Apple silicon Mac.")
   app <- version(".")
   require_ok(app!="missing","Check the reviewr descriptor.")
   verify_files(".",bundle_files(app,installed,prepared))
+  platform <- read.dcf("platform.lock")
+  require_ok(nrow(platform)==1L && platform[1,"Scope"] %in% c("release","ci"),"Check the platform lock.")
+  ci <- platform[1,"Scope"]=="ci"
+  arch <- if (ci) unname(platform[1,"Arch"]) else "aarch64"
+  require_ok(identical(Sys.info()[["sysname"]],"Darwin") && arch %in% c("aarch64","x86_64") &&
+             identical(R.version$arch,arch) && as.character(getRversion())=="4.6.1",
+             if (ci) "Use R 4.6.1 for the recorded Mac architecture." else "Use native R 4.6.1 on an Apple silicon Mac.")
+  cat("R",as.character(getRversion()),"on macOS",if (arch=="aarch64") "arm64" else "x86_64","\n")
   expected <- strsplit(readLines("packages.lock")," ",fixed=TRUE)
   require_ok(all(lengths(expected)==2L),"Check the package list.")
   versions <- vapply(expected,function(x) x[2],"")
@@ -82,9 +86,7 @@ preflight <- function() {
       identical(normalizePath(find.package(pkg)),normalizePath(paths[[pkg]])),
       "A required package has the wrong identity. Check the package source.")
   }
-  platform <- read.dcf("platform.lock")
-  require_ok(nrow(platform)==1L && platform[1,"Scope"] %in% c("release","ci") &&
-             identical(pdftools::poppler_config()$version,unname(platform[1,"Poppler"])),
+  require_ok(identical(pdftools::poppler_config()$version,unname(platform[1,"Poppler"])),
              "Use the tested Poppler version in RELEASE.md.")
   if (platform[1,"Scope"]=="ci") cat("Disposable CI installation. Do not distribute.\n")
   cat("Poppler",platform[1,"Poppler"],"\n")

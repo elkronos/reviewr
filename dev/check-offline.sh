@@ -6,7 +6,7 @@ umask 077
 cd "$(dirname "$0")/.."
 repo=$PWD
 out=$(cd "$1" && pwd)
-kit=$(cd "$out"/bundle/reviewr-*-arm64 && pwd)
+kit=$(cd "$out"/bundle/reviewr-*-macOS-*/ && pwd)
 home=$(mktemp -d "$out/fresh home.XXXXXXXX")
 trap 'rm -rf "$home"' EXIT
 packages=$(Rscript --vanilla -e 'cat(paste(.libPaths(),collapse=":"))')
@@ -64,6 +64,16 @@ test "$(cat "$prefix/earlier version/marker")" = keep
 (
   cd "$home/damaged"
   cp "$kit/NEWS.md" .
+  if grep -qx 'Scope: ci' platform.lock; then
+    wrong=x86_64
+    if [ "$(uname -m)" = x86_64 ]; then wrong=aarch64; fi
+    sed -i '' "s/^Arch: .*/Arch: $wrong/" platform.lock
+    rm SHA256SUMS
+    shasum -a 256 -- * >SHA256SUMS
+    if bash "Check reviewr.command" >"$home/architecture.log" 2>&1; then exit 1; fi
+    grep -q 'architecture' "$home/architecture.log"
+    cp "$kit/platform.lock" .
+  fi
   printf 'unusable\n' > "$(echo reviewr_*.tar.gz)"
   rm SHA256SUMS
   shasum -a 256 -- * >SHA256SUMS

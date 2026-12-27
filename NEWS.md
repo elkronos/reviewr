@@ -1,6 +1,7 @@
 # reviewr 0.0.1.9032
 
 * The reader keeps its page loading message separate from the PDF while you turn pages. The browser checks now verify that each measured control is visible and clickable before timing its response.
+* Application CI retries confirmed runner outages on another Mac pool. Every retry must pass both configurations. See [CI recovery](docs/CI.md#when-github-loses-a-runner).
 
 # reviewr 0.0.1.9031
 
