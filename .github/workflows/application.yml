@@ -1,0 +1,60 @@
+name: Application CI
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One ARM Mac checks one archive against both engines. No concurrency group
+# can replace a pending revision. Neither engine stops the other on failure.
+jobs:
+  application:
+    name: Full application checks
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: reviewr
+    env:
+      CI_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || '' }}
+      OPENAI_API_KEY: ''
+    steps:
+      - name: Check out the exact revision and comparison history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: reviewr
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the workflow and required cases
+        run: |
+          set -euo pipefail
+          ruby dev/ci/check-workflow.rb
+          node dev/ci/check.mjs preflight
+      - name: Obtain both public harnessr revisions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: elkronos/harnessr
+          ref: bf028df4b8f4425cb0119e78bc6e5d078ac49c28
+          path: harnessr
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.6.1'
+      - name: Stage public R binaries
+        run: Rscript --vanilla dev/ci/dependencies.R --download "$RUNNER_TEMP/dependencies"
+      - name: Build both engines and run the complete offline checks
+        run: bash dev/ci/run.sh ../harnessr "$RUNNER_TEMP/dependencies" "$RUNNER_TEMP/results"
+      - name: Recheck the evidence and report both configurations
+        run: node dev/ci/check.mjs report "$RUNNER_TEMP/results" >> "$GITHUB_STEP_SUMMARY"
+      - name: Locate the failure without uploading private files
+        if: failure()
+        run: node dev/ci/check.mjs diagnose "$RUNNER_TEMP/results"

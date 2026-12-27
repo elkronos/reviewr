@@ -79,4 +79,4 @@ For analysis, you can give a local script or an assistant access to [`reviews.js
 
 ## Development status
 
-See the [development plan](docs/PLAN.md), [test instructions](docs/GUIDE.md#development-and-scope), [regression log](docs/BUG-SWEEPS.md) and [release notes](NEWS.md). Like harnessr, reviewr uses the [MIT license](LICENSE).
+See the [development plan](docs/PLAN.md), [application CI](docs/CI.md), [test instructions](docs/GUIDE.md#development-and-scope), [regression log](docs/BUG-SWEEPS.md) and [release notes](NEWS.md). Like harnessr, reviewr uses the [MIT license](LICENSE).

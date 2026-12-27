@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9030
+
+* Application CI builds reviewr once and tests it with two pinned harnessr revisions. It checks the installed app, restores interrupted work, exercises the browser and compares individual test results.
+* The installer records its Poppler version in `platform.lock`. CI uses a disposable dependency set. Release verification checks the original version requirements.
+
 # reviewr 0.0.1.9029
 
 * Use **Find in papers** from Evidence or Write to search one file or every paper, including those awaiting manual review. Open a highlighted result and move between occurrences in the same reader. Close search to resume your work.

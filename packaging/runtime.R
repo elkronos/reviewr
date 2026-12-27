@@ -82,9 +82,12 @@ preflight <- function() {
       identical(normalizePath(find.package(pkg)),normalizePath(paths[[pkg]])),
       "A required package has the wrong identity. Check the package source.")
   }
-  require_ok(identical(pdftools::poppler_config()$version,"26.08.0"),
+  platform <- read.dcf("platform.lock")
+  require_ok(nrow(platform)==1L && platform[1,"Scope"] %in% c("release","ci") &&
+             identical(pdftools::poppler_config()$version,unname(platform[1,"Poppler"])),
              "Use the tested Poppler version in RELEASE.md.")
-  cat("Poppler 26.08.0\n")
+  if (platform[1,"Scope"]=="ci") cat("Disposable CI installation. Do not distribute.\n")
+  cat("Poppler",platform[1,"Poppler"],"\n")
   if (installed) {
     require_ok(requireNamespace("reviewr",quietly=TRUE) &&
       identical(find.package("reviewr"),normalizePath("library/reviewr")) &&

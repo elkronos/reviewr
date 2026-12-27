@@ -1,0 +1,33 @@
+# Application checks
+
+[Full application checks](../.github/workflows/application.yml) runs on pushes to main, pull requests targeting main, merge queue checks and manual requests. It uses one Apple silicon Mac because the patch checker needs the macOS restricted runner. The [Pages workflow](../.github/workflows/pages.yml) checks and publishes the public examples independently.
+
+## What a pass means
+
+The job checks the event revision and compares each required case with the base commit when the event supplies one. It gets public sources and R binaries during setup. Both [pinned harnessr revisions](../dev/ci/engines.txt) build from Git objects into fresh libraries. The application tests use scripted replies, disposable homes, loopback servers and fictional projects. No provider credentials are needed.
+
+The job builds one archive. Both installations must finish the [offline suite](../dev/check.sh). A failure in one leaves the other running. There is no automatic cancellation, allowed failure or partial success.
+
+- Install into a fresh folder, reject changed files, recover an interrupted migration, restore backups and reopen work.
+- Require a clean R package check, zero failures, warnings and skips, and every [registered case](../dev/required-cases.txt) with its required assertions.
+- Exercise the worker, saved coding replay, isolated patch checks, 100-file import, public examples and Chrome walkthroughs. Check keyboard access, citations, search, notes, manuscript edits, run history, stopping and recovery.
+- Recheck the archive, source inventory, installed engine fingerprints, test transcripts, browser results, navigation targets and both case lists before writing the job summary.
+
+The hosted Mac uses available public R binaries. Its disposable installer records exact versions in `packages.lock` and `platform.lock`. The `ci.json` record is separate from a release receipt. [Release checks](RELEASE.md#build-and-verify-the-bundle) enforce the committed locks. Neither check authorizes publication or replaces human or clean-machine acceptance. Keep raw logs, screenshots, workspaces and private installers off GitHub.
+
+## Repeat locally without downloads
+
+Use a clean checkout with full history, a local harnessr repository containing both commits, native R 4.6.1, the installed dependencies and testthat, Node 20 or newer, Ruby, Chrome and the [Mac prerequisites](RELEASE.md#before-you-start). Run from the reviewr root. The new folder must be outside both repositories.
+
+```sh
+work=$(mktemp -d)
+ruby dev/ci/check-workflow.rb
+node dev/ci/check.mjs preflight
+Rscript --vanilla dev/ci/dependencies.R --local "$work/dependencies"
+bash dev/ci/run.sh ../harnessr "$work/dependencies" "$work/results"
+node dev/ci/check.mjs report "$work/results"
+```
+
+To compare with a specific base, set `CI_BASE` to its full Git SHA. The paired runner also enforces its recorded baseline. Inspect `stable/run.log` and `candidate/run.log` inside the results folder on failure. Each starts with the path to detailed local logs. The hosted failure step prints stage names and script locations. Repair the cause and repeat the full check on a clean commit.
+
+When updating harnessr, review the new source, update the pins and checkout revision, verify the package locks and compare both scripted replays. When adding a case, register its file and assertion count. Never reduce another case to keep the total unchanged.

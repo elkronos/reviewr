@@ -13,7 +13,7 @@ import {digest,read,successful,files,manifest,preserves,review} from "./release-
 process.umask(0o077);
 const root=realpathSync(fileURLToPath(new URL("../",import.meta.url)));
 process.chdir(root);
-const baseline="a3df5e3f6bbd64074113cbaa59c585a3b9e89af4";
+const baseline="2010fcd95e67b8260f1b4e330b526e23bf3474b2";
 const keys=["HOME","PATH","USER","LOGNAME","LANG","LC_ALL","TZ","TMPDIR","CHROME"];
 const env=Object.fromEntries(keys.filter(k=>k in process.env).map(k=>[k,process.env[k]]));
 Object.assign(env,{R_PROFILE_USER:"/dev/null",R_ENVIRON_USER:"/dev/null",GIT_NO_LAZY_FETCH:"1",
@@ -34,11 +34,14 @@ const engines=read(root,"packaging/packages.lock").toString().match(/^harnessr (
 assert.notEqual(engines[0],engines[1]);
 const roles=["stable","candidate"];
 const args=process.argv.slice(2);
-const verify=args[0]==="--verify";
-assert((verify && args.length===2) || (!verify && args.length===3),
-  "Use node dev/release.mjs OUT STABLE_LIBRARY DEVELOPMENT_LIBRARY or node dev/release.mjs --verify OUT");
-const out=resolve(args[verify?1:0]);
-const receipt=join(out,"release.json");
+const ci=args[0]==="--ci" || args[0]==="--verify-ci";
+const verify=args[0]==="--verify" || args[0]==="--verify-ci";
+if(ci || verify) args.shift();
+assert(args.length===(verify?1:3) && !args[0].startsWith("--"),
+  "Use node dev/release.mjs [--ci] OUT STABLE_LIBRARY DEVELOPMENT_LIBRARY or --verify[-ci] OUT");
+if(ci) Object.assign(env,{R_LIBS_USER:"NULL",R_LIBS_SITE:"NULL"});
+const out=resolve(args[0]);
+const receipt=join(out,ci?"ci.json":"release.json");
 const artifact=join(out,filename);
 const expected=manifest(read(root,"dev/required-cases.txt").toString());
 preserves(manifest(git("show",baseline+":dev/required-cases.txt")),expected);
@@ -58,7 +61,15 @@ function inspect(expectedZip) {
   const extract=name=>exec("/usr/bin/unzip",["-p",artifact,filename.slice(0,-4)+"/"+name],{encoding:"buffer"});
   assert.equal(extract("REVISION").toString().trim(),commit);
   const tar=digest(extract(tarname));
-  const receipt={format:1,status:"passed",scope:"offline",commit,baseline,version,
+  // A CI build captures that runner's dependencies. Only the checked-in
+  // runtime and package locks can qualify a normal release candidate.
+  const platform=extract("platform.lock");
+  if(ci) assert.match(platform.toString(),/^Scope: ci\nPoppler: [0-9.]+\n$/);
+  else {
+    assert.deepEqual(platform,read(root,"packaging/platform.lock"));
+    assert.deepEqual(extract("packages.lock"),read(root,"packaging/packages.lock"));
+  }
+  const receipt={format:1,status:"passed",scope:ci?"ci":"offline",commit,baseline,version,
     sourceSha256:digest(initial),archive:filename,zipSha256:zip,packageSha256:tar,checks:{}};
   for(const [index,role] of roles.entries()) {
     receipt.checks[role]=review(join(out,role),{commit,zip,tar,engine:engines[index],source:initial,expected});
@@ -145,7 +156,7 @@ async function run() {
     writeFileSync(env.R_REPOSITORIES,"menu_name\tURL\tdefault\tsource\twin.binary\tmac.binary\nCRAN\tCRAN\t"+
       pathToFileURL(repo).href+"\tTRUE\tTRUE\tTRUE\tTRUE\n");
     const build=join(work,"bundle");
-    exec("bash",["dev/build-offline.sh",build],{env:{...env,R_LIBS:libraries[0]}});
+    exec("bash",["dev/build-offline.sh",build,...(ci?["--ci"]:[])],{env:{...env,R_LIBS:libraries[0]}});
     for(const f of [filename,filename+".sha256","build.log"]) copyFileSync(join(build,f),join(out,f));
     const zip=digest(read(out,filename));
     console.log("Testing",commit,"ZIP",zip);
@@ -162,6 +173,6 @@ async function run() {
 }
 if(verify) {
   const recorded=JSON.parse(read(out,basename(receipt)));
-  assert.deepEqual(inspect(recorded.zipSha256),recorded,"Release evidence differs from the recorded result");
+  assert.deepEqual(inspect(recorded.zipSha256),recorded,"Check evidence differs from the recorded result");
   console.log("PASS  source, archive, both configurations and the private installer match the receipt");
 } else await run();

@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 repo=$(pwd -P)
-if [ "$#" -ne 1 ] || [ -e "$1" ]; then
+if { [ "$#" -ne 1 ] && { [ "$#" -ne 2 ] || [ "$2" != --ci ]; }; } || [ -e "$1" ]; then
   echo "Supply a new output directory outside the checkout."
   exit 1
 fi
@@ -27,7 +27,7 @@ mkdir "$name"
 R CMD build --no-manual reviewr > "$out/build.log" 2>&1 || { tail -15 "$out/build.log";exit 1; }
 mv "reviewr_$release.tar.gz" "$name/"
 cp reviewr/{DESCRIPTION,LICENSE} reviewr/docs/RELEASE.md \
-  reviewr/packaging/{runtime.R,integrity.R,packages.lock} reviewr/packaging/*.command \
+  reviewr/packaging/{runtime.R,integrity.R,packages.lock,platform.lock} reviewr/packaging/*.command \
   "reviewr/Open reviewr.command" "reviewr/Manage backups.command" "$name/"
 chmod 700 "$name"/*.command
 # The guides travel beside the installer. Point checkout-only references
@@ -39,6 +39,9 @@ sed -e 's|](../DESCRIPTION)|](DESCRIPTION)|g' -e "s|](\\.\\./|]($url/|g" \
     -e "s|](PLAN.md|]($url/docs/PLAN.md|g" -e "s|](BUG-SWEEPS.md|]($url/docs/BUG-SWEEPS.md|g" \
     reviewr/docs/GUIDE.md >"$name/GUIDE.md"
 printf '%s\n' "$rev" >"$name/REVISION"
+if [ "$#" -eq 2 ]; then
+  Rscript --vanilla reviewr/dev/ci/lock.R "$name"
+fi
 (cd "$name" && shasum -a 256 -- * > SHA256SUMS)
 /usr/bin/zip -q -X -r "$name.zip" "$name"
 /usr/bin/unzip -q "$name.zip" -d "$out"

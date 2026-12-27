@@ -297,7 +297,7 @@ cat "$root/$(cat "$root/last")/reviews.jsonl"
 
 ### Read a portable export
 
-Use the folder shown after **Create local export**, or unzip the download first. This example selects findings marked incorrect. The reader checks the six JSONL files against the counts and SHA-256 hashes in `manifest.json`. It runs without opening the application or editing the database.
+Use the folder shown after **Create local export**, or unzip the download first. This example selects findings marked incorrect. The reader checks the counts and SHA-256 hashes in `manifest.json` for all six files in schema 1. Schema 2 also checks `links.jsonl` and `library_history.jsonl`. It runs without opening the application or editing the database.
 
 ```sh
 Rscript --vanilla dev/read-export.R "$HOME/Documents/reviewr-projects/Exports/EXPORT_ID" kind=finding status=incorrect
