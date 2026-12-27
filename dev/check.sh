@@ -9,6 +9,7 @@ if [ "$#" -ne 0 ] && { [ "$1" != "--release" ] || { [ "$#" -ne 1 ] && [ "$#" -ne
 fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/reviewr-check.XXXXXXXX")
 printf 'Check records in %s\n' "$out"
+trap 'printf "Failed at dev/check.sh:%s\n" "$LINENO" >&2' ERR
 export R_PROFILE_USER=/dev/null R_ENVIRON_USER=/dev/null _R_CHECK_CRAN_INCOMING_REMOTE_=false
 
 manifest() {

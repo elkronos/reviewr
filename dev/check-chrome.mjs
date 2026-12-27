@@ -3,7 +3,19 @@ import assert from "node:assert/strict";
 import {EventEmitter} from "node:events";
 import {PassThrough} from "node:stream";
 import {setTimeout as wait} from "node:timers/promises";
-import {chromePipe} from "./chrome-pipe.mjs";
+import {chromeLaunch,chromePipe} from "./chrome-pipe.mjs";
+
+{
+  const env={PATH:"bin",LANG:"C",TMPDIR:"tmp",HOME:"disposable",R_LIBS:"library",PRIVATE:"omit"};
+  for(const system of ["darwin","linux"]) for(const offline of [true,false]) {
+    const launch=chromeLaunch("empty profile",{offline},system,env);
+    assert(launch.args.includes("--user-data-dir=empty profile"));
+    assert.equal(launch.args.includes("--host-resolver-rules=MAP * ~NOTFOUND"),offline);
+    assert.equal(launch.args.includes("--use-mock-keychain"),system==="darwin");
+    assert.deepEqual(launch.env,{PATH:"bin",LANG:"C",TMPDIR:"tmp",...(system==="linux"?{HOME:env.HOME}:{})});
+  }
+  console.log("PASS  disposable browser profiles, macOS mock keychain and isolated launch environment");
+}
 
 function fixture(startupMs=5000) {
   const chrome=new EventEmitter(),requests=[];

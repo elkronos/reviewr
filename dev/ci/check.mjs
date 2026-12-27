@@ -5,7 +5,7 @@ import {execFileSync} from "node:child_process";
 import {existsSync,readFileSync} from "node:fs";
 import {join} from "node:path";
 import {manifest,preserves,read} from "../release-evidence.mjs";
-import {diagnose,eventBase,verifyEngines} from "./evidence.mjs";
+import {diagnose,eventBase,packageLogs,verifyEngines} from "./evidence.mjs";
 
 const [mode,out]=process.argv.slice(2);
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
@@ -23,18 +23,19 @@ const engines=pins.map((row,i)=>{
 });
 assert.notEqual(engines[0],engines[1]);
 
+const cases=manifest(readFileSync("dev/required-cases.txt","utf8"));
 if(mode==="diagnose") {
   const scripts=new Set(git("ls-files","dev/*.mjs").split("\n").map(file=>file.slice(4)));
   for(const role of roles) {
     const log=join(out,role,"run.log");
     if(!existsSync(log)) continue;
-    for(const line of diagnose(readFileSync(log,"utf8"),scripts)) console.log(role,line);
+    const run=readFileSync(log,"utf8");
+    for(const line of diagnose(run+"\n"+packageLogs(run),scripts,cases)) console.log(role,line);
   }
 } else {
   const head=git("rev-parse","HEAD");
   const base=eventBase(process.env,head);
   assert.equal(git("status","--porcelain"),"","Dirty reviewr checkout");
-  const cases=manifest(readFileSync("dev/required-cases.txt","utf8"));
   if(base) preserves(manifest(git("show",base+":dev/required-cases.txt")),cases);
   if(mode==="preflight") {
     console.log("Checking",head,"with",cases.size,"required cases");

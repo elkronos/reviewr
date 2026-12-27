@@ -443,3 +443,9 @@ The baseline at `2010fcd` has 206 cases and 1,922 assertions per harnessr versio
 | A disposable installer might be mistaken for the pinned release. | Check the scope and both locks for release candidates. CI requires its own scope and receipt. Compare both installed engine hashes to the two source builds before reporting success. |
 
 Run the [complete workflow](CI.md) from the final clean revision. Retain both package results, the exact archive, individual case comparison and navigation results privately. The first hosted run, including remote setup and runner availability, needs separate evidence.
+
+## 27 December 2026 · Hosted checks and unattended browser tests
+
+The [first hosted run](https://github.com/elkronos/reviewr/actions/runs/52164654339/attempts/2) stopped on both engines after the workspace check. The failure report omitted the separate R transcript. With the same 54 dependency versions the local stable package passed all 206 cases. The [diagnostic fixtures](../dev/check-release-tools.mjs) now check that the reporter extracts registered test locations, counts and case IDs from failed package checks and ignores private text, unrelated files and links.
+
+In a separate local reproduction, Chrome connected but waited for macOS Keychain access before opening the app. The original command exceeded eight seconds. Changing only the test keychain setting let all three launches reach the home screen. [One launcher](../dev/chrome-pipe.mjs) now starts the examples, recovered workspace and full walkthrough with disposable profiles and a mock keychain on macOS. The [regression tests](../dev/check-chrome.mjs) cover both Mac and Linux launch settings. Browser deadlines and the normal app launcher are unchanged.

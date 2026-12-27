@@ -1,3 +1,25 @@
+import {spawn} from "node:child_process";
+
+// Chrome tries to open the login keychain even with an empty profile.
+// A headless test must never need someone to answer a macOS prompt.
+export function chromeLaunch(profile,{offline=false}={},system=process.platform,source=process.env) {
+  const mac=system==="darwin";
+  const keys=mac ? ["PATH","TMPDIR","LANG"] : ["PATH","TMPDIR","LANG","HOME"];
+  const env=Object.fromEntries(keys.filter(k=>k in source).map(k=>[k,source[k]]));
+  const args=["--headless","--disable-sync","--disable-background-networking","--disable-gpu",
+    "--no-first-run","--no-default-browser-check","--disable-extensions","--remote-debugging-pipe",
+    "--user-data-dir="+profile];
+  if(mac) args.push("--use-mock-keychain");
+  if(offline) args.push("--host-resolver-rules=MAP * ~NOTFOUND");
+  return {args,env};
+}
+
+export function startChrome(profile,options) {
+  const {args,env}=chromeLaunch(profile,options);
+  return spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    args,{env,stdio:["ignore","ignore","ignore","pipe","pipe"]});
+}
+
 // The first connection includes a cold browser launch and renderer startup.
 // Bound them separately from ordinary commands. Never replay a test action.
 export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {

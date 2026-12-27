@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {mkdtempSync,rmSync,writeFileSync,readFileSync} from "node:fs";
+import {mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
-import {diagnose,eventBase,verifyEngines} from "./ci/evidence.mjs";
+import {diagnose,eventBase,packageLogs,verifyEngines} from "./ci/evidence.mjs";
 
 const dir=mkdtempSync(join(tmpdir(),"reviewr-fixture-"));
 const cases="RV01 test-a.R 3\nRV02 test-b.R 2\n";
@@ -57,6 +57,23 @@ try {
   assert.deepEqual(diagnose("PASS  find in papers, personal text\nPASS  personal text\n"+
     " at /local/dev/private.mjs:1:2\n at /local/dev/smoke.mjs:30:11",new Set(["smoke.mjs"])),
     ["last completed stage PASS  find in papers","see dev/smoke.mjs:30:11"]);
+  const failed=mkdtempSync(join(tmpdir(),"reviewr-check.qa"));
+  try {
+    const tests=join(failed,"reviewr.Rcheck/tests");
+    mkdirSync(tests,{recursive:true});
+    const run="Check records in "+failed+"\nFailed at dev/check.sh:71\n";
+    writeFileSync(join(failed,"check.log"),"* checking examples ... ERROR\n* checking private ... NOTE\n"+
+      "Status: 1 ERROR, 2 NOTEs\nStatus: private\n");
+    writeFileSync(join(tests,"testthat.Rout.fail"),
+      "[ FAIL 1 | WARN 0 | SKIP 0 | PASS 4 ]\n── Failure ('test-a.R:15:3'): RV01 private\n"+
+      "  at /private/test-secret.R:24 RV99 RV02\nREVIEWR_CASE RV02 test-b.R 2\n");
+    write("unrelated","test-b.R:10 RV02");
+    symlinkSync(join(dir,"unrelated"),join(tests,"testthat.Rout"));
+    assert.deepEqual(diagnose(run+packageLogs(run),new Set(),ctx.expected),[
+      "last completed stage none","see dev/check.sh:71","ERROR checking examples","Status: 1 ERROR, 2 NOTEs",
+      "[ FAIL 1 | WARN 0 | SKIP 0 | PASS 4 ]","see tests/testthat/test-a.R:15:3","check RV01"]);
+    assert.equal(packageLogs("Check records in "+dir+"\n"),"");
+  } finally {rmSync(failed,{recursive:true,force:true});}
   console.log("PASS  event base, exact checkout, both engine records and restricted diagnostics");
   for(const file of files) write(file,data[file]||"recorded\n");
   assert.equal(review(dir,ctx).passed,5);

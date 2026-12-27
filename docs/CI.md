@@ -28,6 +28,6 @@ bash dev/ci/run.sh ../harnessr "$work/dependencies" "$work/results"
 node dev/ci/check.mjs report "$work/results"
 ```
 
-To compare with a specific base, set `CI_BASE` to its full Git SHA. The paired runner also enforces its recorded baseline. Inspect `stable/run.log` and `candidate/run.log` inside the results folder on failure. Each starts with the path to detailed local logs. The hosted failure step prints stage names and script locations. Repair the cause and repeat the full check on a clean commit.
+To compare with a specific base, set `CI_BASE` to its full Git SHA. The paired runner also enforces its recorded baseline. Inspect `stable/run.log` and `candidate/run.log` inside the results folder on failure. Each starts with the path to detailed local logs. The hosted failure step reports stage names, script locations, package check totals and registered case IDs. Test titles, messages and paths to private files stay on the runner. Repair the cause and repeat the full check on a clean commit.
 
 When updating harnessr, review the new source, update the pins and checkout revision, verify the package locks and compare both scripted replays. When adding a case, register its file and assertion count. Never reduce another case to keep the total unchanged.

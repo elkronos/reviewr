@@ -1,19 +1,13 @@
 // Exercise the static examples with a disposable Chrome profile and no network.
 // Run from the repository root with Node 20 or later.
-import {spawn} from "node:child_process";
 import {mkdtempSync, writeFileSync, rmSync} from "node:fs";
-import {chromePipe} from "./chrome-pipe.mjs";
+import {chromePipe,startChrome} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
 import {setTimeout as wait} from "node:timers/promises";
 const tmp=mkdtempSync(join(tmpdir(),"reviewr-qa-"));
-const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>
-  ["PATH","TMPDIR","HOME","LANG","R_LIBS","USER","LOGNAME"].includes(k)));
-const chrome=spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless","--host-resolver-rules=MAP * ~NOTFOUND","--disable-sync","--disable-gpu","--disable-background-networking","--no-first-run",
-   "--no-default-browser-check","--disable-extensions","--remote-debugging-pipe","--user-data-dir="+join(tmp,"browser")],
-  {env,stdio:["ignore","ignore","ignore","pipe","pipe"]});
+const chrome=startChrome(join(tmp,"browser"),{offline:true});
 let sessionId;
 const {call,connect,errors}=chromePipe(chrome,()=>sessionId);
 async function js(expression) {
