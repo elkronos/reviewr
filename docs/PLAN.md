@@ -1,7 +1,7 @@
 # One workspace for evidence, writing and coding
 
 **reviewr · Development plan · 26 December 2026**<br>
-Based on harnessr 0.9.0 at `f35d9e67`. The [Gate 13 offline report](../../harnessr/_plan/GATE13_OFFLINE.md) covers harnessr 0.9.0.9000 at `0e674df8`. The reviewr 0.0.1.9017 prototype includes import recovery, decision history checks, drafts from selected passages, local writing prompts, an offline provider rehearsal, a source library, a workflow inspector, linked workflow revisions, offline R patch review, local questions, settings previews, a manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The [user guide](GUIDE.md) lists the features you can try now. The sections below describe the full intended product. Gates 1 to 12 and the offline part of gate 14 cover the local build. Gate 13 is blocked pending prerequisites and separate approval. Section 9 lists the remaining work through gate 17.
+Based on harnessr 0.9.0 at `f35d9e67`. The [Gate 13 offline report](../../harnessr/_plan/GATE13_OFFLINE.md) covers harnessr 0.9.0.9000 at `0e674df8`. The reviewr 0.0.1.9018 prototype includes start screen shortcuts for papers, metadata, code and workflows, import recovery, decision history checks, drafts from selected passages, local writing prompts, an offline provider rehearsal, a source library, a workflow inspector, linked workflow revisions, offline R patch review, local questions, settings previews, a manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The [user guide](GUIDE.md) lists the features you can try now. The sections below describe the full intended product. Gates 1 to 12 and the offline part of gate 14 cover the local build. Gate 13 is blocked pending prerequisites and separate approval. Section 9 lists the remaining work through gate 17.
 
 ## 1. What the person sees
 
@@ -11,7 +11,7 @@ Use **one plan for two repositories**. The reviewr application owns the experien
 
 | When I am… | What I see first | My next choice |
 |---|---|---|
-| Starting | One question, “What would you like to work on?” and an Open project action. Attach papers or choose a repository in context. | Ask a question, describe a task or open existing work. |
+| Starting | “What would you like to review?” opens on Papers. Metadata, Code, Workflows and Recent reviews are visible alongside it. | Add papers, inspect a saved project or review a proposed patch. Choosing a repository directly is future work. |
 | Returning | The exact draft, claim, page, metadata row or test I left open. A small message if anything changed while away. | Continue where I stopped. |
 | Planning | A short proposed sequence, sources, expected outputs, data destination and budget. | Start, adjust the plan or stay in chat. |
 | Reading or writing | My text with a compact source reference. Opening the reference places the relevant PDF page beside it. | Check the wording, record a judgment or go back. |

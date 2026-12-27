@@ -92,7 +92,9 @@ window.reviewrWriting = options => {
     if(!$("writingState")) return;
     $("writingState").textContent=failure?"Save needs attention":unsaved()?"Saving…":
       revision()?"Saved locally · v"+revision():"Tracking on";
-    $("reviewChanges").textContent="Review changes ("+doc().pending.length+")";
+    const prefix=el("span","Review ","wide-label");
+    $("reviewChanges").replaceChildren(prefix,document.createTextNode("changes ("+doc().pending.length+")"));
+    $("reviewChanges").setAttribute("aria-label","Review changes ("+doc().pending.length+")");
     $("reviewChanges").disabled=!failure && !doc().pending.length;
     $("writeHistory").disabled=!revision();
   }
@@ -269,8 +271,8 @@ window.reviewrWriting = options => {
   }
   function mark(r) {
     const p=el("p",null,"version");
-    if(r.before) p.append(el("del",r.before));
-    if(r.after) p.append(el("ins",r.after));
+    if(r.before) p.append(el("span","Removed text ","sr"),el("del",r.before));
+    if(r.after) p.append(el("span","New text ","sr"),el("ins",r.after));
     return p;
   }
   function reviewGroup(row) {
@@ -308,7 +310,9 @@ window.reviewrWriting = options => {
       action("Accept","writeAccept",()=>decide("accept"),"primary");
     const next=action("Next","writeNext",()=>review((index+1)%rows.length),"quiet");
     next.disabled=rows.length<2;
-    content.append(bar(accept,action("Reject","writeReject",()=>decide("reject")),spacer(),next));
+    const actions=bar(accept,action("Reject","writeReject",()=>decide("reject")),spacer(),next);
+    actions.classList.add("decision-actions");
+    content.append(actions);
   }
 
   function versions(n) {
@@ -477,7 +481,12 @@ window.reviewrWriting = options => {
         action("Suggest edits","writeSuggest",()=>atParagraph(b=>suggest(b))),
         action("Ask about this paragraph","askParagraph",()=>atParagraph((b,span)=>askParagraph(b.id,revision(),span)),"quiet"),
         action("Paragraph options","writeOptions",()=>atParagraph(blockMenu),"quiet"));
+      const ask=tools.querySelector("#askParagraph");
+      ask.setAttribute("aria-label",ask.textContent);
+      ask.replaceChildren("Ask",el("span"," about this paragraph","wide-label"));
       tools.classList.add("write-tools");
+      tools.setAttribute("role","group");
+      tools.setAttribute("aria-label","Paragraph actions");
       sheet.append(tools);
     }
     doc().blocks.forEach((b,i)=>{
@@ -523,10 +532,13 @@ window.reviewrWriting = options => {
     const controls=bar(action("Review changes","reviewChanges",()=>ready(()=>review(0))),
       action("History","writeHistory",()=>ready(()=>versions(revision())),"quiet"),
       action("Check & export","writeCheck",()=>ready(check),"quiet"));
-    controls.classList.add("write-tools");
+    controls.classList.add("write-tools","document-tools");
+    head.classList.add("manuscript-head");
     const error=el("p",null,"writing-warning");error.id="writingError";error.hidden=true;
     const sheet=el("div");sheet.id="writingSheet";
-    box.append(head,controls,error,sheet);
+    const mast=el("div",null,"manuscript-tools");
+    mast.append(head,controls);
+    box.append(mast,error,sheet);
     draw();
   }
   function switchView(value,id) {

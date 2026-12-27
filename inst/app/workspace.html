@@ -7,9 +7,9 @@
   </div>
   <span class="local">Local only</span>
   <div class="spacer"></div>
-  <button id="tools" aria-haspopup="dialog" class="quiet">Project tools</button>
-  <button id="recent" aria-expanded="false" aria-controls="history" class="quiet">Recent reviews</button>
-  <button id="new">+ New review</button>
+  <button id="tools" aria-label="Project tools" aria-haspopup="dialog" class="quiet"><span class="wide-label">Project </span>tools</button>
+  <button id="recent" aria-label="Recent reviews" aria-expanded="false" aria-controls="history" class="quiet">Recent<span class="wide-label"> reviews</span></button>
+  <button id="new" aria-label="New review">+ New<span class="wide-label"> review</span></button>
   <div id="history" hidden></div>
 </header>
 <dialog id="runMap" aria-labelledby="mapTitle">
@@ -23,10 +23,9 @@
 <dialog id="utility" aria-labelledby="toolsTitle">
   <div class="bar tools-heading">
     <button id="toolsBack" class="quiet" hidden>‹ Back</button>
-    <span class="spacer"></span>
+    <h2 id="toolsTitle" tabindex="-1">Project tools</h2>
     <button id="toolsDone" class="quiet">Close ×</button>
   </div>
-  <h2 id="toolsTitle" tabindex="-1">Project tools</h2>
   <div id="toolsMsg" role="status" hidden></div>
   <div id="toolsContent"></div>
 </dialog>
@@ -45,9 +44,15 @@
 <div id="warning" role="alert" hidden></div>
 <main>
   <div id="welcome">
-    <p class="eyebrow">Literature review</p>
-    <h1>What would you like to find out?</h1>
-    <p class="intro">Bring a question and your papers. Follow the evidence back to each source.</p>
+    <h1>What would you like to review?</h1>
+    <div id="startChoices" role="group" aria-label="Choose a workspace">
+      <button id="startPapers" aria-pressed="true" aria-controls="paperStart">Papers</button>
+      <button id="startMetadata" aria-pressed="false" aria-controls="reviewStart">Metadata</button>
+      <button id="startCode" aria-pressed="false" aria-controls="codeStart">Code</button>
+      <button id="startWorkflows" aria-pressed="false" aria-controls="reviewStart">Workflows</button>
+    </div>
+    <section id="paperStart" aria-label="Review papers">
+    <p class="intro">Check claims against the original papers and write with linked citations.</p>
     <form id="start">
       <label class="sr" for="question">Your review question</label>
       <textarea id="question" maxlength="600" rows="3" placeholder="Ask a question about your papers…" required></textarea>
@@ -66,15 +71,32 @@
       <p class="hint">Papers are copied to this computer one at a time. Completed files stay here until you remove them or create the plan. Reselect any unfinished uploads after a restart.</p>
     </details>
     <button id="example">Try a sample review <span>Weekend visits at three libraries →</span></button>
-    <p class="hint">Offline preview · Scripted keyword matching · No API calls</p>
+    <p class="hint">Local keyword matching · No API calls</p>
+    </section>
+    <section id="codeStart" aria-label="Review code" hidden>
+      <p class="intro">Inspect a recorded run or check a proposed R change before accepting it.</p>
+      <div class="start-list">
+        <button id="startPatch" aria-haspopup="dialog"><strong>Review a patch</strong><small>Compare the original and proposed code, run checks and review each change.</small></button>
+        <button id="startReplay" aria-haspopup="dialog"><strong>Coding replay</strong><small>Follow a worked repair or open a local harnessr result.json file.</small></button>
+      </div>
+      <p class="hint">Approval saves a decision. Your repository stays unchanged.</p>
+    </section>
+    <section id="reviewStart" aria-labelledby="startSubtitle" hidden>
+      <p class="intro" id="startSubtitle" role="status"></p>
+      <div class="start-list" id="startReviews"></div>
+      <button id="startReturn" class="quiet">Start a paper review</button>
+    </section>
   </div>
-  <section id="project" data-reviewr-build="0.0.1.9017" hidden>
+  <section id="project" data-reviewr-build="0.0.1.9018" hidden>
     <div class="bar phase-line">
       <p class="eyebrow" id="phase">Review plan</p>
       <span class="spacer"></span>
-      <button id="workflowRuns" aria-haspopup="dialog" class="quiet" hidden>Workflow runs</button>
-      <button id="workflowSettings" class="quiet">Workflow settings</button>
-      <button id="expand" class="quiet" aria-expanded="false" aria-controls="flow">Expand workflow</button>
+      <button id="showWorkflow" class="quiet" aria-expanded="false" aria-controls="workflowActions flow flowTools">Workflow</button>
+      <div class="bar" id="workflowActions">
+        <button id="workflowRuns" aria-haspopup="dialog" class="quiet" hidden>Workflow runs</button>
+        <button id="workflowSettings" aria-haspopup="dialog" class="quiet">Workflow settings</button>
+        <button id="expand" class="quiet" aria-expanded="false" aria-controls="flow">Expand workflow</button>
+      </div>
     </div>
     <h1 id="title"></h1>
     <nav id="flow" aria-label="Review steps"></nav>

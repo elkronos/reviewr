@@ -18,7 +18,8 @@ window.reviewrIntake=options=>{
     plan.disabled=busy || stale || !state?.items.length || question.value.trim().length<3;
     choose.disabled=busy || stale || !state || state.items.length>=state.limits.files;
     choose.textContent=state?.items.length?"+ Add more papers":"+ Add papers";
-    for (const id of ["example","new","recent","tools"]) $(id).disabled=blocked();
+    for (const id of ["example","new","recent","tools","startPapers","startMetadata","startCode","startWorkflows"])
+      $(id).disabled=blocked();
     question.disabled=planning || !!state?.problem;
   }
   function render() {

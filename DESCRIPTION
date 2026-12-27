@@ -1,13 +1,14 @@
 Package: reviewr
 Type: Package
 Title: Review Evidence, Track Manuscript Changes and Inspect Workflows
-Version: 0.0.1.9017
+Version: 0.0.1.9018
 Authors@R: person("Reviewr", "Maintainers", role = c("aut", "cre"),
     email = "maintainers@example.invalid")
 Description: Check claims and findings against cited passages in PDFs and
     text files, save decisions and notes, and review tracked manuscript
     edits in a local 'shiny' workspace. Inspect offline 'harnessr' workflows,
-    compare revisions and export evidence and writing histories.
+    compare revisions, correct source metadata, review proposed R patches
+    and export evidence and writing histories.
 License: file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1)

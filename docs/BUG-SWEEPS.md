@@ -236,3 +236,27 @@ The [editor checks](../dev/check-editing.mjs) reproduced three related problems 
 - **Pending groups.** With a suggestion for 2015 still waiting, a new suggestion for 2026 could open the 2015 change. Start with the group returned by the save. Rejecting the new change must leave the older one available.
 
 These browser checks supplement the 152 required package cases. They extend the earlier delayed selection, citation and stale version checks. A package pass alone did not qualify the earlier build.
+
+## 26 December 2026 · Gate 14 follow-up · Finding tools and keeping your place
+
+A first visit offered a paper question even when the person came to review code or metadata. The start screen now names four tasks. Papers remains the default. The other choices open existing tools. The design follows [Nielsen’s guidance on recognition, user control and minimalism](https://www.nngroup.com/articles/ten-usability-heuristics/).
+
+| Problem | What the regression check does |
+|---|---|
+| Code and source corrections were hard to find. | [Chrome](../dev/check-layout.mjs) opens both code tools, keeps an unfinished paper question, and opens the library and workflow of a completed review. [RV153](../tests/testthat/test-workspaces.R) checks that a planned, unfinished or malformed attempt stays out of these two shortcuts without hiding other reviews. |
+| Escape could close the source behind a workflow map. A shortcut could lead back to an unfamiliar menu. | Open a saved paper via Workflows, press Escape and check the paper and keyboard focus. Open a patch directly and return to the launcher. Keep Escape inside the [active dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). |
+| Workflow controls pushed writing below the fold. | Use a [disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) after the review finishes on a narrow screen. Check the first claim and paragraph, including [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html). |
+| Page arrows were small and scrolling to a note hid the way back. | Enlarge the arrows to 44 pixels on narrow screens. Scroll to Notes and hit-test Back to draft. Check Close after scrolling through tools and the edit decisions at 320 by 480. See [target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) and [visible focus](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html). |
+
+A separate macOS WebKit check opened the same coded example with a saved paragraph in `1b2c64c` and 0.0.1.9018. The numbers below give the distance in CSS pixels from the top of the document to each item. They include the header and the review question. They do not measure reading speed.
+
+| Window | First claim, before / after | First paragraph, before / after |
+|---|---:|---:|
+| 320 by 640 | 808 / 569 | 913 / 490 |
+| 360 by 780 | 764 / 517 | 873 / 488 |
+| 768 by 1024 | 623 / 511 | 599 / 448 |
+| 1280 by 800 | 622 / 484 | 608 / 436 |
+
+In all four windows, the highlighted passage retained 15 rectangles and closing the source returned focus to the original citation. Back to draft stayed in reach at Notes in all four new layouts and none of the old layouts. At 360 pixels wide, Save review still requires a short scroll. The placeholder on white measures 5.08 to 1 and the green link on its light background measures 5.99 to 1 under the [W3C text contrast calculation](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
+
+RV153 adds five assertions to the previous 152 cases. The required suite now covers 153 cases and 1,426 assertions. These are local browser and package checks. A session with new users, physical touch devices and screen reader testing remains open.

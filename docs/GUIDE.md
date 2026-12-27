@@ -14,6 +14,23 @@ Close the tab to leave a review. To stop the server, press Control-C in its term
 
 The app uses R 4.1 or later, an installed harnessr package, the other packages in [DESCRIPTION](../DESCRIPTION) and the SQLite command line shell. This checkout was tested with R 4.6.1 and harnessr 0.9.0 on macOS. Run from the checkout without an API key.
 
+## Choose a task
+
+Select **New review** to see the start screen. On a phone, use **+ New**. You can look through the four choices without clearing a question in Papers.
+
+| Choose | What you can do |
+| --- | --- |
+| **Papers** | Ask a question and add sources, or try the bundled review. Switch between **Evidence** and **Write** after the run finishes. |
+| **Metadata** | Choose a completed review to open its [source library](#review-the-source-library). Correct a title, author, year, edition or DOI. Group duplicate records and undo a change. |
+| **Code** | Open a recorded [coding result](#coding-replay) or [check a proposed R change](#review-a-patch). Approval records a decision. Applying the patch is a separate task outside reviewr. |
+| **Workflows** | Choose a completed review and [inspect its run](#inspect-a-run). Select a step for inputs, outputs and recorded measurements. |
+
+If no reviews have finished, choose **Start a paper review** and **Try a sample review**, then **Start review**. For a paused or interrupted run, choose **Recent reviews**.
+
+Inside a project, **Project tools** groups related actions under Evidence, Workflow, Code and Project. On a phone, choose **Tools**. In a completed review, **Workflow** opens the step list and settings on small screens. Use **Back to draft** or **Back to writing** after scrolling to a source note. Escape closes the run map while keeping the source open.
+
+On narrow screens **Ask** opens the paragraph question and **Changes** opens suggestions. Reviewr keeps the original and proposed wording together. Strikethrough marks a removal and an underline marks an addition.
+
 ## Ask a question or change a plan
 
 Before starting, open **Workflow settings** and choose the workflow or a step. **Pause after each step** sets the default. In **Step settings**, set **Pause after this step** to inherit, pause or continue. Gather, Screen and Extract keep their overrides when you change the default. In Screen, **Minimum matching words** sets how many distinct question words a sentence needs for an uncoded paper. Coded papers keep their supplied wording and page.
@@ -167,6 +184,8 @@ For the earlier project format and the upgrade from 0.0.1.9002, the app creates 
 **Run history** lists separate attempts, including stops, pauses and interruptions. The app records a launch before creating the worker. Reopening does not start another run. If the worker is gone, **Resume review** starts a new attempt and reuses verified steps. The same project cannot launch twice from the same action. A changed question, step output or missing checkpoint can block reuse. Restore a clean copy or create a new review. A new attempt can repeat the unfinished step.
 
 **Earlier reader** imports a standalone `reviews.sqlite3` backup from the older Python reader into `Reader archives`. Close that reader before copying the database. Keep the entire original folder for rollback. The archive retains the database copy, every revision in `history.jsonl` and the latest decisions in `reviews.jsonl`. Search the archive by text, note or item ID. The records keep their earlier identities and page links. This is a read-only migration. It does not import the PDFs, connect old records to new claims or switch the original writer.
+
+### Coding replay
 
 **Coding replay** shows two test attempts from a recorded offline harnessr example. Select the failed attempt, compare it with the successful repair and inspect the returned patch. **Open result.json** can also read an existing harnessr coding result under 5 MB. The viewer displays only known status labels, application state and recorded counts. Missing counts stay unknown. The uploaded result is temporary. The viewer never runs commands, applies a patch or submits a model request.
 

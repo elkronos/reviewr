@@ -25,7 +25,7 @@ window.reviewrTools = options => {
     b.append(body,el("span","›","tool-arrow"));
     return b;
   }
-  let pending=false,view="";
+  let pending=false,view="",shortcut="";
   function notice(text,error=false) {
     msg.textContent=text;
     msg.hidden=!text;
@@ -46,6 +46,9 @@ window.reviewrTools = options => {
   }
   function show(name,title,back=menu) {
     view=name;
+    // A home shortcut skips the tools menu. Escape returns to its launcher.
+    if (shortcut===name && back===menu) back=null;
+    content.classList.toggle("tool-menu",name==="menu");
     $("toolsBack").hidden=!back;
     $("toolsBack").onclick=back;
     $("toolsTitle").textContent=title;
@@ -59,19 +62,28 @@ window.reviewrTools = options => {
   const runs=window.reviewrRuns({runMap,el,action,row,show,request,content,notice,current,ready,open,dialog});
   const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,content,notice,dialog});
   function menu() {
+    shortcut="";
     show("menu","Project tools",null);
     const job=current();
-    if (job) content.append(el("p",job.question,"tool-question"));
+    const group=title=>content.append(el("h3",title,"tool-section"));
     if (job) {
-      content.append(row("Workflow runs","Revise, compare or open another run. Save or use a template.","runs",()=>request("runs")));
-      if(job.state==="complete") content.append(row("Source library","Review metadata, group editions and link evidence.","library",()=>library.open()));
-      controls.menu(job);
+      content.append(el("p",job.question,"tool-question"));
+      if (job.state==="complete") {
+        group("Evidence");
+        content.append(row("Source library","Review metadata, group editions and link evidence.","library",()=>library.open()));
+        controls.menu(job);
+      }
+      group("Workflow");
+      content.append(row("Workflow runs","Compare runs or revise a workflow.","runs",()=>request("runs")),
+        row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
     }
+    group("Code");
+    content.append(row("Review a patch","Compare a proposed R change with its base and check each test.","patches",()=>request("patches")),
+      row("Coding replay","Explore a worked repair or open a saved result.","coding",()=>request("coding")));
+    group("Project");
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
-    if (job) content.append(row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
-    content.append(row("Citation trial","Practice checking claims and findings against three fictional reports.","citationTrial",trial),
-      row("Review a patch","Compare a proposed R change with its base and review each test.","patches",()=>request("patches")),
-      row("Coding replay","Explore a two-attempt example or open a saved result.","coding",()=>request("coding")),
+    if(job) controls.limits();
+    content.append(row("Citation trial","Practice with three fictional reports.","citationTrial",trial),
       row("Earlier reader","Import a database backup and browse its review history.","archives",()=>request("archives")));
   }
   $("tools").onclick=()=>{
@@ -278,8 +290,15 @@ window.reviewrTools = options => {
     if (message.view==="problem") notice(message.data.message,true);
     else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...library.views,...runs})[message.view](message.data);
   });
-  return {evidence(id) {
+  return {code(op) {
+    if(pending || !["patches","coding"].includes(op)) return;
+    dialog.showModal();
+    shortcut=op;
+    show(op,op==="patches"?"Review a patch":"Coding replay");
+    request(op);
+  },evidence(id) {
     if (pending) return;
+    shortcut=id==null?"library":"";
     dialog.showModal();
     library.open(id);
   },manual(index) {

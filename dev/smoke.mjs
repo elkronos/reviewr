@@ -3,6 +3,7 @@
 import {spawn, execFileSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync} from "node:fs";
 import {createServer} from "node:net";
+import {checkLayout} from "./check-layout.mjs";
 import {checkNavigation} from "./check-navigation.mjs";
 import {checkEditing} from "./check-editing.mjs";
 import {tmpdir} from "node:os";
@@ -73,8 +74,8 @@ async function screenshot(label){
   const data=await call("Page.captureScreenshot",{format:"png"});
   writeFileSync(join(process.env.QA_OUTPUT,label+".png"),Buffer.from(data.data,"base64"));
 }
-async function resize(width){
-  await call("Emulation.setDeviceMetricsOverride",{width,height:920,mobile:false,deviceScaleFactor:1});
+async function resize(width,height=920){
+  await call("Emulation.setDeviceMetricsOverride",{width,height,mobile:false,deviceScaleFactor:1});
   await wait(110);
   assert.equal(await js("document.documentElement.scrollWidth <= innerWidth"),true);
 }
@@ -87,6 +88,10 @@ try{
   await call("Page.navigate",{url});
   await until('window.Shiny?.shinyapp?.isConnected() && document.activeElement.id==="question"');
   await resize(1200);await screenshot("home");
+  await click("#startMetadata");
+  await until('document.querySelector("#startReviews").textContent.includes("No completed reviews")');
+  await click("#startReturn");
+  assert.equal(await js('document.activeElement.id'),"question");
   await click("#example");
   await until('document.querySelector("#manual")');
   await click("#manual");await click("#saveSettings");
@@ -113,6 +118,8 @@ try{
   await call("Input.dispatchKeyEvent",{type:"keyDown",key:"ArrowRight",code:"ArrowRight"});
   assert.equal(await js('document.activeElement.id'),"step-3");
   await click("#expand");
+  // A compact review can fit entirely in a tall window. Exercise a real scroll.
+  await resize(1200,720);
   await js('const para=document.getElementById("text-claim-1").firstChild;window.getSelection().setBaseAndExtent(para,1,para,23);window.scrollTo(0,76)');
   const selectedText=await js("String(window.getSelection())");
   const draftY=await js("scrollY");
@@ -181,6 +188,7 @@ try{
   assert(await js('document.querySelector(".compact-quote").offsetHeight>0'));
   await click("#companion .quiet");
   assert(await js('document.querySelector("#companion").hidden && document.activeElement.id==="open-claim-1"'));
+  await click("#showWorkflow");
   await click("#flow button:nth-child(3)");await until('document.querySelector("#document h2").textContent.includes("2 of 3")');
   await click("#controls .quiet");
   assert(await js('document.querySelectorAll(".citation").length===2'));
@@ -223,6 +231,7 @@ try{
   await click(".conflict button:last-child");await click("#save");
   await until('document.querySelector("#flag-claim-1").textContent==="Verified"');
   assert.equal(JSON.parse(readFileSync(join(folder,"reviews.jsonl"),"utf8")).notes,"My original window");
+  if(!await js('document.getElementById("step-3").offsetWidth'))await click("#showWorkflow");
   await click("#step-3");
   await until('document.querySelector("#controls .quiet")?.textContent.includes("claim 1")');
   await wait(170);
@@ -390,7 +399,7 @@ try{
   await until('document.querySelector(".page")?.textContent.includes("Footnotes") && !document.querySelector(".pdf-hit")');
   await click('button[aria-label="Next page"]');
   await until('document.querySelector(".pdf-hit")');
-  await resize(320);await click("#expand");await resize(320);await js('document.getElementById("flow").scrollIntoView()');await screenshot("list");await click("#expand");await resize(1050);
+  await resize(320);await click("#showWorkflow");await click("#expand");await resize(320);await js('document.getElementById("flow").scrollIntoView()');await screenshot("list");await click("#expand");await resize(1050);
   await click("#new");await until('!document.querySelector("#welcome").hidden');
   const setPapers=async files=>{
     const {root:page}=await call("DOM.getDocument");
@@ -524,6 +533,11 @@ try{
   await click("#writePropose");
   await until('document.querySelector("#writeHeading")?.textContent==="Change 1 of 2"');
   await screenshot("proposals");
+  await resize(320,480);
+  await js('document.querySelector("#writeBody details").open=true');
+  await closeVisible("writeAccept");await closeVisible("writeClose");
+  await screenshot("changes-phone");
+  await resize(1200);
   await click("#writeAccept");
   await until('document.querySelector("#writeHeading")?.textContent==="Change 1 of 1"');
   await click("#writeReject");
@@ -1029,6 +1043,7 @@ try{
   await click("#toolsDone");
   console.log("PASS  local provider, exact text, denial, price change, retry, timeout, shared balance, restart and revocation");
   await checkNavigation({root,js,click,until,reload});
+  await checkLayout({js,click,until,call,screenshot,closeVisible});
   assert.deepEqual(errors,[]);
   console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");

@@ -97,7 +97,13 @@ recent_plans <- function(root) {
       x <- read_json(file.path(root, id, "plan.json"))
       # A partial summary must not make sorting every other project fail.
       if (!valid_plan_summary(x,id)) return(NULL)
-      list(id = id, question = x$question, created = x$created, linked = !is.null(x[["lineage"]]), restored = !is.null(x$restored_from))
+      status <- file.path(root,id,"status.json")
+      complete <- file.exists(status) && tryCatch({
+        record <- read_json(status)
+        identical(record[["state"]],"complete") && valid_id(record[["attempt"]])
+      }, error=function(e) FALSE)
+      list(id=id,question=x$question,created=x$created,complete=complete,
+           linked=!is.null(x[["lineage"]]),restored=!is.null(x$restored_from))
     }, error = function(e) NULL)
   })
   plans <- Filter(Negate(is.null), plans)

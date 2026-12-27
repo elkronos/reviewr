@@ -193,6 +193,12 @@
     else url.searchParams.delete("project");
     history.replaceState(history.state,"",url);
   }
+  let landing=null;
+  const start=window.reviewrStart({el,button,send,tools:projectTools,open(id,tool) {
+    if(!leaveProject()) return;
+    landing={id,tool};
+    send("open",{id});
+  }});
   function home(data) {
     syncLink(null);
     job = null;
@@ -202,6 +208,8 @@
     $("question").value = "";
     $("plan").disabled = true;
     $("example").disabled = false;
+    landing=null;
+    start.reset();
     intake.open(data);
     $("question").focus();
   }
@@ -220,18 +228,24 @@
     if (!e.target.closest("#history,#recent")) hideHistory();
   });
   document.addEventListener("keydown", e => {
-    if (switching || $("utility").open || $("writeDialog").open) return;
-    if ($("contextDialog").open || e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
+    // Native dialogs own Escape, including the workflow map over a restored PDF.
+    if (switching || document.querySelector("dialog[open]")) return;
+    if (e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
     if (!$("history").hidden) { hideHistory(); $("recent").focus(); }
     else if (selected) returnToWork();
     else if (target || incoming) closeSource();
     else if (place?.expanded) $("expand").click();
+    else if ($("showWorkflow").offsetWidth && $("showWorkflow").getAttribute("aria-expanded")==="true") {
+      $("showWorkflow").click();
+      $("showWorkflow").focus();
+    }
   });
   Shiny.addCustomMessageHandler("home",data=>{
     finishSwitch();
     home(data);
   });
   Shiny.addCustomMessageHandler("recent", data => {
+    start.recent(data.reviews);
     const box = $("history");
     box.replaceChildren(el("p","Recent reviews","eyebrow"));
     if (!data.reviews.length) box.append(el("p","Your saved reviews will appear here.","muted"));
@@ -247,6 +261,7 @@
   Shiny.addCustomMessageHandler("problem", data => {
     const failedSwitch=["new","open","trial"].includes(data.op);
     if (failedSwitch) {
+      landing=null;
       switchingToProject(false);
       tell(data.message);
     }
@@ -519,12 +534,17 @@
     const btn=$("linkedEvidence");
     if (btn) btn.textContent="Linked evidence ("+(c.links?.length || 0)+")"+(c.recheck?" · Recheck":"");
   }
+  $("showWorkflow").onclick=()=>{
+    const toggle=$("showWorkflow");
+    toggle.setAttribute("aria-expanded",String(toggle.getAttribute("aria-expanded")!=="true"));
+  };
   function render() {
     const running=job.state==="running", done=job.state==="complete", planned=job.state==="planned";
     const i=selected || (done ? 5 : planned ? 1 : job.state==="paused" ? job.completed : job.step);
     $("project").hidden=false; $("welcome").hidden=true; $("title").textContent=job.question;
     $("phase").textContent=(job.restored?"Restored copy · ":"")+({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
       stopped:"Review stopped",failed:"Step needs attention",interrupted:"Run interrupted",complete:"Draft · Your review"})[job.state];
+    $("project").classList.toggle("review-ready",done && i===5);
     $("workflowRuns").hidden=!(done || job.lineage);
     workflow.render(job,i,k=>place.expanded?runMap.reading('current',k):inspect(k));
     const bar=$("controls");
@@ -545,7 +565,7 @@
     const box=$("document");
     box.replaceChildren();
     if (done && i===5 && writer.inEditor()) {
-      $("phase").textContent="Manuscript · Tracking on";
+      $("phase").textContent="Writing · Your review";
       writer.showWriter(box);
       return;
     }
@@ -556,6 +576,21 @@
   Shiny.addCustomMessageHandler("opened",data=>{
     finishSwitch();
     showJob(data);
+    const action=landing;
+    landing=null;
+    if(action?.id===data.id && data.state==="complete") {
+      const library=action.tool==="library";
+      const dialog=$(library?"utility":"runMap");
+      if(library) projectTools.evidence(null);
+      else runMap.reading("current");
+      // The launcher is on the now hidden home screen. A restored PDF
+      // can finish loading after the dialog has already claimed focus.
+      if(dialog.open) dialog.addEventListener("close",()=>{
+        if(job?.id!==action.id || switching || document.querySelector("dialog[open]")) return;
+        if(document.activeElement===document.body)
+          ($("backToDraft") || $("document").querySelector("h2"))?.focus({preventScroll:true});
+      },{once:true});
+    }
   });
   Shiny.addCustomMessageHandler("job",data=>{
     // Progress messages are never confirmation of a project switch.
@@ -573,6 +608,7 @@
     if (entering) {
       syncLink(job.id);
       place=reading.open(job);
+      $("showWorkflow").setAttribute("aria-expanded",String(place.expanded));
       selected=place.step;
       thread=[];
       threadOpen=place.discussion;
@@ -880,7 +916,8 @@
     const after=list.slice(index+1).find(c=>c.available);
     const claimBar=el("div",null,"claim-bar");
     const previousClaim=button("‹",()=>citation(before));
-    const nextClaim=button("Next "+noun+" ›",()=>citation(after));
+    const nextClaim=button("",()=>citation(after));
+    nextClaim.append(el("span","Next "+noun+" ","wide-label"),"›");
     previousClaim.id="previousClaim";
     nextClaim.id="nextClaim";
     previousClaim.setAttribute("aria-label","Previous "+noun);
@@ -959,7 +996,7 @@
         editLink:true,resultPage:form.resultPage,recovered:form.recovered,links:target.links || []});
     },"primary");
     save.id="save";
-    const actions=el("div",null,"bar");actions.append(save,feedback,revert);
+    const actions=el("div",null,"bar review-actions");actions.append(save,feedback,revert);
     const scope=kindSelect("reviewType");
     scope.className="scope";
     scope.hidden=writer.inEditor();
@@ -981,7 +1018,9 @@
     const quote=el("p",target.statement || "“"+target.quote+"”","compact-quote");
     const evidence=button("Linked evidence",()=>projectTools.evidence(target.id),"quiet");
     evidence.id="linkedEvidence";
-    panel.replaceChildren(top,heading(target.name),quote,nav,tools,viewport,evidence,recovery,scope,vlabel,status,nlabel,note,actions,conflict,history);
+    const choices=el("div",null,"bar review-options");
+    choices.append(scope,evidence);
+    panel.replaceChildren(top,heading(target.name),quote,nav,tools,viewport,choices,recovery,vlabel,status,nlabel,note,actions,conflict,history);
     updateEvidenceButton(target);
     showPage(data);
     recoveryOptions(data.backups);

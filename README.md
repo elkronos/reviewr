@@ -8,6 +8,8 @@ In reviewr, you can flag the claim, verify the count and leave a note about the 
 
 [![The local reviewr app with a draft on the left and the highlighted passage on page 2 of Harbor.pdf on the right](site/workspace.png)](https://elkronos.github.io/reviewr/)
 
+From the start screen, choose **Papers** to read and write, **Metadata** to correct a source, **Code** to inspect a coding run or check a proposed R patch, or **Workflows** to see what happened in a review. If reviewr opens your last project, choose **Project tools** to work there or **New review** to see all four choices.
+
 ## Run reviewr
 
 You need R 4.1 or later, Git and the `sqlite3` command-line shell. We tested the local Shiny app on macOS with R 4.6.1. The optional R patch checker also requires macOS and `sandbox-exec`.

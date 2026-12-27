@@ -271,6 +271,7 @@ reviewr_app <- function(root) {
     shiny::includeScript(assets("app", "reading.js")),
     shiny::includeScript(assets("app", "workflow.js")),
     shiny::includeScript(assets("app", "intake.js")),
+    shiny::includeScript(assets("app", "start.js")),
     shiny::includeScript(assets("app", "context.js")),
     shiny::includeScript(assets("app", "writing.js")),
     shiny::includeScript(assets("app", "reviewr.js"))

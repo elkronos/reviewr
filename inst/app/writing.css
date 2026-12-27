@@ -5,7 +5,11 @@
 .write-tools button{font-size:14px;padding:7px 11px}
 #writingSheet{margin-top:14px;border-top:1px solid var(--edge)}
 #writingSheet>.bar{margin-bottom:16px}
-.writing-block{border-left:3px solid transparent;margin:14px 0;padding-left:12px}
+.manuscript-tools{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.manuscript-head{flex:auto;max-width:460px}
+.document-tools{margin:0}
+#writingSheet>.write-tools{background:var(--soft);padding:8px;border-radius:11px}
+.writing-block{border-left:3px solid transparent;max-width:72ch;margin:14px auto;padding-left:12px}
 .writing-block:focus-within{border-color:var(--green)}
 .manuscript-input{display:block;width:100%;padding:6px 0;min-height:52px;max-height:60vh;resize:none;overflow:auto;font:20px/1.65 Georgia,serif;border:0;background:transparent;outline:none}
 .manuscript-input:focus-visible{outline:none}
@@ -28,11 +32,32 @@
 #writeBody .version{white-space:pre-wrap;font:18px/1.6 Georgia,serif;padding:12px;background:var(--back)}
 .version del{background:#ffdcd8;color:#812e1d}
 .version ins{background:#d5efdb;color:#155241}
+.version del,.version ins{padding:2px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.version del~ins{margin-inline-start:5px}
+#writeDialog #writeBody:has(.decision-actions){scroll-padding-bottom:84px}
+@media(max-width:420px){
+  .decision-actions{gap:5px}
+  .decision-actions button{padding-inline:9px}
+}
+.decision-actions{position:sticky;bottom:-4px;background:var(--paper);border-top:1px solid var(--edge);padding:10px 0 4px}
 .source-choice,.check-link{width:100%;margin-top:9px;text-align:left;line-height:1.6}
 .source-choice small{display:block}
 .source-choice p{font:17px/1.5 Georgia,serif;margin-top:6px}
 @media(max-width:800px){
   .manuscript-input{font-size:18px}
-  .write-tools button,.linked-source,.link-options{min-height:42px}
+  .write-tools button,.linked-source,.link-options{min-height:44px}
   .writing-block{padding-left:7px}
+}
+@media(max-width:560px){
+  .manuscript-tools{gap:6px}
+  .write-tools{gap:4px}
+  .write-tools button{font-size:13px;padding:5px}
+  .document-tools{display:grid;grid-template-columns:auto auto auto;width:100%}
+  .document-tools button{padding-inline:3px;overflow-wrap:anywhere}
+  #writingSheet>.write-tools{display:grid;grid-template-columns:auto auto auto}
+  #writeOptions{grid-column:2/-1}
+  #writeCite{min-width:44px}
+  #writingSheet{margin-top:8px;border:none}
+  #writingSheet>.write-tools{margin:0;padding:6px}
+  .writing-block{margin-top:10px}
 }

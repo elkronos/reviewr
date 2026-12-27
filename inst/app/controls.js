@@ -181,8 +181,10 @@ window.reviewrControls = options => {
       content.append(row("Source details","Correct a title, author, year, edition or DOI.","references",()=>request("references")),
         row("Export evidence","Create a local copy for analysis or an assistant.","exportEvidence",exportOptions));
     }
+  }
+  function limits() {
     content.append(row("Spending limits","Offline only · Simulate a shared review and chat budget.","allowance",()=>request("allowance")));
   }
   const practice=window.reviewrProvider({...options,field,money,amount});
-  return {menu,views:{reference,references,preview,exported,allowance,...practice}};
+  return {menu,limits,views:{reference,references,preview,exported,allowance,...practice}};
 };

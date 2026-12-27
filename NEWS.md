@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9018
+
+* Choose Papers, Metadata, Code or Workflows on the start screen. Look through the choices without clearing your paper question. Metadata and Workflows open the selected review's library or run map.
+* Keep the source return button and the Project tools close button visible while scrolling. Escape closes the run map without closing the paper behind it.
+* Read and write higher on the page. On small screens, open Workflow to inspect steps. Page and claim arrows have larger touch targets.
+* Keep edit decisions in view while comparing wording. The change preview identifies removed and added text for screen readers.
+
 # reviewr 0.0.1.9017
 
 * Keep citations, questions and edit suggestions on the paragraph you chose, even if focus moves during a save. If the wording itself changes, select it again.
