@@ -114,11 +114,15 @@ allowance_home <- function(dir) {
 flow_budget_snapshot <- function(dir,dest) {
   ledger <- allowance_home(dir)
   if (identical(ledger,dir)) return(invisible(NULL))
+  provider_schema(ledger)
+  provider_schema(dest)
   path <- file.path(ledger,"reviews.sqlite3")
   sqlite(dest,paste0("ATTACH DATABASE ",sql_text(path)," AS family;
       BEGIN; DELETE FROM main.allowance; DELETE FROM main.reservations;
       INSERT INTO main.allowance SELECT * FROM family.allowance;
       INSERT INTO main.reservations SELECT * FROM family.reservations;
+      DELETE FROM main.provider_attempts;
+      INSERT INTO main.provider_attempts SELECT * FROM family.provider_attempts;
       COMMIT; DETACH DATABASE family;"))
 }
 

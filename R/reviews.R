@@ -75,6 +75,7 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS conversation (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
     (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);"))
+  provider_schema(dir)
   publish_reviews(dir)
 }
 

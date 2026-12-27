@@ -58,12 +58,17 @@ reserve_cost <- function(dir,request,purpose,cents,revision) {
 settle_cost <- function(dir,request,cents) {
   dir <- allowance_home(dir)
   if (!valid_id(request)) stop("Select a pending reservation.")
+  provider_schema(dir)
+  if (nzchar(sqlite(dir,paste0("SELECT request FROM provider_attempts WHERE request=",
+                               sql_text(request),";"),TRUE)))
+    stop("Use the rehearsal receipt to reconcile this request.")
   cents <- whole_cents(cents)
   key <- sql_text(request)
   # Record the actual amount even if it exceeds the estimate. Any overspend
   # remains visible and prevents another reservation against the same cap.
   success <- sqlite(dir,paste0("BEGIN IMMEDIATE; UPDATE reservations SET cost=",cents,
-    ",settled=",sql_text(stamp())," WHERE request=",key," AND cost IS NULL;",
+    ",settled=",sql_text(stamp())," WHERE request=",key," AND cost IS NULL
+    AND NOT EXISTS(SELECT 1 FROM provider_attempts WHERE request=",key,");",
     " SELECT count(*) FROM reservations WHERE request=",key," AND cost=",cents,"; COMMIT;"))
   if (trimws(success)!="1") stop("This reservation is missing or already settled for a different amount.")
   allowance_view(dir)

@@ -131,7 +131,9 @@ window.reviewrControls = options => {
     content.append(metrics);
     const pending=data.pending[0];
     const bar=el("div",null,"money-actions");
-    if (pending) {
+    if (data.practice) {
+      notice("A scripted request is on hold. Check the receipt before continuing.");
+    } else if (pending) {
       notice("New requests are on hold until this cost is known.");
       content.append(el("p","Reserved "+money(pending.amount)+" for "+pending.purpose+". Record the final simulated cost, including zero for a canceled request."));
       const cost=field(bar,"finalCost","Final cost in USD");
@@ -163,6 +165,9 @@ window.reviewrControls = options => {
         content.append(reserve);
       }
     }
+    if (current()?.state==="complete" || data.practice)
+      content.append(row(data.practice?"Resolve held request":"Provider rehearsal",
+        "Select text, review permissions and simulate a reply or timeout.","practice",()=>request("practice")));
     if (data.recent.length) {
       const log=el("details",null,"provenance");
       log.append(el("summary","Recent simulations"));
@@ -178,5 +183,6 @@ window.reviewrControls = options => {
     }
     content.append(row("Spending limits","Offline only · Simulate a shared review and chat budget.","allowance",()=>request("allowance")));
   }
-  return {menu,views:{reference,references,preview,exported,allowance}};
+  const practice=window.reviewrProvider({...options,field,money,amount});
+  return {menu,views:{reference,references,preview,exported,allowance,...practice}};
 };

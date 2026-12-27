@@ -122,6 +122,18 @@ After the first library change, **Export evidence** writes schema version 2. `li
 
 **Spending limits** is a simulation. The starting test limit is zero. Set a test limit, reserve a maximum for a review or chat and close the dialog. Reopen it and enter the final simulated cost. Both share one project limit. A pending cost blocks another reservation, even across a restart. A cost above the limit remains visible and blocks more requests. This exercise cannot authorize spending. All scripts still run offline.
 
+### Rehearse a provider request
+
+In a completed review, choose **Project tools**, **Spending limits** and set a test limit such as 1.00 USD. Open **Provider rehearsal**. The rehearsal uses an in-process harnessr mock. It never contacts a provider or changes evidence, verdicts, writing or workflow settings. The ordinary workflow and local questions remain free.
+
+1. **Start test session** creates a temporary test credential held only by this server session. It expires after ten minutes. No API key is needed or accepted. **Revoke test access** ends the session and cancels unspent approvals.
+2. **Choose text** for review or chat. Check only the passages, saved paragraphs or review question you want. To shorten one, highlight its wording and press **Use selection**. Review needs at least one passage. The selected passages determine which files are in scope. Names help identify the sources locally. No raw files are attached.
+3. Check the exact text and the expandable request messages. Common key patterns and email addresses are masked. This cannot detect every private fact. Check the selection yourself. An approval lasts up to two minutes and covers one attempt. Denial has no cost.
+4. Choose a normal reply, a failure, a lost reply or a price change before previewing. Prices are fictional. Review reserves eight cents and chat reserves four. Successful attempts use six and three respectively. A confirmed failure uses one cent. **Preview retry** retains the same scope and cumulative run limit. A price change cancels the request before it runs.
+5. A lost reply holds the maximum against the project and linked runs after restart. Open **Resolve held request** in Spending limits and compare the test receipt before recording the final cost once. A process interruption without a receipt needs a confirmed simulated amount. A hold blocks new spending. Recording the cost never resends the request.
+
+The shared SQLite ledger stores request and run IDs, attempt numbers, project, scope fingerprint, tariff, limit and outcome alongside reservations and receipts. It stores no raw request text, responses or test credentials. The evidence export remains separate. This rehearsal gives no permission for a live trial.
+
 **Backups** saves a complete, private copy of the selected review inside `Backups` in the projects folder. Pause or stop a running job first. Wait for any pending note to show **Draft saved**. The backup includes source files, the database with notes and drafts, conversation, plan, completed steps and attempt records. The browser's reading position stays in that browser. Copy the whole backup folder to separate storage to protect against a lost drive.
 
 **Restore as copy** checks hashes, source identities, database integrity and review counts before publishing a separate project. **Open restored review** opens it. Changes to this copy leave the original alone. If the source project is lost, place a complete backup folder under `Backups` and reopen Project tools. The list is available from the home screen too.
@@ -193,7 +205,7 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
-The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 11. Gate 12 rehearses provider safeguards with scripted clients and external dispatch disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 11. Gate 12 is under test with scripted clients and external dispatch disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
 
 [Every milestone ends with a bug sweep](docs/PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](docs/BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 

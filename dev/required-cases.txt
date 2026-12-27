@@ -106,3 +106,10 @@ RV105 test-library-sweep.R 6
 RV106 test-library-sweep.R 4
 RV107 test-library-sweep.R 8
 RV108 test-library-sweep.R 6
+RV109 test-provider.R 10
+RV110 test-provider.R 13
+RV111 test-provider.R 13
+RV112 test-provider.R 8
+RV113 test-provider.R 16
+RV114 test-provider.R 9
+RV115 test-provider.R 7

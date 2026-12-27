@@ -20,6 +20,7 @@ project_tools <- function(input, output, session, root, current, render_page=pag
     })
   shiny::outputOptions(output,"exportDownload",suspendWhenHidden=FALSE)
   reply <- function(view, payload) session$sendCustomMessage("utility",list(view=view,data=payload))
+  practice_action <- provider_server(input,session,current,reply)
   library_action <- library_server(input,session,root,current,reply,render_page)
   problem <- function(e) reply("problem", list(message=conditionMessage(e)))
   shiny::observeEvent(input$utility, {
@@ -51,7 +52,9 @@ project_tools <- function(input, output, session, root, current, render_page=pag
       } else {
         if (!identical(x$project,current())) stop("Reopen the selected review.")
         dir <- job_path(root,current())
-        if (startsWith(x$op,"library")) {
+        if (startsWith(x$op,"practice")) {
+          practice_action(dir,x)
+        } else if (startsWith(x$op,"library")) {
           library_action(dir,x)
         } else if (x$op=="runs") {
           reply("runs",flow_overview(dir))
@@ -110,6 +113,8 @@ project_tools <- function(input, output, session, root, current, render_page=pag
             cap=set_allowance(dir,x$cents,x$revision),
             reserve=reserve_cost(dir,x$id,x$purpose,x$cents,x$revision),
             settle=settle_cost(dir,x$id,x$cents))
+          if (length(totals$pending))
+            totals$practice <- any(vapply(provider_ledger(dir)$rows,function(r) is.null(r$cost),logical(1)))
           totals$nextId <- short_id()
           reply("allowance",totals)
         } else if (x$op=="snapshot") {

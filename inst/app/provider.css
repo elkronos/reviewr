@@ -1,0 +1,16 @@
+.practice-bar{gap:8px;margin:14px 0}
+.practice-bar select{min-width:0;max-width:100%}
+.practice-choices{max-height:36vh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--edge);border-radius:10px}
+.practice-item+.practice-item{border-top:1px solid var(--edge)}
+.practice-item .check{margin:0;padding:12px;cursor:pointer}
+.practice-item:has(input:checked){background:var(--soft)}
+.practice-item>div{padding:0 12px}
+.practice-item textarea{font:16px/1.5 Georgia,serif;min-height:92px;width:100%;padding:10px;border:1px solid var(--edge);border-radius:8px}
+.practice-item .bar{margin:0;padding:6px 0 12px}
+.practice-item .bar button{padding:7px 10px}
+.practice-payload{max-height:30vh;overflow:auto}
+@media(max-width:480px){.practice-bar button,.practice-item .bar button{min-height:44px}}
+.practice-raw{margin-top:14px}
+.practice-raw summary{color:var(--green)}
+.practice-excerpt{margin-top:9px;border-left:3px solid var(--green);background:var(--soft);padding:10px 14px}
+.practice-excerpt p{white-space:pre-wrap;font:17px/1.5 Georgia,serif;margin:3px 0}

@@ -85,6 +85,12 @@ window.reviewrTools = options => {
     show("runs","Workflow runs");
     request("runs");
   };
+  dialog.addEventListener("close",()=>{
+    if(view==="practice") {
+      content.replaceChildren();
+      Shiny.setInputValue("closeRehearsal",true,{priority:"event"});
+    }
+  });
   $("toolsDone").onclick=()=>dialog.close();
   dialog.oncancel=e=>{
     if (view!=="menu" && !pending && !$("toolsBack").hidden) { e.preventDefault(); $("toolsBack").click(); }

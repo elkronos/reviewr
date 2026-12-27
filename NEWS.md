@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9013
+
+* Rehearse review or chat requests locally. Select exact excerpts, inspect redactions, approve one mock attempt, deny it or revoke the test session.
+* Share simulated spending across related reviews, chat and retries. Reserve before attempting a request, stop on changed terms and reconcile a lost receipt after reopening.
+
 # reviewr 0.0.1.9012
 
 * Review citation metadata and potential duplicates. Keep editions separate or group them with a preferred file. Preview a batch and undo it from the library history.

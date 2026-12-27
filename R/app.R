@@ -224,6 +224,7 @@ reviewr_app <- function(root) {
       shiny::includeCSS(assets("app", "context.css")),
       shiny::includeCSS(assets("app", "runs.css")),
       shiny::includeCSS(assets("app", "map.css")),
+      shiny::includeCSS(assets("app", "provider.css")),
       shiny::includeCSS(assets("app", "library.css")),
       shiny::includeCSS(assets("app", "patch.css"))
     ),
@@ -236,6 +237,7 @@ reviewr_app <- function(root) {
       shiny::fileInput("originalFile","Restore the original source",accept=c(".pdf",".txt")),
       shiny::fileInput("legacyFile", "Import a reader database copy", accept = ".sqlite3"),
       shiny::fileInput("codingFile", "Read a saved coding result", accept = ".json")),
+    shiny::includeScript(assets("app", "provider.js")),
     shiny::includeScript(assets("app", "controls.js")),
     shiny::includeScript(assets("app", "map.js")),
     shiny::includeScript(assets("app", "patch.js")),
