@@ -620,8 +620,15 @@ try{
   await resize(360);await screenshot("ask-paragraph");
   await click("#contextClose");await reload();
   await until('document.querySelector(".manuscript-input")');
-  await js('document.querySelector(".manuscript-input").focus()');
-  await click("#askParagraph");await until('document.getElementById("queueWording")');
+  // A selection notification can arrive after focus has moved to another
+  // block. Wait for that event, then check the actual target of the question.
+  await js('new Promise(resolve=>{const blocks=document.querySelectorAll(".manuscript-input");'+
+    'const previous=blocks[2];previous.focus();previous.addEventListener("select",()=>resolve(true),{once:true});'+
+    'previous.setSelectionRange(0,previous.selectionEnd===2?3:2);blocks[0].focus();})');
+  assert.equal(await js('document.activeElement.getAttribute("aria-label")'),"Paragraph 1");
+  await click("#askParagraph");await until('document.getElementById("localQuestion")');
+  assert.match(await js('document.querySelector("#contextBody summary").textContent'),/^Paragraph 1 /);
+  await until('document.getElementById("queueWording")');
   assert(await js('!document.querySelector("#contextBody input:checked")'),"Reopening a sent question must retain exclusions");
   await typeIn("#localQuestion","Check the figures");await click("#askSend");
   await until('document.querySelector("#localReply").textContent.includes("No excerpts")');

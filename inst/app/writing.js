@@ -464,8 +464,15 @@ window.reviewrWriting = options => {
         if(!failure) timer=setTimeout(flush,350);
         status();
       };
-      t.onfocus=t.onselect=t.onkeyup=t.onclick=()=>caret(b);
-      t.onblur=()=>{if(changed.has(b.id))flush();};
+      // A queued select can fire after focus moves to another block. Never
+      // let that event change the paragraph used by Ask, Cite or Suggest edits.
+      t.onfocus=t.onselect=t.onkeyup=t.onclick=()=>{
+        if(document.activeElement===t && area(b.id)===t) caret(b);
+      };
+      t.onblur=()=>{
+        if(area(b.id)===t && place()?.cursor?.block===b.id) caret(b);
+        if(changed.has(b.id))flush();
+      };
       t.onkeydown=e=>{
         if(e.key==="s" && (e.ctrlKey||e.metaKey)) {e.preventDefault();flush();}
       };
