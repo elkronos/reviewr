@@ -45,6 +45,20 @@ checked_draft <- function(dir) {
   draft
 }
 
+checked_source <- function(dir,index) {
+  p <- source_paper(dir,index)
+  path <- file.path(dir,p$file)
+  files <- file.path(dir,c(p$file,paste0("pages-",index,".json"),"receipt-2.json",
+                            "stage-5.json","receipt-5.json","plan.json","recipe.json"))
+  if (any(!file.exists(files)) || any(nzchar(Sys.readlink(files))) ||
+      any(file.access(files,4L)!=0L) || any(dir.exists(files)))
+    stop("A selected file changed or is unavailable. Reopen the source.")
+  if (!file.exists(path) || !identical(Sys.readlink(path),"") || file.access(path,4L)!=0L ||
+      !identical(dirname(normalizePath(path)),normalizePath(dir)) || !original_unchanged(dir,p))
+    stop("A selected source changed or is unavailable. Reopen the source.")
+  p
+}
+
 checked_pages <- function(dir,claim) {
   pages <- checked_output(dir,2L,paste0("pages-",claim$index,".json"))
   if (length(pages)!=claim$count || !isTRUE(claim$page %in% seq_along(pages)) ||

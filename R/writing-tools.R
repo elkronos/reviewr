@@ -4,7 +4,9 @@ writing_numbers <- function(text) {
   # Keep a separated sign with its number. Do not turn a range into a minus.
   value <- gsub("(?<=[0-9])-(?=[0-9])"," ",value,perl=TRUE)
   pattern <- paste0("(*UCP)(?:[+-]\\s*)?[0-9]+(?:[.,][0-9]+|[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))*",
-    "(?:[eE][+-]?[0-9]+)?(?:\\s*(?:%|(?:kg|ms|mg|km|mm|cm|ml|g|s|m)\\b))?")
+    "(?:[eE][+-]?[0-9]+)?(?:\\s*(?:%|",
+    "(?:percentage[[:space:]]+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|",
+    "kg|ms|mg|km|mm|cm|mL|ml|g|s|m|L|hr|hrs|min)(?:\u00b2|\u00b3)?\\b))?")
   hits <- regmatches(value,gregexpr(pattern,value,perl=TRUE))[[1L]]
   unique(gsub("(*UCP)\\s+","",hits,perl=TRUE))
 }

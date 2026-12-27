@@ -74,6 +74,9 @@ window.reviewrWriting = options => {
       if(!$("discardProposal")) content.append(action("Discard unsaved edits","discardProposal",()=>modal.close(),"stop"));
     } else modal.close();
   }
+  // A decision can open the next change before the prior close event fires.
+  // Remove old controls only if this dialog stayed closed.
+  modal.onclose=()=>{if(!modal.open) content.replaceChildren();};
   $("writeClose").onclick=closeDialog;
   modal.oncancel=e=>{e.preventDefault();closeDialog();};
   window.addEventListener("beforeunload",e=>{

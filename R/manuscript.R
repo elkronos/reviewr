@@ -79,7 +79,9 @@ writing_replace <- function(doc,i,a,b,value) {
 
 writing_link <- function(dir,key,span,id=short_id()) {
   item <- resolve_claim(dir,key)
-  if (!original_unchanged(dir,item)) stop("Restore the original source before citing it.")
+  paper <- checked_source(dir,item$index)
+  if (!identical(paper$hash,item$hash) || !identical(paper$file,item$file))
+    stop("The cited source changed. Check the original source.")
   checked_pages(dir,item)
   list(id=id,target=key,from=span$from,to=span$to,anchor=span$before,
        source_version=item$hash,record=item$record,page=item$page,quote=item$quote,
@@ -118,7 +120,9 @@ writing_change <- function(dir,old,x) {
       if (isTRUE(r$conflict) || !identical(writing_span(block$text,r)$before,r$before))
         stop("The text overlaps this suggestion. Rework it against the current text.")
       for (link in r$evidence) writing_source(dir,link)
-      if (!is.null(r$choice)) {
+      if (any(c("choice","attach","turn") %in% names(r))) {
+        if (!all(c("choice","attach","turn") %in% names(r)) || !identical(r$author,"local rules"))
+          stop("This suggestion changed. Ask again.")
         # Rebuild the stored option on its original version. The live
         # insertion point may have moved along with independent edits.
         turn <- Filter(function(t) identical(t$id,r$turn),read_thread(dir))

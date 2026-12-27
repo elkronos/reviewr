@@ -127,3 +127,9 @@ RV126 test-writing-assist.R 17
 RV127 test-writing-assist.R 22
 RV128 test-writing-assist.R 7
 RV129 test-writing-assist.R 6
+RV130 test-assist-sweep.R 12
+RV131 test-assist-sweep.R 6
+RV132 test-assist-sweep.R 9
+RV133 test-assist-sweep.R 5
+RV134 test-assist-sweep.R 10
+RV135 test-assist-sweep.R 7

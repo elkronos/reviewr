@@ -110,15 +110,26 @@ wording_edits <- function(text) {
   })
 }
 
+# Protect quotes and word boundaries using the complete paragraph, then
+# offer only changes wholly inside the selected range.
+selected_edits <- function(context) {
+  edits <- wording_edits(context$text)
+  s <- context$selection
+  if (is.null(s)) return(edits)
+  Filter(function(e) e$from>=s$from && e$to<=s$to,edits)
+}
+
 paragraph_reply <- function(context,question) {
   ideas <- writing_ideas(context,question)
   if (!is.null(ideas)) return(ideas)
   text <- context$text
   quotes <- vapply(context$links,function(l) l$quote,"")
-  if (grepl("shorten|concise|tighten|clarity|simplif|suggest|reword|rewrite",question,ignore.case=TRUE)) {
+  request <- tolower(sub(":.*","",question))
+  check <- grepl("\\b(check|verify|validate|contradict|avoid|not|never|don't|don\u2019t)\\b",request)
+  if (!check && grepl("shorten|concise|tighten|clarity|simplif|suggest wording|suggest edits|reword|rewrite",request)) {
     if (identical(context$style,"quotation"))
       return(list(answer="This paragraph is a quotation. Check the wording against the source."))
-    edits <- wording_edits(text)
+    edits <- selected_edits(context)
     if (!length(edits)) return(list(answer=paste("No phrase matched the local wording rules.",
       "Use Suggest edits to write an alternative. I have not checked the meaning.")))
     return(list(answer=paste("I found",length(edits),if (length(edits)==1L) "possible wording change." else "possible wording changes.",
@@ -129,9 +140,25 @@ paragraph_reply <- function(context,question) {
     if (!length(quotes)) return(list(answer="No excerpts were included. Add one to compare the wording and figures."))
     absent <- setdiff(writing_numbers(text),excerpt_numbers(quotes))
     checks <- passage_checks(text,quotes)
+    anchored <- unlist(lapply(context$links,function(l) {
+      if (is.null(l$from)) return(NULL)
+      note <- if (isTRUE(l$recheck)) paste(l$target,"- Recheck the citation anchor after editing.")
+      if (l$to==l$from) return(note)
+      left <- l$from
+      right <- l$to
+      if (!is.null(context$selection)) {
+        left <- max(left,context$selection$from)
+        right <- min(right,context$selection$to)
+      }
+      if (right<=left) return(note)
+      span <- substr(context$text,left+1L,right)
+      c(note,vapply(passage_checks(span,l$quote),function(f)
+        paste(l$target,"-",f$type,"-",f$message),""))
+    }),use.names=FALSE)
     return(list(answer=paste(c(
       if (length(absent)) paste("Figures absent from the included excerpts:",paste(absent,collapse=", ")) else
-        "I found no unmatched figures in this comparison.",
+        if (!length(anchored)) "I found no unmatched figures in this comparison.",
+      anchored,
       vapply(checks,function(f) paste(f$type,"-",f$message),""),
       vapply(context$links,function(l) paste0(l$target," \u00b7 p. ",l$page," \u00b7 \u201c",l$quote,"\u201d"),""),
       "Check the surrounding page. This comparison cannot establish support or causality."),collapse="\n")))
@@ -192,7 +219,7 @@ discussion_proposal <- function(dir,old,id,choice=NULL) {
   if (!identical(pin,live) || identical(live$style,"quotation"))
     stop("The suggestion or its evidence changed. Ask again.")
   if (length(turn$options)) return(writing_option(live,turn,choice))
-  if (!is.null(choice) || !identical(wording_edits(pin$text),turn$edits))
+  if (!is.null(choice) || !identical(selected_edits(pin),turn$edits))
     stop("The suggestion or its evidence changed. Ask again.")
   list(block=pin$block,changes=turn$edits,reason="Simplify wording",evidence=pin$links,turn=id)
 }

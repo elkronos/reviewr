@@ -14,10 +14,10 @@ writing_sources <- function(dir,attached) {
 writing_source <- function(dir,link) {
   item <- resolve_claim(dir,link$target)
   plan <- check_plan(dir)
-  paper <- plan$papers[[item$index]]
+  paper <- checked_source(dir,item$index)
   if (!identical(read_json(file.path(dir,"recipe.json")),workflow_recipe(plan)) ||
       !identical(item$file,paper$file) || !identical(item$hash,paper$hash) ||
-      !original_unchanged(dir,paper) || !identical(item$hash,link$source_version) ||
+      !identical(item$hash,link$source_version) ||
       !identical(item$quote,link$quote) || !identical(item$page,link$page) ||
       !identical(item$record,link$record))
     stop("The cited evidence changed. Check the original source.")
@@ -100,26 +100,34 @@ writing_ideas <- function(context,question) {
   prompt <- tolower(sub(":.*","",question))
   option <- function(title,text) list(title=title,text=text,spans=list(),replace=FALSE)
   has <- function(p) grepl(p,prompt,perl=TRUE)
-  if (has("\\b(draft|compose|write a passage|insert (a )?quote|replace (the )?selection)\\b")) {
+  # A mention of a draft in a validation request is not an instruction
+  # to create one. Only an explicit writing prompt offers an insertion.
+  prompt <- trimws(sub("^(?:please |can you |could you |help me )+","",trimws(prompt),perl=TRUE))
+  if (has("\\b(check|verify|validate|contradict|avoid|not|never|don't|don\u2019t)\\b")) return(NULL)
+  if (has("^(?:draft|compose|write (?:a |the )?(?:passage|paragraph)|insert (?:a )?quote|replace (?:the )?selection)\\b")) {
     if (!length(links)) return(list(answer="Choose at least one excerpt to draft from. No text was proposed."))
     replace <- has("replace (the )?selection")
     if (replace && (is.null(context$selection) || length(links)!=1L))
       return(list(answer="Select text in the paragraph and include exactly one excerpt to replace it."))
     options <- list(quoted_draft(links,replace))
     intro <- "Check the exact wording and its context. Accepting adds the text and its citation links together."
-  } else if (has("\\b(thesis|theses|argument)\\b")) {
+  } else if (has("^(?:(?:suggest|propose|write|compare|give me) )?(?:(?:a|two|some|working|possible) )*(?:thesis|theses|argument)\\b")) {
     if (!length(links)) return(list(answer="Choose an excerpt for a working thesis, or brainstorm questions first."))
     # A working thesis is an interpretation to test, never a generated finding.
     first <- quoted_draft(links)
     first$title <- "Limits of the evidence"
-    first$text <- paste(first$text,"These observations alone cannot distinguish an effect from other explanations.")
+    directions <- unique(unlist(lapply(links,function(l) writing_direction(l$quote))))
+    claim <- if (length(directions)>1L)
+      "The reports describe different patterns. Differences in measurement could account for the contrast." else
+      "The reported observations leave competing explanations open."
+    first$text <- paste(first$text,claim)
     second <- first
     second$title <- "Measurement"
     second$text <- paste(quoted_draft(links)$text,
       "The interpretation depends on what was measured and over which period.")
     options <- list(first,second)
     intro <- "Two working theses to test. Citations cover the quotations only. The interpretation needs your review."
-  } else if (has("\\b(outline|structure)\\b")) {
+  } else if (has("^(?:(?:suggest|make|sketch|write|create) )?(?:(?:a|an|two) )?(?:outline|structure)\\b")) {
     options <- list(
       option("Organize by question",paste0("1. State the question behind ",focus,
         "\n2. Compare the reported findings and how each outcome was measured",
@@ -128,7 +136,7 @@ writing_ideas <- function(context,question) {
         "\n2. Group studies by design, population and time period",
         "\n3. Reconcile disagreements and identify missing comparisons")))
     intro <- "Choose a structure to adapt. These are planning prompts, without citations."
-  } else if (has("brainstorm|direction|research gap|topics?\\b")) {
+  } else if (has("^(?:suggest |explore )?(?:brainstorm|directions?|research gaps?|topics?)\\b")) {
     options <- list(
       option("Compare explanations",paste0("What else might explain the observations concerning ",focus,"?")),
       option("Look for exceptions",paste0("In which populations or settings might the evidence about ",focus," differ?")),

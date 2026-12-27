@@ -156,7 +156,8 @@ window.reviewrContext=options=>{
       const c=pin.context;
       const key=JSON.stringify([pin.project,c.type,c.block||c.step,c.revision,c.version,c.attempt,c.state,c.done,c.selection]);
       const matches=t=>t.context?.type===c.type && (paragraph?t.context.block===c.block:t.context.step===c.step);
-      const isCurrent=t=>matches(t) && t.context.revision===c.revision && (paragraph ||
+      const isCurrent=t=>matches(t) && t.context.revision===c.revision && (paragraph ?
+        t.context.selection?.from===c.selection?.from && t.context.selection?.to===c.selection?.to :
         (t.context.version===c.version && t.context.attempt===c.attempt &&
          t.context.state===c.state && t.context.done===c.done));
       const lastSent=pin.entries.slice().reverse().find(isCurrent);

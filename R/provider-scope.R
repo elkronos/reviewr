@@ -54,20 +54,6 @@ provider_choices <- function(dir) {
   rows
 }
 
-provider_source <- function(dir,index) {
-  p <- source_paper(dir,index)
-  path <- file.path(dir,p$file)
-  files <- file.path(dir,c(p$file,paste0("pages-",index,".json"),"receipt-2.json",
-                            "stage-5.json","receipt-5.json","plan.json","recipe.json"))
-  if (any(!file.exists(files)) || any(nzchar(Sys.readlink(files))) ||
-      any(file.access(files,4L)!=0L) || any(dir.exists(files)))
-    stop("A selected file changed or is unavailable. Reopen the rehearsal.")
-  if (!file.exists(path) || !identical(Sys.readlink(path),"") || file.access(path,4L)!=0L ||
-      !identical(dirname(normalizePath(path)),normalizePath(dir)) || !original_unchanged(dir,p))
-    stop("A selected source changed or is unavailable. Reopen the rehearsal.")
-  p
-}
-
 provider_scope <- function(dir,purpose,selected) {
   if (!is.list(selected) || !length(selected)) stop("Select at least one excerpt.")
   rows <- provider_choices(dir)
@@ -82,7 +68,7 @@ provider_scope <- function(dir,purpose,selected) {
       stop("A selection changed. Reopen the rehearsal.")
     seen <- c(seen,key)
     if (!is.null(row$source)) {
-      p <- provider_source(dir,row$source)
+      p <- checked_source(dir,row$source)
       files <- c(files,p$index)
       if (valid_id(key)) {
         link <- Filter(function(l) identical(l$id,key),library_state(library_events(dir))$links)[[1L]]

@@ -57,7 +57,8 @@ async function reload(){
   await until("performance.timeOrigin!=="+prev+" && document.readyState==='complete' && window.Shiny?.shinyapp?.isConnected()");
 }
 async function click(selector){
-  await until("document.querySelector("+JSON.stringify(selector)+")?.disabled===false");
+  await until("(()=>{const b=document.querySelector("+JSON.stringify(selector)+");"+
+    "return b?.disabled===false && !b.closest('[inert],dialog:not([open])') && !b.matches(':disabled');})()");
   await js("document.querySelector("+JSON.stringify(selector)+").click()");
 }
 async function screenshot(label){
@@ -641,7 +642,7 @@ try{
   assert(await js('!document.getElementById("localReply").textContent.includes("320")'));
   await resize(360);await screenshot("writing-assist-mobile");await resize(1200);
   await screenshot("writing-assist");
-  await click("#queueChoice0");await until('document.querySelector("#writeAccept")');
+  await click("#queueChoice0");await until('document.querySelector("#writeDialog[open] #writeAccept") && !document.getElementById("writeBody").inert');
   assert(await js('document.querySelector("#writeBody").textContent.includes("link 1 quoted passage")'));
   await click("#writeAccept");
   await until('Array.from(document.querySelectorAll(".manuscript-input")).some(x=>x.value.includes("523") && x.value.startsWith("The source reports"))');
