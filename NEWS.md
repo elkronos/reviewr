@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9019
+
+* Start each new evidence link with a fresh search. Return from the page viewer to keep the selected passage on the same form.
+* Keep the source library's page number on the page in view if a jump fails. An invalid number now shows the available range.
+* Keep the previous `reviews.jsonl` if a decision at the same revision points to different evidence. Check for conflicts before exporting or creating a backup.
+* Check each batch of metadata corrections against the library history, including changes later undone. Stop when part of a batch is missing or inconsistent.
+
 # reviewr 0.0.1.9018
 
 * Choose Papers, Metadata, Code or Workflows on the start screen. Look through the choices without clearing your paper question. Metadata and Workflows open the selected review's library or run map.

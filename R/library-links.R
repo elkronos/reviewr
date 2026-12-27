@@ -74,8 +74,10 @@ library_link <- function(dir,x,id) {
 library_page <- function(dir,x,render_page) {
   p <- source_paper(dir,x[["source"]])
   pages <- library_pages(dir,p)
-  page <- writing_int(x[["page"]],length(pages))
-  if (!page) stop("Choose a page in the source.")
+  page <- x[["page"]]
+  if (!is.numeric(page) || length(page)!=1L || !page %in% seq_along(pages))
+    stop("Choose a page in the source.")
+  page <- as.integer(page)
   text <- pages[[page]]
   s <- NULL
   if (!is.null(x[["spans"]])) {

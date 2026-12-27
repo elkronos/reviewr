@@ -278,3 +278,16 @@ The [Pages checks](../dev/check-pages.mjs) exercise five examples on a fresh bro
 - **Return and reset.** Follow a citation and return to the same control. Switch examples without losing a decision. Reset all to restore the sample, including the original file selection and source details.
 
 The public demo uses fixed results and in-memory sample records. The local app runs the supported R checks and stores review history. The browser tests cover the demo interactions.
+
+## 26 December 2026 · Gate 14 follow-up · Evidence and source corrections
+
+The 153 existing cases passed on `4ffbf92`. Each of the six [new regression cases](../tests/testthat/test-evidence-sweep.R) failed on that build. The focused repeat on 0.0.1.9019 passed all 40 new assertions. The required suite now has 159 cases and 1,466 assertions.
+
+| What went wrong | What to check |
+|---|---|
+| After choosing an occurrence in Harbor.pdf, a blank form for the Maple claim could reuse the Harbor passage. | In the [browser check](../dev/smoke.mjs), switch claims after choosing a match. A new form needs its own match. Inspect a passage across two pages and return to the same form. The selection should remain available. |
+| The library could show page 2 with 7 in the page box and report an error about writing. | RV158 and the browser check cover invalid page numbers. Temporarily replace the PDF during a valid jump. Keep the original number and highlighted text until the requested page loads. Restore the file and try again. |
+| Two copies could agree on the verdict, note and revision but disagree on a result page or supporting passage. | RV154 and RV155 extend RV146. Compare the saved evidence before replacing `reviews.jsonl`, exporting or making a backup. A later change to a link can still flag the decision for review. |
+| Losing one correction from a batch could leave two different publication years in the library and the export. | RV156, RV157 and RV159 extend RV102 and RV106. Compare each batch with the corresponding reference revisions. Exercise undo, an independent correction, a restored copy, a missing row and loss of either table. |
+
+These checks use temporary projects and fictional sources. They cannot establish which of two conflicting copies is correct or identify an earlier link that a reader saved by mistake. Compare the sources and keep both copies until you resolve a conflict.

@@ -2,7 +2,7 @@
 window.reviewrLibrary=options=>{
   "use strict";
   const {el,action,row,show,request,content,notice,current,ready,dialog}=options;
-  let data,selected,target,term,filter,back,search,reader,restore;
+  let data,selected,target,term,filter,back,reader,restore;
   const $=id=>document.getElementById(id);
   const labels={title:"Title",authors:"Authors",year:"Year",edition:"Edition",doi:"DOI"};
   const names={edit:"Correct metadata",group:"Group sources",split:"Separate sources",
@@ -248,6 +248,9 @@ window.reviewrLibrary=options=>{
     content.append(el("p",entry.text,"tool-question"),bar(from,kind,action("Read source","libRead",()=>read({source:+from.value},1))));
     const quote=input("libQuote","Wording in the source","",4000);
     const matches=el("div");matches.id="libMatches";
+    // Only this form owns its search. Returning from the page inspector
+    // retains the controls, while opening Add evidence starts from scratch.
+    let search=null;
     const reset=()=>{matches.replaceChildren();search=null;};
     from.onchange=quote.oninput=reset;
     content.append(bar(action("Find wording","libFind",()=>{
@@ -265,21 +268,26 @@ window.reviewrLibrary=options=>{
       extraction.firstChild.textContent=extraction.open?"Extraction fields · name and value required":"Extraction fields · optional";
     };
     reasonForm(()=>{
-      if(!search?.occurrence){notice("Find the wording and choose a match.",true);return;}
-      return {action:"link",target,kind:kind.value,...search,field:field.value,value:value.value,unit:unit.value};
+      const choice=matches.querySelector("input:checked");
+      if(!choice || search?.source!==+from.value || search.quote!==quote.value){
+        notice("Find the wording and choose a match.",true);return;
+      }
+      return {action:"link",target,kind:kind.value,...search,occurrence:+choice.value,
+        field:field.value,value:value.value,unit:unit.value};
     },"Preview link");
   }
   function libraryMatches({matches}) {
     const box=$("libMatches");
-    if(!box || !search) return;
+    if(!box) return;
+    const source=+$("libFrom").value;
     box.append(hint(matches.length===1?"One match":"Choose one of "+matches.length+" matches."));
     for(const [i,m] of matches.entries()) {
       const radio=el("input");radio.type="radio";radio.name="libOccurrence";radio.id="libHit"+i;
       const choice=el("label",null,"lib-choice");
       choice.append(radio,el("span",pageLabel(m)+" · "+m.context));
-      radio.onchange=()=>{if(radio.checked)search.occurrence=i+1;};
-      if(matches.length===1){radio.checked=true;radio.onchange();}
-      box.append(choice,action("Inspect match","libInspect"+i,()=>read({...m,source:search.source,occurrence:i+1},m.spans[0].page),"quiet"));
+      radio.value=String(i+1);
+      radio.checked=matches.length===1;
+      box.append(choice,action("Inspect match","libInspect"+i,()=>read({...m,source,occurrence:i+1},m.spans[0].page),"quiet"));
     }
   }
   function read(l,page) {
@@ -294,18 +302,28 @@ window.reviewrLibrary=options=>{
   function libraryPage(p) {
     const l=reader.link;
     show("library",source(p.source).file,reader.returnTo);
-    const previous=action("‹","libPrev",()=>loadPage(p.page-1));
-    const next=action("›","libNext",()=>loadPage(p.page+1));
+    // Keep the number in sync with the visible page until the new page arrives.
+    function go(page) {
+      number.value=p.page;
+      if(!Number.isInteger(page) || page<1 || page>p.total) {
+        notice("Enter a page number from 1 to "+p.total+".",true);
+        number.focus();return;
+      }
+      if(page!==p.page) loadPage(page);
+      else notice("");
+    }
+    const previous=action("‹","libPrev",()=>go(p.page-1));
+    const next=action("›","libNext",()=>go(p.page+1));
     previous.disabled=p.page<=1;next.disabled=p.page>=p.total;
     previous.setAttribute("aria-label","Previous page");next.setAttribute("aria-label","Next page");
     const number=el("input",null,"page-number");number.id="libNumber";number.type="number";
     number.min=1;number.max=p.total;number.value=p.page;number.setAttribute("aria-label","Page");
-    number.onkeydown=e=>{if(e.key==="Enter")loadPage(+number.value);};
-    content.append(bar(previous,number,el("span","of "+p.total),action("Go","libGo",()=>loadPage(+number.value)),next));
+    number.onkeydown=e=>{if(e.key==="Enter")go(number.valueAsNumber);};
+    content.append(bar(previous,number,el("span","of "+p.total),action("Go","libGo",()=>go(number.valueAsNumber)),next));
     if(l.spans) {
       const jumps=bar(el("small","Passage"));
       for(const span of l.spans) {
-        const jump=action("p. "+span.page,"libJump"+span.page,()=>loadPage(span.page));
+        const jump=action("p. "+span.page,"libJump"+span.page,()=>go(span.page));
         jump.disabled=p.page===span.page;jumps.append(jump);
       }
       content.append(jumps);

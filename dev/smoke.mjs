@@ -903,11 +903,38 @@ try{
   await click("#open-claim-1");await click("#linkedEvidence");await click("#libAdd");
   await typeIn("#libQuote","HARBOR LIBRARY PILOT REPORT");await click("#libFind");await click("#libHit1");
   assert.equal(await js('document.querySelectorAll("#libMatches input").length'),2);
+  // A new statement needs its own selection after leaving a previous match.
+  await click("#toolsBack");await choose("libTarget","claim-2");await click("#libAdd");
+  assert.equal(await js('document.getElementById("libFrom").value'),"2");
+  await typeIn("#libReason","Compare the other report");await click("#libPreview");
+  await until('!document.getElementById("toolsContent").inert');
+  assert.equal(await js('!!document.getElementById("libSave")'),false);
+  assert.match(await js('document.getElementById("toolsMsg").textContent'),/choose a match/i);
+  await click("#toolsBack");await choose("libTarget","claim-1");await click("#libAdd");
   await typeIn("#libQuote","sample. 1/2 HARBOR LIBRARY");await click("#libFind");await click("#libInspect0");
   await until('document.getElementById("libNumber")?.value==="1"');
   assert.equal(await js('document.querySelector("#libText mark").textContent'),"sample. 1/2");
   await click("#libJump2");await until('document.getElementById("libNumber")?.value==="2"');
   assert.equal(await js('document.querySelector("#libText mark").textContent'),"HARBOR LIBRARY");
+  for(const bad of ["7","1.5",""]) {
+    await typeIn("#libNumber",bad);await click("#libGo");
+    assert.equal(await js('document.getElementById("libNumber").value'),"2");
+    assert.match(await js('document.getElementById("toolsMsg").textContent'),/page/i);
+  }
+  const libPaper=join(root,readFileSync(join(root,"last"),"utf8").trim(),"1.pdf");
+  const libCopy=readFileSync(libPaper);
+  try {
+    writeFileSync(libPaper,"Source temporarily unavailable");
+    await typeIn("#libNumber","1");await click("#libGo");
+    await until('!document.getElementById("toolsContent").inert');
+    assert.match(await js('document.getElementById("toolsMsg").textContent'),/restore/i);
+    assert.equal(await js('document.getElementById("libNumber").value'),"2");
+    assert.equal(await js('document.querySelector("#libText mark").textContent'),"HARBOR LIBRARY");
+  } finally {writeFileSync(libPaper,libCopy);}
+  await typeIn("#libNumber","1");await click("#libGo");
+  await until('document.getElementById("libNumber")?.value==="1" && !document.getElementById("toolsContent").inert');
+  await click("#libNext");await until('document.getElementById("libNumber")?.value==="2"');
+  console.log("PASS  separate evidence selections, library page labels, failed jump and retry");
   if(await js('document.querySelector("#libMode")?.textContent==="Show PDF"'))await click("#libMode");
   await until('document.querySelector("#toolsContent .page-art img")?.complete && document.querySelector("#toolsContent .pdf-hit")');
   await screenshot("library-page");

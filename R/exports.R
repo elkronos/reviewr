@@ -11,6 +11,7 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
   revisions <- verify_database(db,plan$id,plan=plan)
   history <- review_rows(sqlite(db,"SELECT body FROM history ORDER BY rowid;",TRUE))
   saved <- review_rows(sqlite(db,"SELECT body FROM latest ORDER BY target;",TRUE))
+  check_previous_snapshot(dir,saved)
   names(saved) <- vapply(saved,function(r) r$item_id,"")
   pending <- strsplit(sqlite(db,"SELECT DISTINCT target FROM drafts;",TRUE),"\n",fixed=TRUE)[[1L]]
   if (!isTRUE(include_notes)) {

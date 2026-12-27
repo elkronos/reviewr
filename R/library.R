@@ -37,10 +37,12 @@ library_state <- function(events) {
   list(groups=unname(groups),links=unname(links),last=if (length(stack)) stack[[length(stack)]])
 }
 
-verify_library <- function(dir,plan,db) {
+verify_library <- function(dir,plan,db,references=TRUE) {
   events <- library_events(dir,db)
   for (i in seq_along(events)) {
     e <- events[[i]]
+    if (!references && length(e$changes))
+      stop("Missing reference corrections. Restore a verified backup.")
     if (!identical(e$revision,i) || !valid_id(e$id) ||
         !isTRUE(e$action %in% c("group","split","edit","link","unlink","undo")) ||
         !length(e$sources)) stop("Invalid source library revision.")

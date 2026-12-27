@@ -63,10 +63,11 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
     if (nzchar(trimws(valid)) && trimws(valid)!="1") stop("Incomplete manuscript history.")
   }
   provider_integrity(dir,db,tables)
-  if ("reference_history" %in% tables) check_references(dir,plan,db)
+  if ("reference_history" %in% tables)
+    check_references(dir,plan,db,batches="library_history" %in% tables)
   if (any(c("library_history","library_head") %in% tables)) {
     if (!all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
-    verify_library(dir,plan,db)
+    verify_library(dir,plan,db,references="reference_history" %in% tables)
   }
   optional <- intersect(tables,c("conversation","drafts","reference_history","writing","library_history"))
   if (length(optional)) {
@@ -130,6 +131,8 @@ snapshot_locked <- function(dir, reason="manual") {
   meta <- list(format=1L,id=short_id(),project=plan$id,question=plan$question,created=stamp(),
                state=status$state,reason=reason,revisions=verify_database(dest,plan$id),
                hashes=part_hashes(dest,files))
+  if (file.exists(file.path(dir,"reviews.jsonl")))
+    check_previous_snapshot(dir,review_rows(sqlite(dest,"SELECT body FROM latest;",TRUE)))
   write_json(file.path(tmp,"manifest.json"),meta)
   verify_snapshot(tmp)
   path <- job_path(home,meta$id)

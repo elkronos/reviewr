@@ -151,3 +151,9 @@ RV150 test-navigation-sweep.R 5
 RV151 test-navigation-sweep.R 4
 RV152 test-navigation-sweep.R 6
 RV153 test-workspaces.R 5
+RV154 test-evidence-sweep.R 6
+RV155 test-evidence-sweep.R 6
+RV156 test-evidence-sweep.R 9
+RV157 test-evidence-sweep.R 7
+RV158 test-evidence-sweep.R 6
+RV159 test-evidence-sweep.R 6

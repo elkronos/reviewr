@@ -69,7 +69,8 @@ decision_rows <- function(dir,id=NULL,history=FALSE) {
 
 # Even a valid older copy of the database can be missing a newer decision.
 # The local snapshot may lag the database, never lead it or disagree at
-# the same revision. Compare human verdicts, not derived source warnings.
+# the same revision. Compare saved evidence and human verdicts. The displayed
+# status can change when a paper is restored or a supporting link changes.
 check_previous_snapshot <- function(dir,current) {
   file <- file.path(dir,"reviews.jsonl")
   if (!file.exists(file)) return(invisible(TRUE))
@@ -84,6 +85,7 @@ check_previous_snapshot <- function(dir,current) {
     if (is.null(saved) || !isTRUE(saved$revision>=row$revision))
       stop("The snapshot contains newer review history. Restore a verified backup.")
     if (saved$revision==row$revision && (!identical(saved$notes,row$notes) ||
+        !identical(saved$context,row$context) ||
         (!is.null(row$saved_status) && !identical(saved$status,row$saved_status))))
       stop("The snapshot disagrees with review history. Compare the copies before continuing.")
   }

@@ -1,7 +1,32 @@
+# Every library batch records its corrections twice in the same transaction.
+# Compare both directions on the same read snapshot. A sequence check alone
+# misses a lost final row, and a later undo must leave the earlier row intact.
+reference_query <- function(dir,sql,db=file.path(dir,"reviews.sqlite3"),batches=TRUE) {
+  # Older projects can have individual corrections but no library events.
+  check <- if (!batches) {
+    "SELECT NOT EXISTS(SELECT 1 FROM reference_history WHERE json_extract(body,'$.batch') IS NOT NULL);"
+  } else "WITH expected AS (
+    SELECT json_extract(h.body,'$.id'),json_extract(c.value,'$.index'),
+           json_extract(c.value,'$.revision'),json_extract(c.value,'$.before'),
+           json_extract(c.value,'$.after'),json_extract(c.value,'$.fields')
+    FROM library_history h, json_each(h.body,'$.changes') c
+  ), recorded AS (
+    SELECT json_extract(body,'$.batch'),source,revision,json_extract(body,'$.before'),
+           json_extract(body,'$.fields'),json_extract(body,'$.changes')
+    FROM reference_history WHERE json_extract(body,'$.batch') IS NOT NULL
+  )
+  SELECT NOT EXISTS(SELECT * FROM expected EXCEPT SELECT * FROM recorded)
+     AND NOT EXISTS(SELECT * FROM recorded EXCEPT SELECT * FROM expected);"
+  text <- sqlite(dir,paste0("BEGIN; ",check,sql," COMMIT;"),TRUE,db)
+  if (!startsWith(text,"1\n"))
+    stop("The reference corrections disagree with library history. Restore a verified backup.")
+  review_rows(substring(text,3L))
+}
+
 reference_rows <- function(dir, index=NULL) {
   where <- if (is.null(index)) "" else paste0(" WHERE source=",as.integer(index))
-  review_rows(sqlite(dir,paste0("SELECT body FROM reference_history",where,
-                                " ORDER BY source, revision DESC;"),TRUE))
+  reference_query(dir,paste0("SELECT body FROM reference_history",where,
+                             " ORDER BY source, revision DESC;"))
 }
 
 latest_references <- function(dir) {
@@ -98,10 +123,10 @@ commit_reference <- function(dir,preview) {
   reference_view(dir,index)
 }
 
-check_references <- function(dir,plan,db=file.path(dir,"reviews.sqlite3")) {
-  rows <- review_rows(sqlite(dir,"SELECT json_object('index',source,'revision',revision,
+check_references <- function(dir,plan,db=file.path(dir,"reviews.sqlite3"),batches=TRUE) {
+  rows <- reference_query(dir,"SELECT json_object('index',source,'revision',revision,
     'hash',json_extract(body,'$.hash'),'source',json_extract(body,'$.index'),
-    'version',json_extract(body,'$.revision')) FROM reference_history ORDER BY source,revision;",TRUE,db))
+    'version',json_extract(body,'$.revision')) FROM reference_history ORDER BY source,revision;",db,batches)
   counts <- integer(length(plan$papers))
   for (row in rows) {
     i <- row$index
