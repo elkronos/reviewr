@@ -6,6 +6,7 @@ import {dirname,join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {arch,platform,release,totalmem} from "node:os";
 import {setTimeout as wait} from "node:timers/promises";
+import {checkLargeSearch} from "./check-paper-search.mjs";
 
 async function access({js,call,until,resize,reload,click,screenshot}) {
   const key=async(key,windowsVirtualKeyCode)=>{
@@ -170,7 +171,7 @@ async function stopJob({root,url,call,js,click,until,reload,screenshot}) {
   console.log("PASS  stopped job, workflow, step and resume agree before and after reload");
 }
 
-async function library({root,url,call,js,until,resize,screenshot,windows}) {
+async function library({root,url,call,js,click,until,resize,screenshot,windows}) {
   const id=copyProject(process.env.QA_LIBRARY,root);
   const pages=async()=>(await call("Target.getTargets")).targetInfos.filter(t=>t.type==="page").map(t=>t.targetId).sort();
   const initial=await pages(),opened=windows.length;
@@ -230,6 +231,9 @@ async function library({root,url,call,js,until,resize,screenshot,windows}) {
   } finally {renameSync(pdf+".away",pdf);}
   await js('document.getElementById("open-claim-10").click()');
   await until('document.querySelector("#open-claim-10[aria-current]") && document.querySelector("#pageNumber").value==="179"');
+  await checkLargeSearch({js,click,until,screenshot});
+  assert.equal(windows.length,opened);
+  assert.deepEqual(await pages(),initial);
   results.withinTargets=results.libraryOpen<=2000 && results.cold.elapsed<=2000 &&
     results.warmP95<=500 && results.maxFeedback<=100;
   if(process.env.QA_OUTPUT)

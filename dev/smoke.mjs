@@ -9,6 +9,7 @@ import {checkNavigation} from "./check-navigation.mjs";
 import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
 import {checkComparison} from "./check-comparison.mjs";
+import {checkPaperSearch} from "./check-paper-search.mjs";
 import {chromePipe} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -950,6 +951,7 @@ try{
   await resize(1190);await click("#new");await until('!document.querySelector("#welcome").hidden');
   await click("#example");await until('document.querySelector("#manual") && !document.getElementById("project").hidden');
   await click("#controls .primary");await until('document.querySelectorAll(".citation").length===2');
+  await checkPaperSearch({js,click,until,typeIn,choose,screenshot,resize,closeVisible});
   await click("#open-claim-1");await click("#linkedEvidence");await click("#libAdd");
   await typeIn("#libQuote","HARBOR LIBRARY PILOT REPORT");await click("#libFind");await click("#libHit1");
   assert.equal(await js('document.querySelectorAll("#libMatches input").length'),2);

@@ -312,6 +312,13 @@ window.reviewrTools = options => {
     shortcut=op;
     show(op,op==="patches"?"Review a patch":"Coding replay");
     request(op);
+  },find(index) {
+    if(dialog.open) return;
+    discardReply=pending;
+    shortcut="";
+    dialog.showModal();
+    library.findPapers(index);
+    if(pending) notice("Finishing the previous request…");
   },compare(selection,select) {
     if(pending || dialog.open) return false;
     shortcut="";

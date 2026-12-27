@@ -30,3 +30,16 @@
 .compare-missing{margin:6px 0;color:var(--rust)}
 .compare-passage button{margin-top:8px}
 @media(max-width:700px){.compare-grid{grid-template-columns:minmax(0,1fr)}.compare-grid button{min-height:44px}}
+#findPapers{white-space:nowrap;padding:8px}
+@media(max-width:400px),(min-width:960px) and (max-width:1160px){#findPapers span{display:none}}
+#paperQuery{min-width:9rem;flex:1;border:1px solid #a4b7ad;border-radius:9px;padding:10px}
+#paperScope{max-width:100%;min-width:0}
+#paperHits{margin-top:20px}
+#paperHits>strong{display:block;margin-bottom:10px;outline:none}
+.hit-nav{justify-content:space-between;background:var(--soft);border-radius:10px;padding:4px 6px}
+.hit-nav button{min-width:44px}
+#paperHits .writing-warning{margin-bottom:12px}
+.paper-hit{display:block;width:100%;text-align:left;padding:14px 2px;border:0;border-top:1px solid var(--edge);border-radius:0;overflow-wrap:anywhere}
+.paper-hit small{display:block;color:var(--green);font-weight:600;font-size:13px;margin-bottom:5px}
+.paper-hit span{white-space:pre-wrap;font:17px/1.45 Georgia,serif}
+@media(max-width:480px){#findPapers,#paperScope,#paperQuery{min-height:44px}}

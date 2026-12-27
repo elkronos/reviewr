@@ -2,7 +2,7 @@
 window.reviewrLibrary=options=>{
   "use strict";
   const {el,action,row,show,request,content,notice,current,ready,dialog}=options;
-  let data,selected,target,term,filter,back,reader,restore,selectCitation;
+  let data,selected,target,term,filter,back,reader,restore,selectCitation,find;
   const $=id=>document.getElementById(id);
   const labels={title:"Title",authors:"Authors",year:"Year",edition:"Edition",doi:"DOI"};
   const names={edit:"Correct metadata",group:"Group sources",split:"Separate sources",
@@ -14,8 +14,8 @@ window.reviewrLibrary=options=>{
   const bar=(...nodes)=>{const b=el("div",null,"bar lib-bar");b.append(...nodes);return b;};
   const hint=t=>el("p",t,"hint");
   dialog.addEventListener("close",()=>{
-    if(dialog.open || !selectCitation) return;
-    reader=selectCitation=null;
+    if(dialog.open || !(selectCitation || find)) return;
+    reader=selectCitation=find=null;
     content.replaceChildren();
     $("toolsBack").onclick=null;
   });
@@ -296,6 +296,93 @@ window.reviewrLibrary=options=>{
       box.append(choice,action("Inspect match","libInspect"+i,()=>read({...m,source,occurrence:i+1},m.spans[0].page),"quiet"));
     }
   }
+  function findPapers(index) {
+    show("library","Find in papers",null);
+    const query=el("input");query.type="search";query.id="paperQuery";
+    query.placeholder="Word, phrase or number";query.maxLength=4000;
+    query.setAttribute("aria-label",query.placeholder);
+    const scope=select("paperScope","Search in",[[0,"All papers"],
+      ...current().papers.map(p=>[p.index,p.name])],index);
+    const results=el("div");results.id="paperHits";
+    const clear=()=>{
+      results.replaceChildren();
+      find={results,query};reader=null;
+    };
+    const run=action("Search","paperSearch",()=>{
+      clear();
+      if(!query.value.trim()) {query.focus();return notice("Enter a word, phrase or number.",true);}
+      request("libraryFind",null,{query:query.value,source:+scope.value});
+    },"primary");
+    query.onkeydown=e=>{
+      if(e.key==="Enter" && !e.isComposing) {e.preventDefault();run.click();}
+    };
+    scope.onchange=query.oninput=()=>{clear();notice("");};
+    content.append(bar(query,run),bar(scope),
+      hint("Search the text on each page, including papers marked for manual review. Capitalization is ignored."),results);
+    clear();query.focus();
+  }
+  function libraryFind(result) {
+    if(result.project!==current()?.id || !find?.results.isConnected) return;
+    const {results,query}=find;
+    const {first,hits,token,more}=result;
+    const advance=move=>{
+      request("libraryFindMore",null,{move,token});
+      notice("Searching papers · "+result.scanned+" of "+result.total+" complete");
+    };
+    if(!result.finished) return advance("scan");
+    find.result=result;
+    results.replaceChildren();
+    dialog.scrollTop=0;
+    const last=first+hits.length-1;
+    const title=el("strong",!hits.length?"No matches in the text searched":
+      (more?"Matches "+first+"–"+last:last===1?"1 match":last+" matches")+
+      (first>1&&!more?" · Showing "+first+"–"+last:""));
+    title.tabIndex=-1;
+    results.append(title);
+    if(result.warnings.length) {
+      const details=el("details",null,"writing-warning");
+      details.append(el("summary","Incomplete text in "+result.warnings.length+" "+
+        (result.warnings.length===1?"paper":"papers")));
+      for(const w of result.warnings) details.append(el("p",w.file+" · "+w.problem));
+      results.append(details);
+    }
+    const pages=()=>{
+      const b=bar();
+      if(first>1) b.append(action("Previous results",null,()=>advance("previous"),"paper-previous"));
+      if(more) b.append(action("More results",null,()=>advance("next"),"paper-more"));
+      return b;
+    };
+    if(more || first>1) results.append(pages());
+    for(const [i,hit] of hits.entries()) {
+      const b=action(null,"paperHit"+i,()=>{
+        b.focus({preventScroll:true});
+        find.back=capture();
+        reader=null;
+        openHit(i);
+      },"paper-hit");
+      const snippet=el("span");
+      snippet.append(hit.before,el("mark",hit.match),hit.after);
+      b.append(el("small",hit.file+" · p. "+hit.page+" · Match "+(first+i)),snippet);
+      results.append(b);
+    }
+    if(hits.length>3 && (more || first>1)) results.append(pages());
+    title.focus({preventScroll:true});
+    if(!hits.length) query.focus({preventScroll:true});
+  }
+  function openHit(i,page=find.result.hits[i].page,full=false) {
+    request("libraryFindPage",null,{token:find.result.token,index:i+1,page,full});
+  }
+  function libraryHit({index,page}) {
+    const i=index-1,hit=find.result.hits[i];
+    const same=reader?.hit===i;
+    reader={file:hit.file,hit:i,link:{spans:[{page:hit.page}]},text:same && reader.text,
+      large:same && reader.large,returnTo:()=>{
+        find.back();
+        $("paperHit"+i).focus({preventScroll:true});
+        $("paperHit"+i).scrollIntoView({block:"nearest"});
+      }};
+    libraryPage(page);
+  }
   function compare(selection,select) {
     selectCitation=select;
     show("library","Compare passages",null);
@@ -350,7 +437,8 @@ window.reviewrLibrary=options=>{
     reader={returnTo:capture(),link:l,large:false,text:collecting,collecting};
     loadPage(page);
   }
-  function loadPage(page) {
+  function loadPage(page,full=false) {
+    if(reader.hit!=null) return openHit(reader.hit,page,full);
     if(reader.token) return request("libraryComparePage",null,{token:reader.token,index:reader.index,page});
     const l=reader.link;
     request("libraryPage",null,{page,source:l.source,link:l.id,occurrence:l.occurrence});
@@ -359,6 +447,20 @@ window.reviewrLibrary=options=>{
     const l=reader.link;
     const file=reader.file || source(p.source).file;
     show("library",file,reader.returnTo);
+    if(reader.hit!=null) {
+      const i=reader.hit,{hits,first,more}=find.result;
+      const prev=action("‹","hitPrev",()=>openHit(i-1));
+      const next=action("›","hitNext",()=>openHit(i+1));
+      prev.setAttribute("aria-label","Previous match");
+      next.setAttribute("aria-label","Next match");
+      prev.disabled=i===0;next.disabled=i===hits.length-1;
+      const position="Match "+(first+i)+(more?"":" of "+(first+hits.length-1));
+      const matches=bar(prev,el("strong",position),next);
+      matches.classList.add("hit-nav");
+      content.append(matches);
+      if((prev.disabled && first>1) || (next.disabled && more))
+        content.append(hint("Return to results for more matches."));
+    }
     if(p.ambiguous) content.append(hint("The wording repeats on this page. Check each occurrence. No match was selected."));
     // Keep the number in sync with the visible page until the new page arrives.
     function go(page) {
@@ -378,14 +480,16 @@ window.reviewrLibrary=options=>{
     number.min=1;number.max=p.total;number.value=p.page;number.setAttribute("aria-label","Page");
     number.onkeydown=e=>{if(e.key==="Enter")go(number.valueAsNumber);};
     content.append(bar(previous,number,el("span","of "+p.total),action("Go","libGo",()=>go(number.valueAsNumber)),next));
-    if(l.spans) {
-      const jumps=bar(el("small","Passage"));
+    if(l.spans && (reader.hit==null || p.page!==l.spans[0].page)) {
+      const jumps=bar(el("small",reader.hit==null?"Passage":"Return to match"));
       for(const span of l.spans) {
         const jump=action("p. "+span.page,"libJump"+span.page,()=>go(span.page));
         jump.disabled=p.page===span.page;jumps.append(jump);
       }
       content.append(jumps);
     }
+    if(p.excerpt) content.append(bar(hint("Showing part of this long page."),
+      action("Show full page","paperFull",()=>loadPage(p.page,true))));
     const page=el("div",null,"page");page.id="libText";
     if(p.span) {
       // R offsets count code points. JS strings use UTF-16 code units.
@@ -423,7 +527,7 @@ window.reviewrLibrary=options=>{
       const hit=page.hidden?mark:page.querySelector("mark");
       if(hit)viewport.scrollTop+=hit.getBoundingClientRect().top-viewport.getBoundingClientRect().top-viewport.clientHeight/3;
     });
-    const done=bar(action("Return","libReturn",reader.returnTo));
+    const done=bar(action(reader.hit==null?"Return":"Return to results","libReturn",reader.returnTo));
     if(reader.collecting) {
       const use=action("Use selected wording","libUse",()=>{
         const selected=window.getSelection();
@@ -442,5 +546,5 @@ window.reviewrLibrary=options=>{
     }
     content.append(done);
   }
-  return {open,compare,views:{library,libraryCompare,libraryPreview,libraryMatches,libraryPage,libraryUpload}};
+  return {open,compare,findPapers,views:{library,libraryFind,libraryHit,libraryCompare,libraryPreview,libraryMatches,libraryPage,libraryUpload}};
 };

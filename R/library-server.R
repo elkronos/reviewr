@@ -1,12 +1,22 @@
 # Selection and navigation stay in one session. Only the server constructs
 # page ranges and the immutable proposal that the confirmation refers to.
 library_server <- function(input,session,root,current,reply,render_page) {
-  pending <- search <- comparison <- NULL
+  pending <- search <- comparison <- papers <- NULL
   function(dir,x) {
     op <- x$op
     if (job_status(dir)$state!="complete") stop("Finish the review first.")
     if (op=="library") {
       reply("library",library_view(dir))
+    } else if (op=="libraryFind") {
+      papers <<- NULL
+      start <- paper_search_start(dir,x$query,x$source)
+      papers <<- paper_search_step(dir,start,start$token)
+      reply("libraryFind",paper_search_results(papers))
+    } else if (op=="libraryFindMore") {
+      papers <<- paper_search_step(dir,papers,x$token,x$move)
+      reply("libraryFind",paper_search_results(papers))
+    } else if (op=="libraryFindPage") {
+      reply("libraryHit",list(index=x$index,page=paper_search_page(dir,papers,x,render_page)))
     } else if (op=="libraryCompare") {
       comparison <<- comparison_view(dir,x)
       reply("libraryCompare",comparison[c("project","token","position","revision","text","view")])

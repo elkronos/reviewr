@@ -577,7 +577,15 @@
     workflow.render(job,i,k=>place.expanded?runMap.reading('current',k):inspect(k));
     const bar=$("controls");
     bar.replaceChildren();
-    if (done && i===5) writer.tabs(bar);
+    if (done && i===5) {
+      writer.tabs(bar);
+      const find=button("Find",()=>projectTools.find(target?.index || 0),"quiet");
+      find.id="findPapers";
+      find.append(el("span"," in papers"));
+      find.setAttribute("aria-label","Find in papers");
+      find.setAttribute("aria-haspopup","dialog");
+      bar.append(find);
+    }
     if (selected && i!==(done ? 5 : job.step))
       bar.append(button(writer.inEditor()?"← Back to writing":done?(place.source?"← Back to "+place.kind+" "+(visible().findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
     if (!done) {

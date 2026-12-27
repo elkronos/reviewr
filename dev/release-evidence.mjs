@@ -86,7 +86,8 @@ export const stages={
   "import.log":["PASS  large mixed review"],
   "pages.log":["PASS direct links to all five examples"],
   "browser.log":["PASS  inspect an incompatible plan","PASS  R and CSV checks","PASS  keyboard page turns",
-    "PASS  stopped job","PASS  24 bursts of 100 changes","PASS  scripted conversation","PASS  passage comparison"]
+    "PASS  stopped job","PASS  24 bursts of 100 changes","PASS  scripted conversation","PASS  passage comparison",
+    "PASS  find in papers","PASS  local search through all 100 papers"]
 };
 export const files=[...Object.keys(stages),"acceptance.json","base.txt","source.sha256","after.sha256",
   "versions.txt","engine.sha256","testthat.Rout","cases.csv","diagnostics.txt","private-diagnostics.txt",

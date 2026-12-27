@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9029
+
+* Use **Find in papers** from Evidence or Write to search one file or every paper, including those awaiting manual review. Open a highlighted result and move between occurrences in the same reader. Close search to resume your work.
+* See which files or pages could not be searched. Long text pages open near the match with an option to show the entire page.
+
 # reviewr 0.0.1.9028
 
 * In **Write**, choose **Compare passages** to see the cited words alongside each source page. Follow a page link, return to the comparison or select the words in your manuscript.

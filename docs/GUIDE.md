@@ -81,6 +81,16 @@ For a reproducible offline run, use `Rscript --vanilla dev/prepare-trial.R /path
 
 An optional second argument names a trusted local JSON file containing a `question` and an array of `records`. Each record has `file` (local path), `label` (including the extension), `sha256` and `coding`. The coding supplies `paper` (ID), `page` (one-based), `claim`, `finding` and `assessment`. Each claim and finding needs its own `id`, `text` and `quote`. This adapter accepts one pair per paper on the same page. It retries two-column PDFs in reading order on that page. Missing or ambiguous pairs stay in the manual list. Inspect the report if a pair or PDF overlay cannot be located.
 
+## Find wording in the papers
+
+Choose **Find in papers** beside **Evidence** and **Write**. On a small screen the button says **Find**. With a citation open, search starts in that paper. Choose **All papers** to include the rest of the review, even sources marked for manual review.
+
+1. In the sample review, search all papers for “weekend visits” without the quotation marks. Open the Harbor result. Use **Next match** to see Maple. The page arrows turn pages within the current paper.
+2. Choose **Return to results** to pick another occurrence. Use **More results** and **Previous results** to move through groups of 20. Close the search to return to your review or manuscript. Searching leaves your notes and decisions alone.
+3. Try “quiet desks” to find the Orchard paper. If a file has changed or a page has no extracted text, check **Incomplete text** before concluding that the wording is absent.
+
+Search matches literal wording within a single page, ignoring capitalization and normalizing spaces. A number can match part of a longer number. Read the context before using a result. When the PDF position is uncertain, check the highlight in the extracted text. **Show full page** expands an unusually long text page. The query and results stay out of project records and exports.
+
 ## Review claims and findings
 
 A paper can report the numbers correctly while the draft draws the wrong conclusion. Try this with Harbor.pdf. The counter recorded entries. It cannot tell you how many different people visited.
