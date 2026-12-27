@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9026
+
+* Prepare a private Mac installer with local copies of the 42 required R packages. Use it to reinstall offline without changing shared libraries. See the [installation guide](docs/RELEASE.md).
+* Check the complete file list and the contents of copied packages. Reject incomplete archives and changes to installed application files. Keep library names with spaces and brackets intact when starting workers.
+
 # reviewr 0.0.1.9025
 
 * Treat brackets and wildcard characters in project paths literally. Clearing an import or finishing an upgrade leaves similarly named folders alone.

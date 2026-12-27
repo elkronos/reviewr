@@ -27,7 +27,7 @@ mkdir "$name"
 R CMD build --no-manual reviewr > "$out/build.log" 2>&1 || { tail -15 "$out/build.log";exit 1; }
 mv "reviewr_$release.tar.gz" "$name/"
 cp reviewr/{DESCRIPTION,LICENSE} reviewr/docs/RELEASE.md \
-  reviewr/packaging/{runtime.R,packages.lock} reviewr/packaging/*.command \
+  reviewr/packaging/{runtime.R,integrity.R,packages.lock} reviewr/packaging/*.command \
   "reviewr/Open reviewr.command" "$name/"
 chmod 700 "$name"/*.command
 # The guides travel beside the installer. Point checkout-only references

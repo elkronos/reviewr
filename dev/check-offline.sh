@@ -46,6 +46,9 @@ cp -R . "$home/damaged/"
 echo 'extra' >>"$home/damaged/NEWS.md"
 if bash "$home/damaged/Install reviewr.command" >"$home/damage.log" 2>&1; then exit 1; fi
 grep -q 'bundle has changed' "$home/damage.log"
+sed -i '' '/  NEWS.md$/d' "$home/damaged/SHA256SUMS"
+if bash "$home/damaged/Install reviewr.command" >"$home/omitted.log" 2>&1;then exit 1;fi
+grep -q 'bundle has changed' "$home/omitted.log"
 test ! -e "$home/Documents"
 bash "Install reviewr.command"
 app=$(cd "$prefix"/reviewr-* && pwd)
@@ -65,8 +68,29 @@ test "$(cat "$prefix/earlier version/marker")" = keep
   grep -q 'did not install' "$home/failure.log"
   test -z "$(ls -A "$home/unsuccessful")"
 )
-# Hide the input libraries. Only base R and the private installation remain.
+# Prepare a separate installer before hiding user and site libraries. Test a
+# missing and a modified dependency even if R has another copy available.
+ready="$out/Offline installer"
+Rscript --vanilla runtime.R prepare "$ready"
+if Rscript --vanilla runtime.R prepare "$ready" >"$home/repeat-prepare.log" 2>&1; then exit 1;fi
+grep -q 'already exists' "$home/repeat-prepare.log"
 export R_LIBS=NULL
+(
+  cd "$ready"
+  check_guides
+  mv local-packages/harnessr "$home/held"
+  if bash "Install reviewr.command" "$home/incomplete" >"$home/incomplete.log" 2>&1; then exit 1;fi
+  test ! -e "$home/incomplete"
+  grep -q 'Check harnessr found missing' "$home/incomplete.log"
+  mv "$home/held" local-packages/harnessr
+  cp local-packages/harnessr/DESCRIPTION "$home/descriptor"
+  echo 'Changed: yes' >>local-packages/harnessr/DESCRIPTION
+  if bash "Check reviewr.command" >"$home/changed.log" 2>&1; then exit 1;fi
+  grep -q 'private package changed' "$home/changed.log"
+  mv "$home/descriptor" local-packages/harnessr/DESCRIPTION
+  bash "Install reviewr.command" "$home/Installed [one]"
+)
+echo "PASS  private offline installer, missing package and changed same-version package"
 cd "$app"
 check_guides
 echo "PASS  local links in the extracted and installed guides"
@@ -76,9 +100,16 @@ mv library/harnessr "$home/held"
 if bash "Check reviewr.command" >"$home/missing.log" 2>&1;then exit 1;fi
 grep -q "Check harnessr found missing" "$home/missing.log"
 mv "$home/held" library/harnessr
-if grep -Fq "$home" "$out/diagnostics.txt" "$home/missing.log";then exit 1;fi
+echo 'changed' >> library/reviewr/app/workspace.html
+if bash "Check reviewr.command" >"$home/changed-app.log" 2>&1;then exit 1;fi
+grep -q 'private package changed' "$home/changed-app.log"
+if grep -Fq "$home" "$out/diagnostics.txt" "$home/missing.log" "$home/changed-app.log" "$home/changed.log";then exit 1;fi
 test ! -e "$home/Documents"
 echo "PASS  bundle validation, failed staging, earlier install, private versions and path-free diagnostics"
+app=$(cd "$home/Installed [one]"/reviewr-* && pwd)
+cd "$app"
+bash "Check reviewr.command" >"$out/private-diagnostics.txt"
+cmp "$out/diagnostics.txt" "$out/private-diagnostics.txt"
 Rscript --vanilla "$repo/dev/check-installed.R" "$app" "$home/practice projects"
 Rscript --vanilla "$repo/dev/check-rollback.R" "$app" "$home/practice projects"
 node "$repo/dev/check-installed.mjs" "$app"

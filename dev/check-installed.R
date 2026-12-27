@@ -1,7 +1,7 @@
 # Launched in a temporary home after installing the exact packaged build.
 args <- commandArgs(TRUE)
 setwd(args[1])
-.libPaths(normalizePath("library"),include.site=FALSE)
+.libPaths("library",include.site=FALSE)
 pkg <- asNamespace("reviewr")
 root <- pkg$private_dir(args[2])
 stopifnot(identical(find.package("reviewr"),normalizePath("library/reviewr")),
@@ -24,7 +24,7 @@ if (Sys.info()[["sysname"]]=="Darwin" && file.exists("/usr/bin/sandbox-exec")) {
   cat("Patch outcome",view$status,"\n")
   stopifnot(view$status=="blocked",identical(vapply(view$attempt$verdict$rows,
     function(x) x$outcome,""),c("fixed","passed","new failure")))
-}
+} else stop("Release checks need the isolated patch runner.")
 stopifnot(child$get_exit_status()==0L,job$state=="complete")
 claim <- pkg$resolve_claim(d,"claim-1")
 page <- pkg$source_view(d,claim,2)

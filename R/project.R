@@ -124,7 +124,9 @@ local_env <- function() {
   keys <- c("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ", "USER", "LOGNAME",
             "R_HOME", "R_ARCH", "DYLD_FALLBACK_LIBRARY_PATH", "LD_LIBRARY_PATH")
   env <- Sys.getenv(keys, unset = NA_character_)
-  c(env[!is.na(env)], R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep),
+  paths <- .libPaths()
+  if (.Platform$OS.type=="unix") paths <- gsub("([][*?\\\\])","\\\\\\1",paths)
+  c(env[!is.na(env)], R_LIBS = paste(paths, collapse = .Platform$path.sep),
     R_ENVIRON_USER = "/dev/null", R_PROFILE_USER = "/dev/null")
 }
 

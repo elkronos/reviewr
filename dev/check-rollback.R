@@ -1,7 +1,7 @@
 # A separate process resumes the simulated interrupted schema upgrade.
 args <- commandArgs(TRUE)
 setwd(args[1])
-.libPaths(normalizePath("library"),include.site=FALSE)
+.libPaths("library",include.site=FALSE)
 pkg <- asNamespace("reviewr")
 root <- args[2]
 snapshot <- readLines(file.path(root,"recovery-source"))

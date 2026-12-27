@@ -15,28 +15,39 @@ require_ok <- function(ok,message) {
   }
 }
 installed <- file.exists("installed.lock")
+prepared <- !installed && (file.exists("library.sha256") || file.exists("local-packages"))
+lib <- if (installed) "library" else "local-packages"
 private_library <- function(path) {
   path <- normalizePath(path,mustWork=TRUE)
-  .libPaths(path,include.site=FALSE)
-  Sys.setenv(R_LIBS=path,R_LIBS_USER="NULL",R_LIBS_SITE="NULL")
+  # R expands library paths as globs, including the R_LIBS of a child.
+  literal <- gsub("([][*?\\\\])","\\\\\\1",path)
+  .libPaths(literal,include.site=FALSE)
+  require_ok(identical(.libPaths()[1],path),"Cannot select the private library.")
+  Sys.setenv(R_LIBS=literal,R_LIBS_USER="NULL",R_LIBS_SITE="NULL")
 }
 # Compare the runtime, including libraries brought in by other packages.
 # Keep a single exact harnessr selection after installing.
 preflight <- function() {
+  supported <- identical(Sys.info()[["sysname"]],"Darwin") &&
+    identical(R.version$arch,"aarch64") && as.character(getRversion())=="4.6.1"
+  cat("R",as.character(getRversion()),if (supported) "on macOS arm64" else "outside candidate platform","\n")
+  require_ok(supported,"Use native R 4.6.1 on an Apple silicon Mac.")
+  app <- version(".")
+  require_ok(app!="missing","Check the reviewr descriptor.")
+  verify_files(".",bundle_files(app,installed,prepared))
   expected <- strsplit(readLines("packages.lock")," ",fixed=TRUE)
+  require_ok(all(lengths(expected)==2L),"Check the package list.")
   versions <- vapply(expected,function(x) x[2],"")
   names(versions) <- vapply(expected,function(x) x[1],"")
   require_ok(!anyDuplicated(names(versions)) && "harnessr" %in% names(versions) &&
-    all(grepl("^[0-9.|-]+$",versions)) &&
+    all(grepl("^[0-9]+([.-][0-9]+)+([|][0-9]+([.-][0-9]+)+)*$",versions)) &&
     all(grepl("^[A-Za-z][A-Za-z0-9.]*$",names(versions))),"Check the package list.")
   require_ok(installed==dir.exists("library"),"The private installation is incomplete.")
   revision <- readLines("REVISION")
   require_ok(length(revision)==1L && grepl("^[0-9a-f]{40}$",revision),"Check the source revision.")
-  app <- version(".")
-  require_ok(app!="missing","Check the reviewr descriptor.")
   cat("reviewr",app,"\n")
+  if (prepared || installed) private_library(lib)
   if (installed) {
-    private_library("library")
     versions["reviewr"] <- app
     selected <- readLines("installed.lock")
     require_ok(length(selected)==1L && selected %in% strsplit(versions["harnessr"],"|",fixed=TRUE)[[1]],
@@ -44,11 +55,8 @@ preflight <- function() {
     versions["harnessr"] <- selected
     options(reviewr.installation=paste0("-",revision,"-",selected))
   }
-  supported <- identical(Sys.info()[["sysname"]],"Darwin") &&
-    identical(R.version$arch,"aarch64") && as.character(getRversion())=="4.6.1"
-  cat("R",as.character(getRversion()),if (supported) "on macOS arm64" else "outside candidate platform","\n")
   paths <- vapply(names(versions),function(pkg) {
-    if (installed) return(file.path("library",pkg))
+    if (installed || prepared) return(file.path(lib,pkg))
     found <- find.package(pkg,quiet=TRUE)
     if (length(found)) found[1] else ""
   },"")
@@ -66,8 +74,14 @@ preflight <- function() {
   cat("SQLite JSON and safe mode",if(json) "available" else "missing","\n")
   cat("Git",if(git) "available" else "missing","\n")
   cat("Isolated patch runner",if(sandbox) "present" else "unavailable","\n")
-  require_ok(supported && all(ok) && json && git,
+  require_ok(all(ok) && json && git,
     "Use the tested Mac and R package versions in RELEASE.md. No downloads were attempted.")
+  records <- if (installed || prepared) verify_library_copy(lib,paths)
+  for (pkg in names(paths)) {
+    require_ok(identical(unname(read.dcf(file.path(paths[[pkg]],"DESCRIPTION"),fields="Package")[1,1]),pkg) &&
+      identical(normalizePath(find.package(pkg)),normalizePath(paths[[pkg]])),
+      "A required package has the wrong identity. Check the package source.")
+  }
   require_ok(identical(pdftools::poppler_config()$version,"26.08.0"),
              "Use the tested Poppler version in RELEASE.md.")
   cat("Poppler 26.08.0\n")
@@ -79,55 +93,92 @@ preflight <- function() {
       "The private installation could not be loaded.")
   }
   cat("Package versions match. Offline mode only.\n")
-  list(paths=paths,app=app,engine=actual[["harnessr"]])
+  list(paths=paths,app=app,engine=actual[["harnessr"]],records=records)
 }
 
-install <- function(setup) {
-  require_ok(!installed && length(args)<=2L,"Run Install from the original bundle.")
+install <- function(setup,prepare=FALSE) {
+  require_ok(!installed && length(args)<=2L && (!prepare || (!prepared && length(args)==2L)),
+             "Use the original bundle. Preparing a copy requires a new destination.")
   revision <- readLines("REVISION")
-  parent <- if(length(args)==2L) path.expand(args[2]) else path.expand("~/Applications/reviewr")
+  parent <- if (prepare) dirname(path.expand(args[2])) else
+    if(length(args)==2L) path.expand(args[2]) else path.expand("~/Applications/reviewr")
   if (!dir.exists(parent)) dir.create(parent,recursive=TRUE,mode="0700")
   parent <- normalizePath(parent,mustWork=TRUE)
   require_ok(!grepl(":",parent,fixed=TRUE),"Choose a folder without a colon.")
-  name <- paste("reviewr",setup$app,substr(revision,1,7),setup$engine,sep="-")
+  name <- if (prepare) basename(args[2]) else
+    paste("reviewr",setup$app,substr(revision,1,7),setup$engine,sep="-")
+  require_ok(nzchar(name) && !grepl(":",name,fixed=TRUE),"Choose a new folder without a colon.")
+  sources <- normalizePath(setup$paths,mustWork=TRUE)
+  require_ok(!any(startsWith(paste0(parent,"/"),paste0(sources,"/"))),
+             "Choose a destination outside the source packages.")
   final <- file.path(parent,name)
   require_ok(!file.exists(final) && !isTRUE(nzchar(Sys.readlink(final),keepNA=TRUE)),
              "This build already exists. Keep it or choose a different installation folder.")
   stage <- tempfile(".install-",parent)
   require_ok(dir.create(stage,mode="0700"),"Cannot create the installation folder.")
   on.exit(unlink(stage,recursive=TRUE,expand=FALSE))
-  lib <- file.path(stage,"library")
+  lib <- file.path(stage,if (prepare) "local-packages" else "library")
   require_ok(dir.create(lib,mode="0700"),"Cannot create the private R library.")
   # Copy only the required installed packages, on this machine. Never update
   # a shared R library or include third-party binaries in a published archive.
+  records <- if (is.null(setup$records)) library_records(setup$paths) else setup$records
   for (pkg in names(setup$paths)) {
     src <- setup$paths[[pkg]]
     require_ok(file.copy(src,lib,recursive=TRUE) &&
                identical(version(file.path(lib,pkg)),version(src)),
                "Cannot copy a required R package. Check free space and permissions.")
   }
-  files <- c("Open reviewr.command","Check reviewr.command","runtime.R",
-             "DESCRIPTION","REVISION","LICENSE","NEWS.md","RELEASE.md","GUIDE.md","packages.lock")
+  copied <- file.path(lib,names(setup$paths))
+  names(copied) <- names(setup$paths)
+  require_ok(identical(library_records(copied),records),"A package changed while copying. Start again.")
+  files <- if (prepare) bundle_files(setup$app,FALSE,FALSE) else launch_files
   require_ok(all(file.copy(files,stage)),"Cannot copy the launcher and guides.")
-  private_library(lib)
-  pkg <- paste0("reviewr_",setup$app,".tar.gz")
-  log <- tempfile()
-  on.exit(unlink(log,expand=FALSE),add=TRUE)
-  code <- system2(file.path(R.home("bin"),"R"),
-    c("CMD","INSTALL","--no-multiarch","-l",shQuote(lib),shQuote(pkg)),stdout=log,stderr=log)
-  require_ok(code==0L,"The R package did not install. Check the local dependencies and free space.")
-  writeLines(setup$engine,file.path(stage,"installed.lock"))
+  require_ok(identical(file_records(stage,files),file_records(".",files)),
+             "The bundle changed while copying. Start again.")
+  verify_files(".",bundle_files(setup$app,FALSE,prepared))
+  if (!prepare) {
+    install_app(lib,setup)
+    writeLines(setup$engine,file.path(stage,"installed.lock"))
+    records <- sort(c(records,library_records(c(reviewr=file.path(lib,"reviewr")))),method="radix")
+  }
+  write_records(stage,bundle_files(setup$app,!prepare,prepare),records)
   old <- setwd(stage)
   result <- tryCatch(system2(file.path(R.home("bin"),"Rscript"),
      c("--vanilla","runtime.R","check")),finally=setwd(old))
   require_ok(result==0L,"The staged installation did not pass its checks.")
   require_ok(!file.exists(final) && file.rename(stage,final),"Cannot publish this build. Earlier versions are intact.")
-  cat("Installed",name,"\nOpen its Open reviewr.command file to begin.\n")
+  if (prepare) cat("Private copy ready. Keep it local. Run Install reviewr.command inside it.\n")
+  else cat("Installed",name,"\nOpen its Open reviewr.command file to begin.\n")
+}
+
+install_app <- function(lib,setup) {
+  # R CMD INSTALL re-expands paths internally. Build in a regular temporary
+  # directory when a destination contains pattern characters.
+  build <- lib
+  if (grepl("[][*?\\\\]",lib)) {
+    build <- tempfile("reviewr-build-")
+    require_ok(dir.create(build,mode="0700"),"Cannot create the build library.")
+    on.exit(unlink(build,recursive=TRUE,expand=FALSE))
+    require_ok(all(file.copy(file.path(lib,names(setup$paths)),build,recursive=TRUE)),
+               "Cannot stage the build. Check free space.")
+  }
+  private_library(build)
+  pkg <- paste0("reviewr_",setup$app,".tar.gz")
+  log <- tempfile()
+  on.exit(unlink(log,expand=FALSE),add=TRUE)
+  code <- system2(file.path(R.home("bin"),"R"),
+    c("CMD","INSTALL","--no-multiarch","-l",shQuote(build),shQuote(pkg)),stdout=log,stderr=log)
+  require_ok(code==0L,"The R package did not install. Check the local dependencies and free space.")
+  if (build!=lib)
+    require_ok(file.copy(file.path(build,"reviewr"),lib,recursive=TRUE),
+               "Cannot copy the installed package. Check free space.")
 }
 
 main <- function() {
+  source("integrity.R")
   setup <- preflight()
   if (action=="check") return(invisible())
+  if (action=="prepare") return(install(setup,prepare=TRUE))
   if (action=="install") return(install(setup))
   require_ok(installed,"Install reviewr first.")
   if (action=="restore") {

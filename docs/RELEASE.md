@@ -1,22 +1,36 @@
 # Install and recover reviewr on a Mac
 
-This unsigned development bundle is for a Mac that already has the R packages below. It includes reviewr, the installer and the guides. It copies the required dependencies on your Mac. It makes no downloads and needs no account or provider key. Keep the old installation until you have checked your projects.
+**If you have the private Offline installer folder**, double-click **Check reviewr.command** there, then follow the installation steps below. It contains copies of the 42 R packages from the tested Mac. Keep this copy private on that Mac. It can restore the application even if your user library changes.
+
+**If you have the small ZIP**, you need an existing installation of those packages. The ZIP includes the app, installer and guides. Both options are unsigned development builds. They need the same system tools and neither makes downloads or requires an account.
 
 ## Before you start
 
 - Use an Apple silicon Mac with native R 4.6.1, Git, the SQLite command line shell with JSON and `-safe` support, and Poppler 26.08.0 as reported by `pdftools`. The reference machine runs macOS 27.3. Isolated patch checks also require a working `/usr/bin/sandbox-exec`.
-- The installer uses the versions in `packages.lock` next to it. In the repository this file is in `packaging`. The two harnessr configurations under test are 0.9.0 (`f35d9e67`) and the development snapshot 0.9.0.9000 (`0e674df8`). Use the stable package for a new review. The installer checks version strings. A different development snapshot can carry the same version.
+- The installer uses the versions in `packages.lock` next to it. In the repository this file is in `packaging`. The two harnessr configurations under test are 0.9.0 (`f35d9e67`) and the development snapshot 0.9.0.9000 (`0e674df8`). Use the stable package for a new review. The small ZIP selects packages by version. A different development snapshot can carry the same version. The private installer and the installed app also compare package files against the saved checksums.
 - Finish or stop any active run. Wait for its final state, save open drafts and stop each reviewr server with Control-C in its Terminal window. Copy the **whole** `~/Documents/reviewr-projects` folder to private storage. It includes sources, notes, writing, linked projects, imports and backups. Keep the copy outside the projects folder.
-- Start with a ZIP from a trusted source. Compare its SHA-256 digest with the recorded value. In the folder containing both files, run `shasum -a 256 -c reviewr-0.0.1.9025-macOS-arm64.zip.sha256`. Checksums detect changes. They do not identify the publisher. If macOS blocks a file, leave the system protections in place and report the problem.
+- Start with a ZIP from a trusted source. Compare its SHA-256 digest with the recorded value. In the folder containing both files, run `shasum -a 256 -c reviewr-0.0.1.9026-macOS-arm64.zip.sha256`. Checksums detect changes. They do not identify the publisher. If macOS blocks a file, leave the system protections in place and report the problem.
 
 ## Install and open
 
-1. Unzip the archive. Run **Check reviewr.command** in the extracted folder. It reports missing or mismatched packages. If any are missing, ask whoever maintains your R installation for the specified versions and run the check again.
+1. Unzip the archive if necessary. Run **Check reviewr.command** in the extracted folder. It reports missing or mismatched packages. If any are missing, ask whoever maintains your R installation for the specified versions and run the check again.
 2. Run **Install reviewr.command**. Look under `~/Applications/reviewr` for the folder named with the app version, short revision and harnessr version. Each build has its own R library. The installer refuses to replace an existing build.
 3. **In the installed folder**, double-click **Open reviewr.command**. Keep Terminal running. The app opens in your browser on this Mac. The launcher reuses the same installed build and default workspace when possible. A second server cannot reserve the same projects folder.
 4. Try **Project tools → Citation trial → Create practice review**. Start the review, check page 2, save a note, stop the server and reopen. Verify that you can read the note before using your own files. See [the user guide](GUIDE.md) for reading, writing, metadata and code review.
 
 If a command cannot find R, check that `Rscript` is available in Terminal. If a dependency check fails after installation, run **Check reviewr.command** in the installed folder. Reinstall into a new location from a trusted copy if needed. The installer accepts a new parent directory as its first argument when run from Terminal. It never updates the shared R library.
+
+## Keep a private offline installer
+
+On the prepared Mac, open Terminal in the extracted ZIP folder. Choose a new destination outside the repository and your R libraries.
+
+```sh
+Rscript --vanilla runtime.R prepare "$HOME/Downloads/Offline installer"
+```
+
+The command checks the dependencies, copies only the required packages, compares their files, and tests the copy before making it available. It refuses an existing destination. Keep the whole folder together. The copied packages can contain local installation metadata and compiled code. Do not add them to Git, upload the folder or treat it as a portable R installation. R, Git, SQLite and required system libraries still need to work on this Mac.
+
+If a file check fails, keep the project folder and restore a trusted copy of the installer. Never edit the file lists to make the check pass.
 
 ## Update or go back
 
