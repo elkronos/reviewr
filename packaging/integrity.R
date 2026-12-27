@@ -1,7 +1,7 @@
 # Only R's own tools are available before installing or loading dependencies.
 # A manifest checks a local copy against the files used to prepare it. Trust
 # in the original bundle and the package source is a separate decision.
-launch_files <- c("Open reviewr.command","Check reviewr.command","runtime.R","integrity.R",
+launch_files <- c("Open reviewr.command","Check reviewr.command","Manage backups.command","runtime.R","integrity.R",
                   "DESCRIPTION","REVISION","LICENSE","NEWS.md","RELEASE.md","GUIDE.md","packages.lock")
 
 bundle_files <- function(app,installed,prepared) {

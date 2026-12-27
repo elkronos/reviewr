@@ -18,6 +18,9 @@ cd "$kit"
 test -x "Install reviewr.command"
 test -x "Open reviewr.command"
 test -x "Check reviewr.command"
+test -x "Manage backups.command"
+if bash "Manage backups.command" </dev/null >"$home/premature-backup.log" 2>&1;then exit 1;fi
+grep -q 'Run Install' "$home/premature-backup.log"
 test -s REVISION
 test "$(cat REVISION)" = "$(git -C "$repo" rev-parse HEAD)"
 check_guides() {
@@ -115,3 +118,4 @@ Rscript --vanilla "$repo/dev/check-rollback.R" "$app" "$home/practice projects"
 node "$repo/dev/check-installed.mjs" "$app"
 test "$(cat "$prefix/earlier version/marker")" = keep
 echo "PASS  offline installed application and launcher"
+bash "$repo/dev/check-workspace.sh" "$app" "$home/practice projects" "$out"

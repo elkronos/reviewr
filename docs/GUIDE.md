@@ -184,7 +184,11 @@ In a completed review, choose **Project tools**, **Spending limits** and set a t
 
 The shared SQLite ledger stores request and run IDs, attempt numbers, project, scope fingerprint, tariff, limit and outcome alongside reservations and receipts. It stores no raw request text, responses or test credentials. The evidence export remains separate. This rehearsal gives no permission for a live trial.
 
-**Backups** saves a complete, private copy of the selected review inside `Backups` in the projects folder. Pause or stop a running job first. Wait for any pending note to show **Draft saved**. The backup includes source files, the database with notes and drafts, conversation, plan, completed steps and attempt records. The browser's reading position stays in that browser. Copy the whole backup folder to separate storage to protect against a lost drive.
+### Back up or recover your work
+
+**For linked workflows or all reviews**, use [Manage backups.command](RELEASE.md#back-up-all-reviews) on the Mac after saving your work and stopping the server. It keeps the workflow family, shared allowance, imports, earlier reader archives, code reviews and drafts together. You can open a recovered copy and edit it separately. Use **Back up a recovered copy** to preserve later edits there.
+
+**For one review**, choose **Project tools → Backups → Create backup**. Pause or stop a running job first. Wait for any pending note to show **Draft saved**. The backup includes source files, the database with notes and drafts, conversation, plan, completed steps and attempt records. The browser's reading position stays in that browser. Copy the whole backup folder to separate storage to protect against a lost drive.
 
 **Restore as copy** checks hashes, source identities, database integrity and review counts before publishing a separate project. **Open restored review** opens it. Changes to this copy leave the original alone. If the source project is lost, place a complete backup folder under `Backups` and reopen Project tools. The list is available from the home screen too.
 

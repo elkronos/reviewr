@@ -181,6 +181,13 @@ main <- function() {
   if (action=="prepare") return(install(setup,prepare=TRUE))
   if (action=="install") return(install(setup))
   require_ok(installed,"Install reviewr first.")
+  if (action=="workspace") {
+    command <- getFromNamespace("workspace_command","reviewr")
+    return(tryCatch(command(args[-1]),error=function(e) {
+      cat("Workspace operation stopped. ",conditionMessage(e),"\n",sep="")
+      quit(save="no",status=1L)
+    }))
+  }
   if (action=="restore") {
     original <- length(args)==4L && identical(args[4],"--original")
     require_ok(length(args)==3L || original,"Supply a backup, destination and optionally --original.")

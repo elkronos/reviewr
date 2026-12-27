@@ -1,6 +1,7 @@
 ^\.git
 ^run\.R$
 ^Open reviewr\.command$
+^Manage backups\.command$
 ^dev$
 ^docs$
 ^README\.md$

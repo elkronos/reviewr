@@ -237,11 +237,13 @@ reviewr_server <- function(root, workers) {
 
 reviewr_app <- function(root) {
   root <- private_dir(root)
+  recovery <- workspace_recovery(root)
   if (!nzchar(Sys.which("sqlite3"))) stop("Install the SQLite command line shell first.")
   workers <- new.env(parent = emptyenv())
   ui <- shiny::tagList(
     shiny::tags$head(
-      shiny::tags$title("reviewr | Evidence workspace"),
+      shiny::tags$title(if (is.null(recovery)) "reviewr | Evidence workspace" else "Recovered copy | reviewr"),
+      if (!is.null(recovery)) shiny::tags$meta(name="reviewr-recovery",content=recovery$id),
       if (identical(root,normalizePath("~/Documents/reviewr-projects",mustWork=FALSE)))
         shiny::tags$meta(name="reviewr-workspace",
           content=paste0("reviewr-default-projects",getOption("reviewr.installation",""))),
@@ -255,6 +257,8 @@ reviewr_app <- function(root) {
       shiny::includeCSS(assets("app", "library.css")),
       shiny::includeCSS(assets("app", "patch.css"))
     ),
+    if (!is.null(recovery)) shiny::tags$aside(id="recovered",
+      shiny::tags$strong("Recovered copy")," Changes stay in this copy. Your usual workspace is separate."),
     shiny::includeHTML(assets("app", "workspace.html")),
     shiny::tags$div(style = "display:none",
       shiny::downloadLink("exportDownload","Download ZIP"),
@@ -289,6 +293,7 @@ run_reviewr <- function(root = file.path(path.expand("~"), "Documents", "reviewr
   on.exit(options(old))
   root <- private_dir(root)
   if (!nzchar(Sys.which("sqlite3"))) stop("Install the SQLite command line shell first.")
+  workspace_recovery(root)
   project_lock(root,shiny::runApp(reviewr_app(root),port=port,host="127.0.0.1",
                                   launch.browser=launch.browser),server=TRUE)
 }

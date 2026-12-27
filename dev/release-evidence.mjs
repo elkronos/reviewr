@@ -78,7 +78,8 @@ export function navigation(data) {
 
 export const stages={
   "install.log":["PASS  private offline installer","PASS  local links","PASS  bundle validation",
-    "PASS  private library","PASS  interrupted upgrade","PASS  installed loopback","PASS  offline installed application"],
+    "PASS  private library","PASS  interrupted upgrade","PASS  installed loopback","PASS  offline installed application",
+    "PASS  recovered window","PASS  workspace menu"],
   "registration.log":["PASS  local registration"],
   "replay.log":["PASS  matching repair rounds","PASS  registered saved result"],
   "study.log":["PASS  disposable session"],

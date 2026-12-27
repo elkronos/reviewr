@@ -5,17 +5,19 @@ import {once} from "node:events";
 import {createServer} from "node:net";
 import {readFileSync} from "node:fs";
 import {setTimeout as wait} from "node:timers/promises";
+import {recoveredWindow} from "./check-workspace.mjs";
 const dir=process.argv[2];
 const read=name=>readFileSync(dir+"/"+name,"utf8").trim();
 const scope="reviewr-default-projects-"+read("REVISION")+"-"+read("installed.lock");
 const version=read("DESCRIPTION").match(/^Version: (.+)$/m)[1];
-async function session(checkContention=false) {
+async function session(checkContention=false,recovery=null) {
   const socket=createServer();
   socket.listen(0,"127.0.0.1");
   await once(socket,"listening");
   const {port}=socket.address();
   await new Promise(resolve=>socket.close(resolve));
-  const server=spawn("Rscript",["--vanilla","runtime.R","open",String(port),"--no-browser"],{cwd:dir});
+  const command=recovery?["workspace","open",recovery]:["open"];
+  const server=spawn("Rscript",["--vanilla","runtime.R",...command,String(port),"--no-browser"],{cwd:dir});
   const exit=once(server,"exit");
   let ready=false;
   server.stderr.on("data",line=>{if(String(line).includes("Listening on")) ready=true;});
@@ -26,6 +28,10 @@ async function session(checkContention=false) {
     assert.equal(response.status,200);
     const page=await response.text();
     assert(page.includes('data-reviewr-build="'+version+'"'));
+    if (recovery) {
+      assert(!page.includes('content="'+scope+'"'));
+      return await recoveredWindow(response.url,recovery,process.argv[4]);
+    }
     assert(page.includes('content="'+scope+'"'));
     assert(page.includes("<title>reviewr | Evidence workspace</title>"));
     if(checkContention) {
@@ -42,6 +48,11 @@ async function session(checkContention=false) {
     await exit;
   }
 }
-await session(true);
-await session();
-console.log("PASS  installed loopback page, launcher identity and clean restart");
+if (process.argv[3]) {
+  await session(false,process.argv[3]);
+  console.log("PASS  recovered window, isolated reading position, note edit and reload");
+} else {
+  await session(true);
+  await session();
+  console.log("PASS  installed loopback page, launcher identity and clean restart");
+}

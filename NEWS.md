@@ -1,3 +1,7 @@
+# reviewr 0.0.1.9027
+
+* Open **Manage backups.command** to back up or check an entire closed workspace. Keep linked reviews, shared allowances, unfinished imports, manuscripts and code reviews together. [Restore a separate copy](docs/RELEASE.md#back-up-all-reviews) without replacing the original.
+
 # reviewr 0.0.1.9026
 
 * Prepare a private Mac installer with local copies of the 42 required R packages. Use it to reinstall offline without changing shared libraries. See the [installation guide](docs/RELEASE.md).

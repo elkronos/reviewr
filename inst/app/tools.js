@@ -159,7 +159,12 @@ window.reviewrTools = options => {
       if (active) content.append(el("p","Pause or stop this review before backing it up.","hint"));
     }
     if (data.saved) notice("Backup saved and verified.");
-    content.append(el("p","Find each copy in your project folder under Backups. Keep a separate copy on another drive for protection against disk failure.","hint"));
+    content.append(el("p","These backups save one review. Find them under Backups in your projects folder.","hint"));
+    const all=el("details");
+    const choice=$("recovered")?"Back up a recovered copy":"Back up my usual workspace";
+    all.append(el("summary","How do I back up all my reviews?"),
+      el("p","Save your work and stop any active jobs. Stop the server with Control-C in Terminal. Open Manage backups.command in the reviewr folder and choose "+choice+". Keep another copy on a private drive.","hint"));
+    content.append(all);
     if (!data.backups.length) content.append(el("p","No backups yet.","muted"));
     for (const b of data.backups) {
       const item=el("section",null,"tool-item");

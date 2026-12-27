@@ -63,7 +63,8 @@ window.reviewrMap=options=>{
   dialog.oncancel=e=>{e.preventDefault();close();};
   $("mapClose").onclick=close;
   function start(key,back) {
-    place="reviewr.map."+key;
+    const copy=document.querySelector('meta[name="reviewr-recovery"]')?.content;
+    place="reviewr.map."+(copy?copy+".":"")+key;
     const parent=$("utility");
     origin={el:document.activeElement,dialog:parent,scroll:parent.scrollTop};
     map=null;goHunk=null;body.replaceChildren();note();

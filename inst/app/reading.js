@@ -18,7 +18,8 @@ window.reviewrReading = (() => {
   }
   function open(job) {
     clearTimeout(timer);
-    key="reviewr.place.v1."+job.id;
+    const copy=document.querySelector('meta[name="reviewr-recovery"]')?.content;
+    key="reviewr.place.v1."+(copy?copy+".":"")+job.id;
     let saved;
     try { saved=JSON.parse(localStorage.getItem(key)); } catch {}
     place={draft:{},source:null,step:0,stepY:0,expanded:false,discussion:false};

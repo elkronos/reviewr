@@ -73,7 +73,7 @@ Keep the terminal open while you work. You don’t need an API key.
 
 ## Where your work goes
 
-Keep a backup of `~/Documents/reviewr-projects`. By default, this folder holds your source copies, review decisions, private notes and manuscript history. Anyone with access to the folder can read them.
+Before an update, save your work and stop the server. On a Mac, open **Manage backups.command** and choose **Back up my usual workspace**. You can [restore all reviews together](docs/RELEASE.md#back-up-all-reviews) in a separate workspace. Keep the backup private. It contains your papers, notes, code reviews and writing history.
 
 For analysis, you can give a local script or an assistant access to [`reviews.jsonl`](docs/GUIDE.md#review-records-and-local-agents). It includes your notes and the quoted evidence. Use a [portable evidence export](docs/GUIDE.md#read-a-portable-export) to share selected records without private notes.
 
