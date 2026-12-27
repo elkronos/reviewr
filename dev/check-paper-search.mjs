@@ -73,6 +73,13 @@ export async function checkLargeSearch({js,click,until,screenshot}) {
   await click("#paperHit19");await until('document.getElementById("toolsTitle").textContent==="Study-100.txt"');
   assert.equal(await js('document.querySelector("#libText mark").textContent'),"Weekend visits");
   await click("#libReturn");await click(".paper-previous");await batch(61);
+  // This file contains eleven million copies of one character. No PDF
+  // placement search is needed to open an exact range in a text file.
+  await js('(()=>{const s=document.getElementById("paperScope");s.value="2";s.dispatchEvent(new Event("change"))})()');
+  await run("x");await batch(1);
+  await click("#paperHit2");await until('document.querySelector("#paperFull") && document.querySelector("#libText mark")');
+  assert.equal(await js('document.getElementById("libText").textContent.length'),16000);
+  assert.equal(await js('document.querySelector("#libText mark").textContent'),"x");
   await click("#toolsDone");
   assert.equal(await js('document.getElementById("pageNumber").value'),"179");
   console.log("PASS  local search through all 100 papers, bounded results and return to page 179");

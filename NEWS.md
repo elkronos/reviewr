@@ -2,6 +2,7 @@
 
 * Use **Find in papers** from Evidence or Write to search one file or every paper, including those awaiting manual review. Open a highlighted result and move between occurrences in the same reader. Close search to resume your work.
 * See which files or pages could not be searched. Long text pages open near the match with an option to show the entire page.
+* Open common matches in long text files without counting every occurrence. If matches overlap on a PDF page, the text view marks the chosen occurrence.
 
 # reviewr 0.0.1.9028
 

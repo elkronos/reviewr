@@ -417,3 +417,16 @@ The baseline at `551e649` has 192 cases and 1,771 assertions. Its writing check 
 | A repeated phrase could select the wrong occurrence. A changed source, bibliographic correction or later edit could leave the earlier comparison open. | RV194, RV195, RV198 and RV199 exercise the chosen occurrence, a changed file of the same size and date, the latest label, revision conflicts and missing originals. Refuse stale jumps. Never substitute another passage. |
 
 The [paired check](RELEASE.md#build-and-verify-the-bundle) requires 199 cases and 1,845 assertions on each harnessr version, including 74 new assertions. Require the passage walkthrough in both browser logs. Keep the final commit, case comparison, captures, package logs and verification results with the private build. These checks cannot establish semantic support or replace a reader's judgment. Human sessions, a clean Mac and live assistance remain open.
+
+## 27 December 2026 · Gate 16 follow-up · Search paper text
+
+The baseline at `a3df5e3` had 199 cases and 1,845 assertions on each harnessr version. The first search build was `6a2e78a`. The offline sweep reviewed the previous passage comparison and library checks, the earlier reader's eight storage tests and the local defect register. E05, E06, E19, E20, E25, E32, E54 and E61 cover incomplete searches, source identity, stale results and the distinction between missing evidence and missing coverage.
+
+| Reproduction or risk | Permanent check |
+| --- | --- |
+| A result might jump to the first occurrence, the wrong page or an unrelated paper. A query might expose a private note. | [RV200 to RV204](../tests/testthat/test-paper-search.R) exercise scoped searches, unselected papers, Unicode positions, repeated and overlapping text, literal punctuation, chunk boundaries, page turns, stale tokens, result groups, notes and a replaced original of the same size and date. Show missing text separately. |
+| Opening the third match for x in the 11 MB text fixture was still running after 62 seconds. The viewer tried to count every occurrence for a PDF overlay. | Skip PDF positioning in plain text. Open a short window around the exact span and offer the whole page. The same local page call took 0.59 seconds after the change. The [browser exercise](../dev/check-paper-search.mjs) opens this match after paging through 100 papers. |
+| The first build considered aaa unique in aaaaa. RV205 failed on the first occurrence. | Start a second search one character after the first match. Stop on any repeat. Keep the chosen text range and withhold the ambiguous PDF overlay. Check an unambiguous phrase on the same page. |
+| An unfinished scan could look like an empty result. | RV206 requires a continuation before a result, rejects stale and cross-project requests and checks the last file. Both browser runs must return to the original page 179 after a search. |
+
+The [paired check](RELEASE.md#build-and-verify-the-bundle) requires 206 cases and 1,922 assertions per configuration, including all 77 new assertions. Keep the final revision, logs, screenshots, case comparison and release record with the private build. Search operates within a page of extracted text. A numeric substring alone cannot establish support. Image-only pages, first-time user sessions and measurements on representative libraries need separate review.

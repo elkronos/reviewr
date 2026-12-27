@@ -91,10 +91,14 @@ library_page <- function(dir,x,render_page) {
   p$page <- page
   # A whole-word PDF match can be a different occurrence from a selected
   # substring. Use the exact text range when placement is ambiguous.
-  p$quote <- if (!is.null(s) && length(gregexpr(s$text,text,fixed=TRUE)[[1L]])==1L &&
-                 regexpr(s$text,text,fixed=TRUE)[1L]==s$from+1L) s$text
+  # A second occurrence is enough to rule out a PDF overlay. Searching
+  # again one character after the first also catches overlapping repeats.
+  pdf <- endsWith(p$file,".pdf")
+  p$quote <- if (pdf && !is.null(s) && nzchar(s$text) &&
+                 regexpr(s$text,text,fixed=TRUE)[1L]==s$from+1L &&
+                 !grepl(s$text,substring(text,s$from+2L),fixed=TRUE)) s$text
   list(source=p$index,page=page,total=length(pages),span=s,text=text,
-       image=if (endsWith(p$file,".pdf")) render_page(dir,p,page))
+       image=if (pdf) render_page(dir,p,page))
 }
 
 library_ids <- function(links,target) {
