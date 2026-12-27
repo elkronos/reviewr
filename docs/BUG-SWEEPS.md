@@ -400,3 +400,7 @@ The [paired release check](RELEASE.md#build-and-verify-the-bundle) must account 
 ### Gate 17 follow-up · Separate the installed browser test from the installer home
 
 The first paired run at `0604774` stopped in the recovered window exercise on both configurations. The server responded to a local request. Chrome connected to the test driver but stalled while opening the same page with the temporary installer home. Changing only the home reproduced the difference. The browser now receives a dedicated temporary profile and an explicit list of launch settings. The server still runs with its disposable home and hidden user and site libraries. Both menu checks passed together after this change. Keep the original time limits, retain the failed logs and repeat the full check against the new archive.
+
+### Gate 17 follow-up · Keep the Mac awake during paired checks
+
+The run at `1c0823a` passed both package suites. The Mac entered idle sleep and both import workers exceeded their deadlines. The release runner withheld its receipt. Bind the system's idle-sleep hold to the runner PID and verify it ends on exit. This leaves the test limits, display settings and failure criteria unchanged. Keep the lid open. Repeat both configurations from a clean commit.

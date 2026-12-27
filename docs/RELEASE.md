@@ -86,6 +86,8 @@ node dev/release.mjs "$out" "/path/to/stable-library" "/path/to/development-libr
 node dev/release.mjs --verify "$out"
 ```
 
+Keep the Mac lid open. The paired run uses macOS `caffeinate` to prevent idle system sleep until the runner exits. The display can still sleep. Closing the lid or manually sleeping the Mac can interrupt a check.
+
 The first command builds once. Two fresh local checkouts each unpack the same ZIP, run the installer in a disposable home, check the bundled R source package and exercise the browser. The runner checks the individual results against the previous 185 required cases and the current case list. It checks the harnessr code used by each installation, the navigation targets and the source hashes. All required checks must finish successfully. A missing or failed result leaves the output without a passing report. Read `stable/run.log` and `candidate/run.log` and use a new directory after correcting the problem.
 
 - **release.json** records the exact commit and ZIP, package fingerprints, individual evidence file hashes and navigation results. This file appears only after both configurations pass. A local script can read it without opening project data. It carries no approval to distribute software.

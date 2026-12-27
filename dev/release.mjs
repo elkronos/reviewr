@@ -2,6 +2,7 @@
 // private. A complete receipt is never a publication or spending decision.
 import assert from "node:assert/strict";
 import {spawn,execFileSync} from "node:child_process";
+import {once} from "node:events";
 import {closeSync,copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,openSync,readFileSync,
   realpathSync,renameSync,rmSync,writeFileSync} from "node:fs";
 import {basename,dirname,join,resolve,sep} from "node:path";
@@ -126,6 +127,12 @@ async function run() {
     const descriptor=read(join(library,"harnessr"),"DESCRIPTION").toString();
     assert.equal(descriptor.match(/^Version: (.+)$/m)?.[1],engines[i],"Wrong version for "+roles[i]);
   }
+  // Bind the macOS idle-sleep assertion to this process, including on
+  // unexpected exit. Keep display sleep and every test deadline unchanged.
+  const awake=spawn("/usr/bin/caffeinate",["-i","-w",String(process.pid)],{env,stdio:"ignore"});
+  await once(awake,"spawn");
+  awake.unref();
+  console.log("Preventing idle sleep during checks. Keep the Mac lid open.");
   mkdirSync(out);
   const work=mkdtempSync(join(tmpdir(),"reviewr-release-"));
   try {
@@ -146,6 +153,7 @@ async function run() {
       console.error(roles[i],"did not complete. Check its run.log.",result.reason.message);
     assert(results.every(x=>x.status==="fulfilled"),"Incomplete checks. No release receipt.");
     const result=inspect(zip);
+    assert(awake.exitCode===null && awake.signalCode===null,"The idle-sleep hold ended early.");
     writeFileSync(receipt+".pending",JSON.stringify(result,null,2)+"\n",{flag:"wx"});
     renameSync(receipt+".pending",receipt);
     console.log("PASS  both offline configurations. Private records in",out);
