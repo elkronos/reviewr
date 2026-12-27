@@ -1,7 +1,21 @@
 # One immutable event per confirmed batch. Undo advances the history, with
 # compensating citation revisions. Aliases never move files or merge verdicts.
 library_events <- function(dir,db=file.path(dir,"reviews.sqlite3")) {
-  review_rows(sqlite(dir,"SELECT body FROM library_history ORDER BY revision;",TRUE,db))
+  rows <- review_rows(sqlite(dir,"BEGIN;
+    SELECT json_object('revision',revision,'checksum',checksum) FROM library_head WHERE id=1;
+    SELECT body FROM library_history ORDER BY revision; COMMIT;",TRUE,db))
+  if (!length(rows) || !identical(rows[[1L]]$revision,length(rows)-1L) ||
+      !identical(rows[[1L]]$checksum,library_checksum(rows[-1L])))
+    stop("Incomplete source library history. Restore a verified backup.")
+  rows[-1L]
+}
+
+# A restored copy has a different project ID. The separate ownership check
+# verifies that field. All other event data must survive the copy unchanged.
+library_checksum <- function(events) {
+  if (!length(events)) return("")
+  payload <- lapply(events,function(e) { e$project <- NULL; e })
+  digest::digest(as_json(payload),algo="sha256",serialize=FALSE)
 }
 
 library_state <- function(events) {
@@ -52,6 +66,7 @@ library_clock <- function() paste0("SELECT printf('%d/%d/%d/%d',",
 library_version <- function(dir) trimws(sqlite(dir,paste0(library_clock(),";"),TRUE))
 
 library_sources <- function(dir,plan,groups) {
+  check_references(dir,plan)
   latest <- latest_references(dir)
   rows <- lapply(plan$papers,function(p) {
     r <- latest[[as.character(p$index)]]
@@ -150,12 +165,20 @@ library_preview <- function(dir,x,id=short_id()) {
   } else if (op=="undo") {
     last <- state$last
     if (is.null(last) || !identical(last$id,x[["undo"]])) stop("Preview the latest change first.")
+    if (last$action=="unlink") {
+      removed <- pick(library_events(dir),last$remove)$link
+      if (!isTRUE(library_checked_links(dir,list(removed),plan)[[1L]]$current))
+        stop("Restore the original evidence before reinstating this link.")
+    }
     e$undo <- last$id
     indices <- vapply(last$sources,function(s) s$index,integer(1))
     if (last$action %in% c("link","unlink")) target <- last$impact$targets[[1L]]
     for (change in last$changes) {
       view <- reference_view(dir,change$index)
-      if (!identical(view$fields,change$after)) stop("A later correction conflicts with undo.")
+      intervening <- any(vapply(view$history,function(r)
+        r$revision>change$revision && is.null(r$batch),logical(1)))
+      if (intervening || !identical(view$fields,change$after))
+        stop("A later correction conflicts with undo.")
       refs[[length(refs)+1L]] <- preview_reference(dir,view$index,view$revision,change$before,e$reason)
     }
   } else {
@@ -207,9 +230,11 @@ library_commit <- function(dir,preview) project_lock(dir,{
     paste0("INSERT INTO reference_history VALUES(",r$index,",",r$revision,",",sql_text(as_json(r)),");")
   },"")
   # Compare all four revision counters inside the same write transaction.
+  checksum <- library_checksum(c(library_events(dir),list(e)))
   sqlite(dir,paste0("BEGIN IMMEDIATE; CREATE TEMP TABLE guard(ok INTEGER CHECK(ok=1));",
     "INSERT INTO guard SELECT (",library_clock(),")=",sql_text(e$version),";",
     paste0(statements,collapse=""),
-    "INSERT INTO library_history VALUES(",e$revision,",",sql_text(as_json(e)),"); COMMIT;"))
+    "INSERT INTO library_history VALUES(",e$revision,",",sql_text(as_json(e)),");",
+    "UPDATE library_head SET revision=",e$revision,",checksum=",sql_text(checksum)," WHERE id=1; COMMIT;"))
   tryCatch(publish_reviews(dir),error=function(err) FALSE)
 })

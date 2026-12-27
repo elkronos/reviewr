@@ -58,6 +58,9 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS drafts (
       target TEXT NOT NULL, slot TEXT NOT NULL, token TEXT NOT NULL, body TEXT NOT NULL,
       PRIMARY KEY(target, slot));
+    CREATE TABLE IF NOT EXISTS library_head(
+      id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, checksum TEXT NOT NULL);
+    INSERT OR IGNORE INTO library_head VALUES(1,0,'');
     CREATE TABLE IF NOT EXISTS library_history(
       revision INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS reference_history(
@@ -122,7 +125,7 @@ validate_review <- function(claim, status, notes, revision, result_page) {
 }
 
 save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
-                        slot = NULL, recovered = NULL, restored_from = NULL) {
+                        slot = NULL, recovered = NULL, restored_from = NULL, expected_links = NULL) {
   if (!original_unchanged(dir, claim)) stop("The source changed. Start a new review before saving.")
   current <- resolve_claim(dir,claim$id)
   if (!identical(current,claim)) stop("The cited evidence has changed. Reopen the project.")
@@ -130,6 +133,9 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
   events <- library_events(dir)
   links <- library_checked_links(dir,library_state(events)$links)
   ids <- library_ids(links,claim$id)
+  if (!missing(expected_links) &&
+      !setequal(unlist(expected_links,use.names=FALSE),unlist(ids,use.names=FALSE)))
+    stop("The linked evidence changed. Reopen the citation and compare before saving.")
   if (!is.null(restored_from)) {
     prior <- if (restored_from>0L) Filter(function(z) z$revision==restored_from,
                                         history_for(dir,claim$id))[[1L]]

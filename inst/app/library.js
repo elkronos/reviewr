@@ -49,7 +49,9 @@ window.reviewrLibrary=options=>{
     data=result;
     selected.clear();
     if(target) evidence();else queue();
-    if(result.message) notice(result.message);
+    restore=null;
+    if(result.message && (!statement(target)?.recheck || result.message.includes("pending")))
+      notice(result.message);
   }
   function queue() {
     target=null;
@@ -84,7 +86,7 @@ window.reviewrLibrary=options=>{
       });
       count(rows.length);
       for(const s of rows) {
-        const details=[s.file,s.fields.year];
+        const details=[s.fields.title?s.file:"",s.fields.year];
         if(!s.available) details.push("Original missing or changed");
         if(s.possible.length) details.push("Compare with "+s.possible.map(i=>source(i).file).join(", "));
         if(s.group) details.push((s.group.kind==="duplicates"?"Duplicate group":"Editions")+" · "+
@@ -281,7 +283,8 @@ window.reviewrLibrary=options=>{
     }
   }
   function read(l,page) {
-    reader={returnTo:capture(),link:l,large:false,text:false};
+    const collecting=!!$("libQuote") && !l.spans;
+    reader={returnTo:capture(),link:l,large:false,text:collecting,collecting};
     loadPage(page);
   }
   function loadPage(page) {
@@ -309,9 +312,11 @@ window.reviewrLibrary=options=>{
     }
     const page=el("div",null,"page");page.id="libText";
     if(p.span) {
-      const chars=Array.from(p.text);
-      page.append(document.createTextNode(chars.slice(0,p.span.from).join("")),el("mark",p.span.text),
-        document.createTextNode(chars.slice(p.span.to).join("")));
+      // R offsets count code points. JS strings use UTF-16 code units.
+      let start=0;
+      for(let i=0;i<p.span.from;i++) start+=p.text.codePointAt(start)>65535?2:1;
+      page.append(document.createTextNode(p.text.slice(0,start)),el("mark",p.span.text),
+        document.createTextNode(p.text.slice(start+p.span.text.length)));
     } else page.textContent=p.text||"No extracted text on this page.";
     const viewport=el("div",null,"lib-viewport");
     viewport.tabIndex=0;
@@ -342,7 +347,24 @@ window.reviewrLibrary=options=>{
       const hit=page.hidden?mark:page.querySelector("mark");
       if(hit)viewport.scrollTop+=hit.getBoundingClientRect().top-viewport.getBoundingClientRect().top-viewport.clientHeight/3;
     });
-    content.append(action("Return","libReturn",reader.returnTo));
+    const done=bar(action("Return","libReturn",reader.returnTo));
+    if(reader.collecting) {
+      const use=action("Use selected wording","libUse",()=>{
+        const selected=window.getSelection();
+        if(page.hidden || !selected?.rangeCount || !page.contains(selected.anchorNode) ||
+           !page.contains(selected.focusNode) || !selected.toString().trim())
+          return notice("Select wording in the text view first.",true);
+        const text=selected.toString();
+        if(Array.from(text).length>4000) return notice("Choose a shorter passage.",true);
+        reader.returnTo();
+        $("libQuote").value=text;
+        $("libQuote").dispatchEvent(new Event("input"));
+        $("libFind").click();
+      });
+      use.onmousedown=e=>e.preventDefault();
+      done.prepend(use);
+    }
+    content.append(done);
   }
   return {open,views:{library,libraryPreview,libraryMatches,libraryPage,libraryUpload}};
 };

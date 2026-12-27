@@ -26,6 +26,11 @@ write_draft <- function(dir, claim, slot, x) {
   row <- list(project = basename(dir), id = claim$id, token = short_id(),
               source_version = claim$hash, revision = x$revision,
               status = x$status, notes = x$notes, resultPage = x$resultPage, time = stamp())
+  if (length(x[["links"]])) {
+    ids <- unlist(x[["links"]],use.names=FALSE)
+    if (!is.character(ids) || !all(vapply(ids,valid_id,logical(1)))) stop("Reopen the linked evidence.")
+    row$links <- as.list(ids)
+  }
   sqlite(dir, paste0("BEGIN IMMEDIATE;", draft_cleanup(claim$id, slot, x$recovered),
                      "INSERT INTO drafts(target, slot, token, body) VALUES(",
                      sql_text(claim$id), ",", sql_text(slot), ",", sql_text(row$token),

@@ -53,7 +53,11 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
       FROM writing HAVING count(*)>0;",TRUE,db)
     if (nzchar(trimws(valid)) && trimws(valid)!="1") stop("Incomplete manuscript history.")
   }
-  if ("library_history" %in% tables) verify_library(dir,plan,db)
+  if ("reference_history" %in% tables) check_references(dir,plan,db)
+  if (any(c("library_history","library_head") %in% tables)) {
+    if (!all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
+    verify_library(dir,plan,db)
+  }
   optional <- intersect(tables,c("conversation","drafts","reference_history","writing","library_history"))
   if (length(optional)) {
     checks <- vapply(optional,function(tbl) paste0("SELECT count(*) FROM ",tbl,

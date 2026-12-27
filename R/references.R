@@ -97,3 +97,19 @@ commit_reference <- function(dir,preview) {
   if (trimws(sqlite(dir,sql))!="1") stop("A newer reference exists. Reopen it to compare.")
   reference_view(dir,index)
 }
+
+check_references <- function(dir,plan,db=file.path(dir,"reviews.sqlite3")) {
+  rows <- review_rows(sqlite(dir,"SELECT json_object('index',source,'revision',revision,
+    'hash',json_extract(body,'$.hash'),'source',json_extract(body,'$.index'),
+    'version',json_extract(body,'$.revision')) FROM reference_history ORDER BY source,revision;",TRUE,db))
+  counts <- integer(length(plan$papers))
+  for (row in rows) {
+    i <- row$index
+    if (!isTRUE(i %in% seq_along(plan$papers)) || !identical(i,row$source) ||
+        !identical(row$version,row$revision) || !identical(counts[i]+1L,row$revision) ||
+        !identical(plan$papers[[i]]$hash,row$hash))
+      stop("A saved reference has lost its original source or revision.")
+    counts[i] <- row$revision
+  }
+  invisible(TRUE)
+}

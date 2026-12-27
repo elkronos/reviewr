@@ -97,3 +97,12 @@ RV96 test-library.R 14
 RV97 test-library.R 12
 RV98 test-library.R 9
 RV99 test-library.R 10
+RV100 test-library-sweep.R 6
+RV101 test-library-sweep.R 6
+RV102 test-library-sweep.R 4
+RV103 test-library-sweep.R 5
+RV104 test-library-sweep.R 5
+RV105 test-library-sweep.R 6
+RV106 test-library-sweep.R 4
+RV107 test-library-sweep.R 8
+RV108 test-library-sweep.R 6

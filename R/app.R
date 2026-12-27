@@ -54,9 +54,14 @@ source_view <- function(dir, claim, page, render_page = page_cache()) {
       page > length(pages) || page != floor(page)) stop("This page is unavailable.")
   pdf <- endsWith(claim$file, ".pdf")
   image <- if (pdf) render_page(dir, claim, page) else NULL
+  row <- get_review(dir,claim$id)
+  support <- library_state(library_events(dir))$links
+  links <- library_checked_links(dir,Filter(function(l) l$target==claim$id,support))
   list(project = basename(dir), id = claim$id, page = page, text = pages[[page]],
+       invalidLink=library_recheck(links,claim$id,NULL),
+       links=library_ids(links,claim$id),recheck=library_recheck(links,claim$id,row),
        pdf = pdf, image = image,
-       review = get_review(dir, claim$id))
+       review = row)
 }
 
 reviewr_server <- function(root, workers) {
@@ -168,8 +173,8 @@ reviewr_server <- function(root, workers) {
           } else if (x$op == "save") {
             claim <- resolve_claim(dir, x$id)
             row <- if (isTRUE(x$editLink)) {
-              save_review(dir, claim, x$status, x$notes, x$revision, x$resultPage, slot, x$recovered)
-            } else save_review(dir, claim, x$status, x$notes, x$revision)
+              save_review(dir, claim, x$status, x$notes, x$revision, x$resultPage, slot, x$recovered,expected_links=x[["links"]])
+            } else save_review(dir, claim, x$status, x$notes, x$revision,expected_links=x[["links"]])
             exported <- tryCatch(publish_reviews(dir), error = function(e) FALSE)
             dispatch("saved", list(project = current(), id = x$id, review = row,
                                     exported = exported, backups = draft_list(dir, claim)))

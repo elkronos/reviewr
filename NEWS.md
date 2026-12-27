@@ -2,6 +2,7 @@
 
 * Review citation metadata and potential duplicates. Keep editions separate or group them with a preferred file. Preview a batch and undo it from the library history.
 * Link several passages and results to a statement, choose repeated wording and inspect spans across pages. Recheck changed evidence and restore the exact original.
+* Reject decisions based on stale links, check both papers before showing support as current and refuse undo across independent citation corrections.
 * Read library history, source groups, extraction fields and page ranges in the version 2 evidence export. Private notes and reasons remain optional.
 
 # reviewr 0.0.1.9011

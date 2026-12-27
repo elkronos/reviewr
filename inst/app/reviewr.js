@@ -72,7 +72,7 @@
     open:id=>{if(leaveProject())send("open",{id});}});
   const projectTools=window.reviewrTools({runMap,
     current:()=>job,
-    ready:()=>!busy && !needsBackup() && !incoming && !intake.active() && !writer.unsaved(),
+    ready:()=>!busy && !needsBackup() && !incoming && !intake.active(),
     open:id=>{if (leaveProject()) send("open",{id});},
     trial:()=>{if (leaveProject()) send("trial");}
   });
@@ -467,20 +467,32 @@
       if (latest) {
         c.available=p.available;
         c.recheck=latest.recheck;
+        c.invalidLink=data.links.some(l=>l.target===c.id && !l.current);
         c.links=data.links.filter(l=>l.target===c.id).map(l=>l.id);
         c.verdict=c.recheck?"needs_investigation":latest.saved;
         badgeFor(c);
         if (target?.id===c.id) {
           updateEvidenceButton(c);
-          if (!drafts.has(c.id)) form.status.value=c.verdict;
+          const draft=drafts.get(c.id);
+          if (!draft) form.status.value=c.verdict;
+          else if (differentLinks(draft.links,c.links)) {
+            form.status.value="needs_investigation";
+            dirty();
+          }
         }
       }
       const b=$("open-"+c.id);
-      if (b) b.textContent=c.label+"  ·  p. "+c.page;
+      if (b) {
+        b.textContent=c.label+"  ·  p. "+c.page;
+        b.disabled=!c.available;
+      }
     }
     if (data.targets) refreshCoverage();
     writer.refresh();
   });
+  function differentLinks(a,b) {
+    return JSON.stringify([...(a||[])].sort())!==JSON.stringify([...(b||[])].sort());
+  }
   function updateEvidenceButton(c) {
     const btn=$("linkedEvidence");
     if (btn) btn.textContent="Linked evidence ("+(c.links?.length || 0)+")"+(c.recheck?" · Recheck":"");
@@ -650,12 +662,13 @@
   function backupSoon(c,draft) {
     const previous=drafts.get(c.id);
     clearTimeout(previous?.timer);
+    draft.links=c.links || [];
     draft.serial=++serial;
     draft.confirmed=false;
     draft.timer=setTimeout(()=>{
       if (drafts.get(c.id)!==draft) return;
       const {revision,status,notes,resultPage,serial,recovered}=draft;
-      send("backup",{id:c.id,revision,status,notes,resultPage,serial,recovered});
+      send("backup",{id:c.id,revision,status,notes,resultPage,serial,recovered,links:draft.links});
     },350);
     drafts.set(c.id,draft);
   }
@@ -697,7 +710,7 @@
         if (busy || drafts.has(target.id)) return;
         form.recovered=row.token;
         form.revision=row.revision;
-        form.status.value=row.status;
+        form.status.value=differentLinks(row.links,target.links)?"needs_investigation":row.status;
         form.note.value=row.notes;
         form.resultPage=row.resultPage ?? null;
         linkControls();
@@ -746,8 +759,9 @@
     form.save.disabled=false;
     clearTimeout(drafts.get(target.id)?.timer);
     drafts.delete(target.id);
-    target.recheck=JSON.stringify([...(row.context?.links||[])].sort())!==JSON.stringify([...(target.links||[])].sort());
+    target.recheck=target.invalidLink || (row.revision>0 && differentLinks(row.context?.links,target.links));
     target.verdict=target.recheck?"needs_investigation":row.status;
+    form.status.value=target.verdict;
     updateEvidenceButton(target);
     target.noted=!!row.notes?.trim();
     refreshCoverage();
@@ -819,6 +833,9 @@
       render();
     }
     target=claim;
+    target.links=data.links;
+    target.recheck=data.recheck;
+    target.invalidLink=data.invalidLink;
     target.verdict=target.recheck?"needs_investigation":data.review.status;
     target.noted=!!data.review.notes?.trim();
     const panel=$("companion");
@@ -887,7 +904,8 @@
     const status=el("select");status.id="verdict";
     for(const [value,text] of Object.entries(verdict)) status.append(new Option(text,value));
     const draft=drafts.get(target.id);
-    status.value=draft?.status ?? target.verdict;status.onchange=dirty;
+    status.value=draft && differentLinks(draft.links,target.links)?"needs_investigation":(draft?.status ?? target.verdict);
+    status.onchange=dirty;
     const note=el("textarea");note.id="note";note.rows=3;note.maxLength=8000;
     note.placeholder="What should you remember?";
     note.value=draft?.notes ?? data.review.notes;note.oninput=dirty;note.onscroll=remember;
@@ -904,7 +922,7 @@
       lockForm(true);
       feedback.textContent="Saving…";
       send("save",{id:target.id,notes:note.value,status:status.value,revision:form.revision,
-        editLink:true,resultPage:form.resultPage,recovered:form.recovered});
+        editLink:true,resultPage:form.resultPage,recovered:form.recovered,links:target.links || []});
     },"primary");
     save.id="save";
     const actions=el("div",null,"bar");actions.append(save,feedback,revert);

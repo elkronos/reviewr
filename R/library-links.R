@@ -21,9 +21,20 @@ library_matches <- function(pages,quote) {
   starts <- ends-sizes
   # Look ahead so that two overlapping occurrences remain distinct.
   literal <- gsub("\\E","\\E\\\\E\\Q",needle,fixed=TRUE)
-  positions <- gregexpr(paste0("(?=\\Q",literal,"\\E)"),text,perl=TRUE)[[1L]]
-  if (positions[1L]<0L) stop("No match. Copy the wording from the page text, including page numbers.")
-  if (length(positions)>60L) stop("More than 60 matches. Include more of the surrounding wording.")
+  # Avoid allocating one offset for every character in a very common match.
+  pattern <- paste0("(?=\\Q",literal,"\\E)")
+  positions <- integer()
+  offset <- 0L
+  size <- nchar(text)
+  while (offset<size) {
+    stop_at <- min(offset+65536L,size)
+    chunk <- substr(text,offset+1L,min(stop_at+nchar(needle)-1L,size))
+    hits <- gregexpr(pattern,chunk,perl=TRUE)[[1L]]
+    positions <- c(positions,offset+hits[hits>0L & hits<=stop_at-offset])
+    if (length(positions)>60L) stop("More than 60 matches. Include more of the surrounding wording.")
+    offset <- stop_at
+  }
+  if (!length(positions)) stop("No match. Copy the wording from the page text, including page numbers.")
   lapply(positions-1L,function(first) {
     last <- first+nchar(needle)
     spans <- lapply(which(ends>first & starts<last),function(i) {
@@ -76,7 +87,10 @@ library_page <- function(dir,x,render_page) {
   }
   p$id <- paste0("library-",digest::digest(s,algo="sha256"))
   p$page <- page
-  p$quote <- s$text
+  # A whole-word PDF match can be a different occurrence from a selected
+  # substring. Use the exact text range when placement is ambiguous.
+  p$quote <- if (!is.null(s) && length(gregexpr(s$text,text,fixed=TRUE)[[1L]])==1L &&
+                 regexpr(s$text,text,fixed=TRUE)[1L]==s$from+1L) s$text
   list(source=p$index,page=page,total=length(pages),span=s,text=text,
        image=if (endsWith(p$file,".pdf")) render_page(dir,p,page))
 }
@@ -88,14 +102,24 @@ library_ids <- function(links,target) {
 
 library_checked_links <- function(dir,links,plan=check_plan(dir)) {
   if (!length(links)) return(list())
-  pages <- new.env(parent=emptyenv())
+  available <- new.env(parent=emptyenv())
+  # Keep only one source's extracted text in memory at a time.
+  previous <- NULL
+  text <- list()
   lapply(links,function(link) {
     key <- as.character(link$source)
-    if (is.null(pages[[key]]))
-      pages[[key]] <- tryCatch(library_pages(dir,plan$papers[[link$source]]),
-                               error=function(e) list())
-    text <- pages[[key]]
-    link$current <- length(text)>0L && all(vapply(link$spans,function(s) {
+    if (!identical(key,previous)) {
+      text <<- tryCatch(library_pages(dir,plan$papers[[link$source]]),error=function(e) list())
+      previous <<- key
+    }
+    target <- sub("^[^-]+-","",link$target)
+    if (is.null(available[[target]])) {
+      paper <- plan$papers[[as.integer(target)]]
+      available[[target]] <- identical(paper$hash,link$target_version) && original_unchanged(dir,paper)
+    }
+    link$current <- available[[target]] && length(text)>0L &&
+      identical(link$source_version,plan$papers[[link$source]]$hash) &&
+      all(vapply(link$spans,function(s) {
       s$page %in% seq_along(text) &&
         identical(s$text,substr(text[[s$page]],s$from+1L,s$to))
     },logical(1)))

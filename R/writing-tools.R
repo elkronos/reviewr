@@ -17,6 +17,8 @@ excerpt_numbers <- function(quotes) {
 writing_checks <- function(dir,row) {
   job <- catalogue(dir)
   items <- c(job$claims,job$findings)
+  support <- library_checked_links(dir,library_state(library_events(dir))$links)
+  if (length(support)) labels <- reference_list(dir)
   names(items) <- vapply(items,function(x) x$id,"")
   flags <- list()
   refs <- list()
@@ -33,9 +35,14 @@ writing_checks <- function(dir,row) {
       valid <- isTRUE(item$available) && identical(item$version,link$source_version) &&
         identical(item$page,link$page) && identical(item$quote,link$quote) &&
         identical(item$record,link$record)
+      extra <- Filter(function(l) identical(l$target,link$target),support)
       if (valid) {
         checked_pages(dir,resolve_claim(dir,link$target))
         quotes <- c(quotes,item$quote)
+        for (l in extra) {
+          if (l$current) quotes <- c(quotes,l$quote)
+          else flag("Source","A linked passage or result has changed. Recheck its source.")
+        }
         if (item$verdict!="verified" || item$pending)
           flag("Review",paste(item$label,gsub("_"," ",item$verdict),if (item$pending) "with draft" else ""))
       } else flag("Source","A cited source or excerpt is unavailable or changed.")
@@ -43,6 +50,9 @@ writing_checks <- function(dir,row) {
       refs[[link$id]] <- list(id=link$id,target=link$target,block=b$id,
         label=if (is.null(item)) link$target else item$label,page=link$page,
         source_version=link$source_version,current=valid,verdict=item$verdict)
+      if (length(extra)) refs[[link$id]]$support <- lapply(extra,function(l)
+        list(id=l$id,label=labels[[l$source]]$label,source_version=l$source_version,
+             current=l$current,pages=lapply(l$spans,function(s) s$page)))
     }
     if (!length(quotes)) next
     for (q in regmatches(b$text,gregexpr("[\"\u201c][^\"\u201d]+[\"\u201d]",b$text,perl=TRUE))[[1L]]) {
@@ -77,8 +87,11 @@ writing_markdown <- function(doc,checks) {
   },"")
   notes <- vapply(seq_along(labels),function(i) {
     x <- labels[[i]]
+    extra <- vapply(x$support,function(l) paste0(gsub("[\r\n]+"," ",l$label),", p. ",
+      paste(unlist(l$pages),collapse=", "),if (!l$current) " (source changed)" else ""),"")
     paste0("[^",i,"]: ",gsub("[\r\n]+"," ",x$label),", p. ",x$page,
-           if (!x$current) " (source changed)" else "")
+           if (!x$current) " (source changed)" else "",
+           if (length(extra)) paste0(". Additional evidence \u00b7 ",paste(extra,collapse=". ")) else "")
   },"")
   paste(c(lines,notes),collapse="\n\n")
 }
