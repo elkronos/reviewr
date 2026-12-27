@@ -364,3 +364,7 @@ Revisited RV13 through RV18, RV25 through RV28, prior launcher and stop-state fa
 The earlier harnessr [literal deletion test](../../harnessr/tests/testthat/test-unlink-literal.R) led to a paired-folder check on `8b8d8f3`. Clearing the staging list under `trial[1]` left that project's list in place and removed the list under `trial1`. Completing an upgrade had the same problem with its pending marker. RV183 and RV184 failed five assertions before the correction. Use literal paths for cleanup in the app and installer. The two tests bring the release check to 184 cases and 1,698 assertions on each harnessr version.
 
 Repeat the full sweep on 0.0.1.9025. Keep the earlier results separate. In addition to the installed fixtures, create fictional reviews with `a8fe4ee`, `eb6b118` and `14c2122`, interrupt the first migration before publishing its plan and reopen each rollback copy with its originating version. Use private, disposable folders for all three.
+
+### Gate 17 follow-up · Guide links in the Mac bundle
+
+The release notes in the ZIP built from `f5bd6b1` used paths relative to the checkout. The installation guide sat next to the notes and the first-time study instructions require a checkout. Point to the local guide and link the moderator to the repository. Check every local file link in the three Markdown files after extraction and again after installation. This changes packaging only. Repeat the release checks on the new archive.
