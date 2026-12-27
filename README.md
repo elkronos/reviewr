@@ -26,10 +26,10 @@ These shortcuts use a small set of local rules. They cannot judge support, check
 
 ## Inspect a run
 
-Choose **Expand workflow** and then **Inspect run**. You can also start at **Inspect step** on a plan or an opened step. The map opens over the paper or manuscript. Close it with Escape or the back button to return to the same place.
+Choose **Expand workflow** and select any step or **Inspect run**. You can also start at **Inspect step** on a plan or an opened step. The map opens over the paper or manuscript. Close it with Escape or the back button to return to the same place.
 
 - Select a step or use the arrow keys and Enter. Tap or double-click a node to focus its inspector. Switch to **List** on smaller screens. Zoom in for timings, drag the background to pan and use **Fit** to return to the overview.
-- Pick an attempt to see what had finished at that point. **Inputs & outputs** shows dependencies and source records. **Event log** links recorded operations such as splitting an excerpt to the paper it came from. Private messages and raw paths stay out of the log. Missing measurements read **Unavailable**.
+- Pick an attempt to see what had finished at that point. **Inspect producing attempt** follows an earlier result when exactly one attempt matches its receipt. **Inputs & outputs** shows dependencies and source records. **Event log** links recorded operations such as splitting an excerpt to the paper it came from. Private messages and raw paths stay out of the log. Missing measurements read **Unavailable**.
 - In **Settings**, preview an approved pause or word threshold. **Ask locally** accepts the same changes, for example “Require 2 matching words” on Screen. The latest unstarted plan can accept settings. Completed runs produce new revisions. No question starts a run.
 - Under **Project tools**, try **Coding replay** then **Inspect attempts**, or **Review a patch** then **Inspect checks** after a check. Dashed connections show recorded order only. Imported results expose selected counts and outcomes. The example and registered checks have richer detail.
 
@@ -181,7 +181,7 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
-The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 9. Gate 10 starts with a map of real attempts and a function inspector. Evidence management and provider safeguards follow. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 10. Gate 11 starts with source editions, evidence links and metadata review. Provider safeguards follow. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
 
 [Every milestone ends with a bug sweep](docs/PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](docs/BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 

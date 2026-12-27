@@ -475,7 +475,7 @@
     $("phase").textContent=(job.restored?"Restored copy · ":"")+({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
       stopped:"Review stopped",failed:"Step needs attention",interrupted:"Run interrupted",complete:"Draft · Your review"})[job.state];
     $("workflowRuns").hidden=!(done || job.lineage);
-    workflow.render(job,i,inspect);
+    workflow.render(job,i,k=>place.expanded?runMap.reading('current',k):inspect(k));
     const bar=$("controls");
     bar.replaceChildren();
     if (done && i===5) writer.tabs(bar);
@@ -510,6 +510,7 @@
     const noChange=!entering && JSON.stringify(job)===JSON.stringify(data);
     if (noChange) return;
     job=data;
+    runMap.update(job);
     if (entering) {
       syncLink(job.id);
       place=reading.open(job);

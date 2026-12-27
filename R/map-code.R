@@ -58,7 +58,8 @@ map_patch <- function(dir,revision) project_lock(dir,{
     records <- lapply(results,function(x) {
       test <- p$manifest$cases[[match(x$id,vapply(p$manifest$cases,function(t) t$id,""))]]
       list(name=paste0(test$fn,"(",test$input,")"),info=paste(x$before,"to",x$after,"/",x$outcome),
-           file=test$file)
+           file=test$file,hunks=unname(lapply(Filter(function(h)
+             identical(h$file,test$file) && h$id %in% unlist(item$selected),p$hunks),function(h) h$id)))
     })
     list(id=item$id,name=paste("Check",i),step=i,
       state=if (is.null(verdict)) "Unconfirmed" else verdict$status,

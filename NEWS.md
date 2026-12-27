@@ -2,6 +2,7 @@
 
 * Inspect workflow steps, inputs, outputs, warnings, measurements and filtered events without closing a source or a code change.
 * Compare saved attempts in the map or list. Preview the same approved settings from a form or a local question.
+* Keep the proposed value when editing again. Flag damaged outputs, incomplete event sequences and unconfirmed evidence. Link only to matching steps and selected hunks.
 
 # reviewr 0.0.1.9010
 

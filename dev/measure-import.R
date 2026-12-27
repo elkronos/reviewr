@@ -48,6 +48,11 @@ measure <- function() {
   open_project(d)
   stopifnot(length(catalogue(d)$claims)==count)
   cat("Reopen and list seconds",elapsed()-start,"\n")
+  start <- elapsed()
+  map <- map_reading(d)
+  stopifnot(length(map$nodes[[3L]]$papers)==count, map$nodes[[3L]]$metrics$calls==count,
+            map$nodes[[4L]]$metrics$calls==count, map$nodes[[5L]]$state=="Complete")
+  cat("Inspect saved attempts seconds",elapsed()-start,"\n")
   claim <- resolve_claim(d,"claim-10")
   cache <- page_cache()
   stopifnot(claim$page==179L)

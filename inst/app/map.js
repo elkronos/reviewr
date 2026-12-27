@@ -166,6 +166,7 @@ window.reviewrMap=options=>{
       const heading=row(name,el("span",node.state,"map-state"),el("span","","spacer"));
       if(isReview && map.latest && node.ready && node.step<5 && !origin.dialog.open)
         heading.append(action("View in review","mapView",()=>{if(!ready())return note("Finish saving first.",true);close();inspect(node.step);},"quiet"));
+      heading.classList.toggle("attention",buttons[selected].classList.contains("attention"));
       panel.append(heading);
       const tabs=row();tabs.classList.add("map-tabs");
       const detail=el("div");detail.id="mapInfo";
@@ -206,6 +207,9 @@ window.reviewrMap=options=>{
   function overview(box,n) {
     box.append(el("p",n.summary));
     for(const warning of n.warnings||[])box.append(el("p",warning,"map-warning"));
+    if(n.producer)box.append(action("Inspect producing attempt","mapProducer",()=>{
+      remember();load(n.producer,n.step);
+    }));
     const m=n.metrics;
     const facts=el("div",null,"map-facts");
     facts.append(fact("Result",n.metric),fact("Duration",m.ms==null?null:m.ms+" ms"),
@@ -230,9 +234,10 @@ window.reviewrMap=options=>{
     if(!items.length)box.append(el("p",n.ready?"No matching records.":"No confirmed records for this attempt.","muted"));
     for(const item of items) {
       const card=row(el("strong",item.name),el("span",item.info));card.classList.add("map-record");
-      if(goHunk && item.file)card.append(action("View change",null,()=>{
-        const jump=goHunk;close();jump(item.file,n.selected);
-      }));
+      if(goHunk)for(const id of item.hunks||[])card.append(action(
+        item.hunks.length===1?"View change":"View "+id,null,()=>{
+          const jump=goHunk;close();jump(item.file,[id]);
+        }));
       box.append(card);
     }
   }
@@ -282,7 +287,11 @@ window.reviewrMap=options=>{
       for(const d of view.diff)preview.append(el("p",d.label+" · "+d.before+" → "+d.after));
       for(const r of view.rows||[])preview.append(row(el("strong",r.step),el("span",r.action)));
       preview.append(el("p",view.reason||view.impact),el("p",view.cost||"New linked run · Local only · No charges. The original review stays intact.","muted"));
-      const again=()=>{box.replaceChildren();(op==="ask"?ask:settings)(box,n);};
+      const controls=Array.from(box.children);
+      const again=()=>{
+        box.replaceChildren(...controls);
+        box.querySelector("input,select")?.focus();
+      };
       const save=action(result.revision?"Save revision":"Save settings","mapSave",()=>send("save",{token:result.token},r=>{
         if(r.applied){remember();load("current",n.step);return;}
         box.replaceChildren(el("p","Revision saved. Check the plan before starting the revised steps."),
@@ -324,5 +333,12 @@ window.reviewrMap=options=>{
     input.focus();input.select();
   }
   $("inspectMap").onclick=()=>reading();
-  return {reading,coding,patch};
+  function update(job) {
+    if(!dialog.open || map?.type!=="reading" || !map.latest || job.id!==map.id || callback)return;
+    if(job.attempt===map.attempt && job.state===map.state && job.settings.version===map.version && job.step===map.step)return;
+    if($("mapOverview")?.getAttribute("aria-pressed")==="true"){
+      remember();load("current",selected+1);
+    } else note("The run changed. Refresh to inspect the latest records.");
+  }
+  return {reading,coding,patch,update};
 };

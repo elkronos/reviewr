@@ -84,3 +84,10 @@ RV83 test-map.R 16
 RV84 test-map.R 11
 RV85 test-map.R 9
 RV86 test-map.R 8
+RV87 test-map-sweep.R 8
+RV88 test-map-sweep.R 6
+RV89 test-map-sweep.R 5
+RV90 test-map-sweep.R 5
+RV91 test-map-sweep.R 6
+RV92 test-map-sweep.R 8
+RV93 test-map-sweep.R 5

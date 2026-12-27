@@ -145,8 +145,12 @@ attempt_history <- function(dir) {
   current <- job_status(dir)
   rows <- lapply(ids, function(id) {
     path <- file.path(dir,id,"attempt.json")
-    record <- if (identical(current$attempt,id)) current else if (file.exists(path)) read_json(path)
-    if (is.null(record)) record <- list(state="unknown")
+    record <- if (identical(current$attempt,id)) current else if (file.exists(path))
+      tryCatch(read_json(path),error=function(e) NULL)
+    if (!is.list(record) || !isTRUE(record[["state"]] %in%
+        c("paused","running","stopped","failed","interrupted","complete","dispatching")) ||
+        (!is.null(record[["started"]]) && !map_scalar(record[["started"]])))
+      record <- list(state="unknown")
     list(id=id, state=record$state, first=record$first, step=record$step,
          started=record$started, finished=record$finished)
   })

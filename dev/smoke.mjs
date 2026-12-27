@@ -759,9 +759,14 @@ try{
   await click("#inspectStep");await click("#node-screen");await click("#mapSettings");
   await typeIn("#mapMinimum","2");await click("#mapPropose");await until('document.querySelector("#mapPreview")');
   const plannedPreview=await js('document.querySelector("#mapPreview").innerText');
+  await click("#mapAgain");
+  assert.equal(await js('document.getElementById("mapMinimum").value'),"2");
+  await click("#mapPropose");await until('document.querySelector("#mapSave")');
   await click("#mapAsk");await typeIn("#mapQuestion","Require 2 matching words");await click("#mapSend");
   await until('document.querySelector("#mapSave")');
   assert.equal(await js('document.querySelector("#mapPreview").innerText'),plannedPreview);
+  await click("#mapAgain");
+  assert.equal(await js('document.getElementById("mapQuestion").value'),"Require 2 matching words");
   await click("#mapClose");
   await click("#manual");await click("#saveSettings");
   await until('!document.getElementById("contextDialog").open && document.getElementById("manual").checked');
@@ -771,7 +776,7 @@ try{
   }
   await click(".citation");await until('document.querySelector("mark")');
   await click("#prevPage");await until('document.getElementById("pageNumber").value==="1"');
-  await click("#expand");await click("#inspectMap");await click("#node-screen");
+  await click("#expand");await click("#step-3");await click("#node-screen");
   await until('document.getElementById("mapAttempts").options.length===4');
   const firstAttempt=await js('document.getElementById("mapAttempts").options[3].value');
   await choose("mapAttempts",firstAttempt);
@@ -785,8 +790,9 @@ try{
   await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
   await until('document.activeElement.id==="mapStep"');
   const screenAttempt=await js('document.getElementById("mapAttempts").options[2].value');
-  await choose("mapAttempts",screenAttempt);
+  await click("#mapProducer");
   await until('!document.getElementById("mapBody").inert && document.getElementById("node-screen").textContent.includes("paused")');
+  assert.equal(await js('document.getElementById("mapAttempts").value'),screenAttempt);
   await screenshot("run-map");await click("#mapEvents");
   await until('document.getElementById("mapInfo").textContent.includes("Read excerpt")');
   await js('Array.from(document.querySelectorAll("#mapInfo details")).find(d=>d.textContent.includes("Read excerpt")).open=true');
