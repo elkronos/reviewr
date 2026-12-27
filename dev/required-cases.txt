@@ -157,3 +157,9 @@ RV156 test-evidence-sweep.R 9
 RV157 test-evidence-sweep.R 7
 RV158 test-evidence-sweep.R 6
 RV159 test-evidence-sweep.R 6
+RV160 test-editorial.R 19
+RV161 test-editorial.R 17
+RV162 test-editorial.R 14
+RV163 test-editorial.R 10
+RV164 test-editorial.R 7
+RV165 test-editorial.R 6

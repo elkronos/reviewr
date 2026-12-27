@@ -1,3 +1,9 @@
+# reviewr 0.0.1.9020
+
+* In **Write**, use **Check & export** to compare a disputed number with an exact quotation. Review the proposed change now or reopen it later. Accepting keeps the page link and leaves your evidence verdict alone.
+* Recheck the saved paragraph, citation and source before accepting a quotation. Record the offline check and your decision in the manuscript history.
+* Show a number warning once when the citation covers the entire paragraph.
+
 # reviewr 0.0.1.9019
 
 * Start each new evidence link with a fresh search. Return from the page viewer to keep the selected passage on the same form.

@@ -484,6 +484,38 @@ try{
   await until('document.querySelector(".manuscript-input")');
   const typeIn=async(selector,value)=>js('((t)=>{t.focus({preventScroll:true});t.value='+JSON.stringify(value)+';t.dispatchEvent(new Event("input",{bubbles:true}))})(document.querySelector('+JSON.stringify(selector)+'))');
   const savedWriting=()=>until('document.querySelector("#writingState")?.textContent.startsWith("Saved locally") && !document.querySelector("#writingSheet").inert');
+  // One cited sentence, one suggested quotation and a real page link.
+  const suspect="Weekend visits rose from 450 to 999.";
+  await typeIn(".manuscript-input",suspect);await savedWriting();
+  await js('document.querySelector(".manuscript-input").select()');
+  await click("#writeCite");await click("#cite-finding-1");
+  await until('document.querySelector(".linked-source")');
+  await click("#writeCheck");await click(".check-quote");
+  await until('document.querySelector("#writeDialog[open] #writeAccept")');
+  assert.equal(await js('document.querySelector("#writeBody del").textContent'),suspect);
+  assert.match(await js('document.querySelector("#writeBody ins").textContent'),/^“Average weekend visits rose from 450 to 523.*”$/);
+  await screenshot("editorial");
+  await click("#writeClose");await reload();
+  await until('document.querySelector(".manuscript-input")');
+  assert.equal(await js('document.querySelector(".manuscript-input").value'),suspect);
+  await click("#writeCheck");await until('document.querySelector(".check-quote")?.textContent==="Review saved quotation"');
+  await resize(360,570);await screenshot("editorial-check");
+  await click(".check-quote");await until('document.querySelector("#writeDialog[open] #writeAccept")');
+  await closeVisible("writeAccept");await screenshot("editorial-phone");
+  await click("#writeAccept");await savedWriting();
+  assert.match(await js('document.querySelector(".manuscript-input").value'),/450 to 523/);
+  assert.equal(await js('document.querySelectorAll(".linked-source").length'),1);
+  await resize(1280);
+  await click(".linked-source");await until('document.querySelector(".pdf-hit")');
+  await click("#backToDraft");
+  await click("#writeHistory");await until('document.querySelector("#writeBody").textContent.includes("Proposed by offline check with harnessr")');
+  for(let i=3;i>=0;i--) {
+    await click("#writeEarlier");
+    await until('document.querySelector("#writeBody strong")?.textContent==="v'+i+' of 4"');
+  }
+  await click("#writeRestore");await savedWriting();
+  assert.equal(await js('document.querySelector(".manuscript-input").value'),"");
+  console.log("PASS  offline quotation, saved proposal, narrow decision, citation and restored draft");
   await typeIn(".manuscript-input","Weekend counts rose at Harbor and stayed stable at Maple.");
   await savedWriting();
   await js('document.querySelector(".manuscript-input").setSelectionRange(0,29)');

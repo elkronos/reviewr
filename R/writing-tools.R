@@ -19,7 +19,7 @@ excerpt_numbers <- function(quotes) {
   unique(unlist(lapply(quotes,writing_numbers),use.names=FALSE))
 }
 
-writing_checks <- function(dir,row) {
+writing_checks <- function(dir,row,offers=FALSE) {
   job <- catalogue(dir)
   items <- c(job$claims,job$findings)
   support <- library_checked_links(dir,library_state(library_events(dir))$links)
@@ -29,12 +29,15 @@ writing_checks <- function(dir,row) {
   refs <- list()
   for (i in seq_along(row$doc$blocks)) {
     b <- row$doc$blocks[[i]]
-    flag <- function(type,message) {
-      flags[[length(flags)+1L]] <<- list(block=b$id,position=i,type=type,message=message)
+    flag <- function(type,message,offer=NULL) {
+      f <- list(block=b$id,position=i,type=type,message=message)
+      if (!is.null(offer)) f$offer <- offer
+      flags[[length(flags)+1L]] <<- f
     }
     if (b$style %in% c("heading","subheading") && !length(b$links)) next
     if (!length(b$links) && nzchar(trimws(b$text))) flag("Citation","No linked evidence.")
     quotes <- character()
+    covered <- character()
     for (link in b$links) {
       item <- items[[link$target]]
       valid <- isTRUE(item$available) && identical(item$version,link$source_version) &&
@@ -54,8 +57,17 @@ writing_checks <- function(dir,row) {
       } else flag("Source","A cited source or excerpt is unavailable or changed.")
       if (valid && link$to>link$from) {
         span <- writing_span(b$text,link)
+        available <- offers
         for (issue in passage_checks(span$before,linked_quotes)) {
-          flag(paste("Citation",issue$type),paste0(item$label,", p. ",link$page,". ",issue$message))
+          offer <- NULL
+          if (offers && identical(span$before,b$text)) covered <- c(covered,issue$message)
+          if (available && issue$type=="Number" && editorial_possible(b,link,extra)) {
+            offer <- list(link=link$id)
+            queued <- editorial_pending(row$doc,link$id)
+            if (length(queued)) offer$pending <- queued[[1L]]$id
+            available <- FALSE
+          }
+          flag(paste("Citation",issue$type),paste0(item$label,", p. ",link$page,". ",issue$message),offer)
         }
       }
       if (isTRUE(link$recheck)) flag("Anchor","The cited wording changed. Check its location.")
@@ -67,7 +79,11 @@ writing_checks <- function(dir,row) {
              current=l$current,pages=lapply(l$spans,function(s) s$page)))
     }
     if (!length(quotes)) next
-    for (issue in passage_checks(b$text,quotes)) flag(issue$type,issue$message)
+    # A citation covering the whole paragraph already showed this warning.
+    # Keep the complete set of checks for the machine-readable export.
+    for (issue in passage_checks(b$text,quotes)) {
+      if (!issue$message %in% covered) flag(issue$type,issue$message)
+    }
   }
   list(flags=flags,links=unname(refs),unchecked="Possible contradictions use direction words. Check meaning, causality and scientific validity yourself.")
 }
@@ -153,7 +169,7 @@ writing_server <- function(input,output,session,root,current) {
       } else if (x$action=="check") {
         row <- writing_read(dir)
         if (row$revision!=x$revision) stop("Another window changed this manuscript.")
-        reply(writing_checks(dir,row))
+        reply(writing_checks(dir,row,offers=TRUE))
       } else if (x$action=="export") {
         bundle <<- writing_export(dir,x$revision)
         reply(bundle$manifest)

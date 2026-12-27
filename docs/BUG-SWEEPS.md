@@ -291,3 +291,18 @@ The 153 existing cases passed on `4ffbf92`. Each of the six [new regression case
 | Losing one correction from a batch could leave two different publication years in the library and the export. | RV156, RV157 and RV159 extend RV102 and RV106. Compare each batch with the corresponding reference revisions. Exercise undo, an independent correction, a restored copy, a missing row and loss of either table. |
 
 These checks use temporary projects and fictional sources. They cannot establish which of two conflicting copies is correct or identify an earlier link that a reader saved by mistake. Compare the sources and keep both copies until you resolve a conflict.
+
+## 26 December 2026 · Gate 14 follow-up · Checked quotations
+
+The baseline was `2726d6c` with 159 cases and 1,466 assertions. Version 0.0.1.9020 adds [RV160 through RV165](../tests/testthat/test-editorial.R). They cover both harnessr 0.9.0 and the 0.9.0.9000 build with selected repairs. The full manifest requires 165 cases and 1,539 assertions on each. Keep the tested commit, per-case comparison, package versions and screenshots with the local check records.
+
+The first pass showed a duplicate number warning on a phone, offered a quotation from a passage without numbers and accepted an altered starting revision. The focused repeat passed all 73 assertions after the fixes.
+
+| Risk | Regression check |
+|---|---|
+| A click replaces the draft or creates duplicate suggestions. | RV160 and the [browser walkthrough](../dev/smoke.mjs) check the unchanged sentence, saved proposal, narrow display, rejection, explicit acceptance and return to the PDF. Show one warning when the citation covers the paragraph. |
+| The quote loses its page, moves the footnote inside the quotation or exposes a private note. | RV161 follows a Unicode range through backup, restoration, acceptance, Markdown, JSON history and undo. Check claim and finding verdicts independently. |
+| Ambiguous wording or stale evidence reaches the manuscript. | RV162 and RV163 cover partial selections, overlapping links, missing figures, extra passages, edited paragraphs and replacement of a PDF at the same size and timestamp. |
+| Edited proposal data bypasses review. | RV164 and RV165 compare the starting revision, original queued change and a fresh check. Change a saved field in the original row. Verify that a separate paragraph survives acceptance and an overlapping edit needs a new decision. |
+
+The fixtures exercise local numeric checks. No trial of generated prose or assessment of scientific support took place.

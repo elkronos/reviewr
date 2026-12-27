@@ -97,6 +97,17 @@ In a completed review, choose **Write** above the evidence. The project has one 
 4. **Check & export** compares the paragraph with linked excerpts and flags possible problems. Checks include current source wording from additional passages and results. A typed extraction value alone cannot substantiate a number. Additional page references appear in Markdown footnotes. Check quotations, figures and units yourself. Figures may be on a different page or may require calculation. The app can flag words such as “rose” and “fell”. Read the full page to decide whether the statements conflict.
 5. **Create local export** writes to `Manuscripts/<export ID>` under the projects folder. Download the ZIP or read the folder directly. `manuscript.md` contains current text and citation footnotes. `manuscript.json` holds structured blocks and pending edits. `changes.jsonl` records each revision, including rejected text and reasons. `checks.json` contains links and review warnings. `manifest.json` identifies the project, revision and file digests. Ranges use zero-based Unicode character positions with the end excluded. Review notes and PDFs stay outside this export. Treat the writing and history as private.
 
+### Review a number against the source
+
+1. In the citation trial, open **Write**. In a blank paragraph type “Weekend visits rose from 450 to 999.” Leave out the quotation marks.
+2. Select the full sentence including its period. Choose **Cite** and select the Harbor.pdf finding on page 2.
+3. Open **Check & export**. Beside the warning about 999, choose **Suggest exact quotation**. Compare your sentence with the passage reporting 523 visits. Close the dialog to leave the proposal pending. You can reopen it under **Review changes**.
+4. **Reject** keeps your sentence. **Accept** replaces it with the quoted passage and keeps the citation. Click the citation to read the page. Neither choice changes a verdict or note. Use **History** to undo a decision.
+
+This offline check works on one complete sentence linked to one passage. For partial selections, overlapping citations or additional supporting passages, compare the sources manually. A quotation may be accurate and still leave your argument unsupported. If the paragraph or evidence changes, reject the old suggestion and check the current text again.
+
+The export records the harnessr version, check method, external call count and cost in the suggestion's `editorial` field. With harnessr 0.9.0, reviewr uses `gr_recheck()`. Builds that support `gr_accept_repairs()` also check the selected repair and record its proposal and revision IDs. Both paths run locally with fixed replies.
+
 ### Draft and check a passage
 
 1. Open the citation trial. In **Write**, start a blank paragraph and choose **Ask about this paragraph**.

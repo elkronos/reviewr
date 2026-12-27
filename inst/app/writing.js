@@ -280,6 +280,9 @@ window.reviewrWriting = options => {
     if(index<0) return message("This suggestion is unavailable. Reopen Review changes.");
     review(index);
   }
+  function author(who) {
+    return who==="harnessr"?"Offline check with harnessr":who==="local rules"?"Local rules":"You";
+  }
   function review(index) {
     const rows=doc().pending;
     if(!rows.length) return versions(revision());
@@ -287,7 +290,8 @@ window.reviewrWriting = options => {
     const r=rows[index], b=block(r.block);
     show("Change "+(index+1)+" of "+rows.length);
     const group=rows.filter(x=>x.group===r.group);
-    content.append(el("small",(r.author==="local rules"?"Local rules":"You")+" · Suggested against v"+r.basis+" · "+group.length+" remaining in this group"),
+    content.append(el("small",author(r.author)+" · Suggested against v"+r.basis+
+      (group.length>1?" · "+group.length+" remaining in this group":"")),
       el("p",r.reason||"Suggested wording"));
     const p=mark(r);
     if(!r.conflict) {
@@ -298,8 +302,9 @@ window.reviewrWriting = options => {
     content.append(p);
     const refs=r.evidence.map(l=>source(l.target)).filter(Boolean);
     content.append(el("p",refs.length?refs.map(label).join(" · "):"No evidence linked when proposed.","muted"));
-    if(r.attach?.length) content.append(el("small","Accept to link "+r.attach.length+" quoted passage"+(r.attach.length===1?"":"s")+" to this paragraph."));
-    if(r.evidence.length) {
+    if(r.editorial && !r.conflict) content.append(el("small","Accepting keeps the citation and leaves your verdict unchanged."));
+    else if(r.attach?.length) content.append(el("small","Accept to link "+r.attach.length+" quoted passage"+(r.attach.length===1?"":"s")+" to this paragraph."));
+    if(r.evidence.length && !r.editorial) {
       const details=el("details");
       details.append(el("summary","Compare source wording"));
       for(const l of r.evidence) details.append(el("small",label(source(l.target))),el("p",l.quote,"version"));
@@ -309,7 +314,7 @@ window.reviewrWriting = options => {
     const accept=r.conflict?action("Rework","writeRework",()=>suggest(b,r),"primary"):
       action("Accept","writeAccept",()=>decide("accept"),"primary");
     const next=action("Next","writeNext",()=>review((index+1)%rows.length),"quiet");
-    next.disabled=rows.length<2;
+    next.hidden=rows.length<2;
     const actions=bar(accept,action("Reject","writeReject",()=>decide("reject")),spacer(),next);
     actions.classList.add("decision-actions");
     content.append(actions);
@@ -323,13 +328,13 @@ window.reviewrWriting = options => {
       previous.disabled=!n;next.disabled=n>=revision();
       const names={recover:"Recovered edits",edit:"Edited text",start:"Blank manuscript",add:"Added paragraph",delete:"Deleted paragraph",
         style:"Changed style",move:"Moved paragraph",cite:"Linked evidence",relocate:"Moved citation",unlink:"Removed citation",
-        fromDiscussion:"Suggested wording",propose:"Suggested edits",accept:"Accepted suggestion",reject:"Rejected suggestion",restore:"Restored version "+row.detail?.prior};
+        fromDiscussion:"Suggested wording",editorial:"Suggested quotation",propose:"Suggested edits",accept:"Accepted suggestion",reject:"Rejected suggestion",restore:"Restored version "+row.detail?.prior};
       content.append(bar(previous,el("strong","v"+n+" of "+revision()),next),
-        el("p",names[row.action]+(row.action==="fromDiscussion"?" · Local rules":" · You")+(row.created?" · "+new Date(row.created).toLocaleString():"")));
+        el("p",names[row.action]+" · "+author(row.actor)+(row.created?" · "+new Date(row.created).toLocaleString():"")));
       if(row.action==="edit") content.append(mark(row.detail));
-      if(row.detail?.proposal) content.append(el("small",row.detail.proposal.author==="local rules"?"Proposed by local rules":"Proposed by you"),
+      if(row.detail?.proposal) content.append(el("small","Proposed by "+author(row.detail.proposal.author).toLowerCase()),
         mark(row.detail.proposal),el("p",row.detail.proposal.reason));
-      if(["propose","fromDiscussion"].includes(row.action)) for(const r of row.doc.pending.filter(r=>r.group===row.detail.group)) content.append(mark(r));
+      if(["propose","fromDiscussion","editorial"].includes(row.action)) for(const r of row.doc.pending.filter(r=>r.group===row.detail.group)) content.append(mark(r));
       const body=el("details");
       body.append(el("summary","Text at this version · "+row.doc.pending.length+" pending"));
       for(const b of row.doc.blocks) {
@@ -433,9 +438,22 @@ window.reviewrWriting = options => {
       show("Check & export");
       content.append(el("p","Local checks compare each paragraph with the linked excerpts. "+data.unchecked,"muted"));
       if(!data.flags.length) content.append(el("p","No issues found by the available checks."));
-      for(const f of data.flags) content.append(action("¶ "+f.position+" · "+f.type+" · "+f.message,null,()=>{
-        modal.close();focus(f.block);area(f.block).scrollIntoView({block:"center"});
-      },"check-link"));
+      for(const f of data.flags) {
+        content.append(action("¶ "+f.position+" · "+f.type+" · "+f.message,null,()=>{
+          modal.close();focus(f.block);area(f.block).scrollIntoView({block:"center"});
+        },"check-link"));
+        if(f.offer) {
+          const id=f.offer.pending;
+          const quote=action(id?"Review saved quotation":"Suggest exact quotation",null,()=>{
+            if(!id) return mutate("editorial",{block:f.block,link:f.offer.link},reviewGroup);
+            const index=doc().pending.findIndex(r=>r.id===id);
+            if(index<0) return message("Reopen Review changes to see the latest suggestions.");
+            review(index);
+          },"check-quote");
+          quote.setAttribute("aria-label",quote.textContent+" for paragraph "+f.position+" · "+f.message);
+          content.append(quote);
+        }
+      }
       content.append(el("p","Markdown includes current text and citations. The separate JSON files include the full history, rejected and pending suggestions, and checks. Personal review notes stay out.","hint"),
         action("Create local export","writeExport",()=>send("export",{},meta=>{
           show("Manuscript saved");

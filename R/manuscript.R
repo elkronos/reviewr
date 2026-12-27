@@ -79,7 +79,9 @@ writing_replace <- function(doc,i,a,b,value) {
   block$text <- paste0(substr(block$text,1L,a),value,substring(block$text,b+1L))
   block$links <- lapply(block$links,writing_shift,a=a,b=b,size=nchar(value),link=TRUE)
   doc$pending <- lapply(doc$pending,function(r) {
-    if (r$block==block$id) writing_shift(r,a,b,nchar(value)) else r
+    if (r$block!=block$id) return(r)
+    if (!is.null(r$editorial)) r$conflict <- TRUE
+    writing_shift(r,a,b,nchar(value))
   })
   doc$blocks[[i]] <- block
   doc
@@ -100,6 +102,7 @@ writing_change <- function(dir,old,x) {
   action <- x[["action"]]
   doc <- old$doc
   local <- identical(action,"fromDiscussion")
+  actor <- if (local) "local rules" else "human"
   if (local) x <- discussion_proposal(dir,old,x[["turn"]],x[["choice"]])
   focus <- x[["block"]]
   detail <- list()
@@ -128,7 +131,9 @@ writing_change <- function(dir,old,x) {
       if (isTRUE(r$conflict) || !identical(writing_span(block$text,r)$before,r$before))
         stop("The text overlaps this suggestion. Rework it against the current text.")
       for (link in r$evidence) writing_source(dir,link)
-      if (any(c("choice","attach","turn") %in% names(r))) {
+      if (!is.null(r$editorial) || identical(r$author,"harnessr")) {
+        editorial_accept(dir,block,r,old$revision)
+      } else if (any(c("choice","attach","turn") %in% names(r))) {
         if (!all(c("choice","attach","turn") %in% names(r)) || !identical(r$author,"local rules"))
           stop("This suggestion changed. Ask again.")
         # Rebuild the stored option on its original version. The live
@@ -189,7 +194,7 @@ writing_change <- function(dir,old,x) {
       if (!style %in% c("paragraph","heading","subheading","quotation")) stop("Unknown style.")
       doc$blocks[[i]]$style <- style
       if (style!=block$style) doc$pending <- lapply(doc$pending,function(r) {
-        if (r$block==focus && r$author=="local rules") r$conflict <- TRUE
+        if (r$block==focus && r$author %in% c("local rules","harnessr")) r$conflict <- TRUE
         r
       })
     } else if (action=="edit") {
@@ -219,6 +224,14 @@ writing_change <- function(dir,old,x) {
         r
       })
       detail$link <- link
+    } else if (action=="editorial") {
+      id <- x[["link"]]
+      if (length(editorial_pending(doc,id))) stop("Review the pending quotation first.")
+      change <- editorial_change(dir,block,id)
+      actor <- change$author
+      detail$group <- short_id()
+      item <- c(change,list(id=short_id(),group=detail$group,basis=old$revision,conflict=FALSE))
+      doc$pending <- append(doc$pending,list(item))
     } else if (action=="propose" || local) {
       if (local) {
         detail$turn <- x$turn
@@ -256,7 +269,7 @@ writing_change <- function(dir,old,x) {
   }
   if (identical(doc,old$doc)) stop("No change to save.")
   list(project=basename(dir),revision=old$revision+1L,action=action,block=focus,
-       actor=if (local) "local rules" else "human",created=stamp(),detail=detail,doc=doc)
+       actor=actor,created=stamp(),detail=detail,doc=doc)
 }
 
 writing_save <- function(dir,x) project_lock(dir,{

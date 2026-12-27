@@ -41,6 +41,7 @@
 }
 .decision-actions{position:sticky;bottom:-4px;background:var(--paper);border-top:1px solid var(--edge);padding:10px 0 4px}
 .source-choice,.check-link{width:100%;margin-top:9px;text-align:left;line-height:1.6}
+.check-quote{margin:6px 0 6px 12px}
 .source-choice small{display:block}
 .source-choice p{font:17px/1.5 Georgia,serif;margin-top:6px}
 @media(max-width:800px){

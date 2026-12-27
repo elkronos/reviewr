@@ -1,7 +1,7 @@
 Package: reviewr
 Type: Package
 Title: Review Evidence, Track Manuscript Changes and Inspect Workflows
-Version: 0.0.1.9019
+Version: 0.0.1.9020
 Authors@R: person("Reviewr", "Maintainers", role = c("aut", "cre"),
     email = "maintainers@example.invalid")
 Description: Check claims and findings against cited passages in PDFs and
