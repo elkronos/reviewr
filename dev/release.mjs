@@ -66,6 +66,7 @@ function inspect(expectedZip) {
   const platform=extract("platform.lock");
   if(ci) assert.match(platform.toString(),/^Scope: ci\nPoppler: [0-9.]+\n$/);
   else {
+    assert.match(platform.toString(),/^Scope: release\nPoppler: [0-9.]+\n$/);
     assert.deepEqual(platform,read(root,"packaging/platform.lock"));
     assert.deepEqual(extract("packages.lock"),read(root,"packaging/packages.lock"));
   }

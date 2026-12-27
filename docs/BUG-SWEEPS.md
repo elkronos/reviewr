@@ -430,3 +430,16 @@ The baseline at `a3df5e3` had 199 cases and 1,845 assertions on each harnessr ve
 | An unfinished scan could look like an empty result. | RV206 requires a continuation before a result, rejects stale and cross-project requests and checks the last file. Both browser runs must return to the original page 179 after a search. |
 
 The [paired check](RELEASE.md#build-and-verify-the-bundle) requires 206 cases and 1,922 assertions per configuration, including all 77 new assertions. Keep the final revision, logs, screenshots, case comparison and release record with the private build. Search operates within a page of extracted text. A numeric substring alone cannot establish support. Image-only pages, first-time user sessions and measurements on representative libraries need separate review.
+
+## 27 December 2026 · Gate 17 · Application CI
+
+The baseline at `2010fcd` has 206 cases and 1,922 assertions per harnessr version. The first CI implementation was `7ace1f0`. The review covered older failures involving omitted work, stale records, comparison against the wrong inputs and exit-only success (E14, E19, E21, E32, E54, E61 and E89). The [workflow checks](../dev/ci/check-workflow.rb) reject eleven variations, including a site-only trigger, an optional job and a missing report.
+
+| Reproduction | Required outcome |
+|---|---|
+| A simulated pull request with its base SHA missing passed preflight. | [Check event identity](../dev/ci/evidence.mjs) before building and again before reporting. Refuse missing, malformed and zero comparison IDs for pull requests and merge groups. Check any supplied base against the required cases. |
+| A machine with extra packages in R's system library staged only two dependencies. Four versions differed from the selected local copies. | Stage all required third-party packages. The [library check](../dev/ci/library.R) rejected the incomplete set at digest and verified all 53 dependencies on the test Mac. Derive the set again on every build. |
+| A diagnostic printed the text of an arbitrary line starting with PASS. | Show only known stage labels and positions in tracked scripts. The [negative fixtures](../dev/check-release-tools.mjs) include unrelated text, a private path, missing engine results and swapped revisions. |
+| A disposable installer might be mistaken for the pinned release. | Check the scope and both locks for release candidates. CI requires its own scope and receipt. Compare both installed engine hashes to the two source builds before reporting success. |
+
+Run the [complete workflow](CI.md) from the final clean revision. Retain both package results, the exact archive, individual case comparison and navigation results privately. The first hosted run, including remote setup and runner availability, needs separate evidence.

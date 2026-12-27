@@ -34,12 +34,12 @@ if [ "${1:-}" = --release ]; then
   Rscript --vanilla -e 'cat(unname(tools::sha256sum(system.file("R","harnessr.rdb",package="harnessr",mustWork=TRUE))),"\n",sep="")' >"$out/engine.sha256"
 fi
 
-for file in *.command packaging/*.command dev/*.sh; do bash -n "$file"; done
+for file in *.command packaging/*.command dev/*.sh dev/ci/*.sh; do bash -n "$file"; done
 bash dev/check-launcher.sh
 for file in inst/app/*.js; do node --check "$file"; done
 release=$(awk '/^Version: / {print $2}' DESCRIPTION)
 grep -Fq "data-reviewr-build=\"$release\"" inst/app/workspace.html
-for file in dev/*.mjs; do node --check "$file"; done
+for file in dev/*.mjs dev/ci/*.mjs; do node --check "$file"; done
 node dev/check-chrome.mjs
 node dev/check-release-tools.mjs
 if [ "${1:-}" = --release ]; then

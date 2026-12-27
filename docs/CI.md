@@ -4,7 +4,7 @@
 
 ## What a pass means
 
-The job checks the event revision and compares each required case with the base commit when the event supplies one. It gets public sources and R binaries during setup. Both [pinned harnessr revisions](../dev/ci/engines.txt) build from Git objects into fresh libraries. The application tests use scripted replies, disposable homes, loopback servers and fictional projects. No provider credentials are needed.
+The job checks the event revision. Pull requests and merge queues must supply a comparison commit. A push uses the previous tip when one exists. Manual runs and new branches still have the fixed baseline. The job gets public sources and R binaries during setup. It checks that every required third-party package resolves inside the staged library. Both [pinned harnessr revisions](../dev/ci/engines.txt) build from Git objects into fresh libraries. The application tests use scripted replies, disposable homes, loopback servers and fictional projects. No provider credentials are needed.
 
 The job builds one archive. Both installations must finish the [offline suite](../dev/check.sh). A failure in one leaves the other running. There is no automatic cancellation, allowed failure or partial success.
 

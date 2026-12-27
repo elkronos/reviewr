@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
+import {diagnose,eventBase,verifyEngines} from "./ci/evidence.mjs";
 
 const dir=mkdtempSync(join(tmpdir(),"reviewr-fixture-"));
 const cases="RV01 test-a.R 3\nRV02 test-b.R 2\n";
@@ -32,6 +33,31 @@ function refuse(file,changed) {
   write(file,data[file]);
 }
 try {
+  const event={GITHUB_ACTIONS:"true",GITHUB_SHA:ctx.commit,CI_BASE:"c".repeat(40)};
+  for(const trigger of ["pull_request","merge_group","push"]) {
+    const job={...event,GITHUB_EVENT_NAME:trigger};
+    assert.equal(eventBase(job,ctx.commit),event.CI_BASE);
+    for(const bad of ["",undefined,"main","c".repeat(39)]) {
+      assert.throws(()=>eventBase({...job,CI_BASE:bad},ctx.commit),/comparison base/);
+    }
+    assert.throws(()=>eventBase(job,"a".repeat(40)),/Wrong reviewr/);
+    const fresh={...job,CI_BASE:"0".repeat(40)};
+    if(trigger==="push") assert.equal(eventBase(fresh,ctx.commit),undefined);
+    else assert.throws(()=>eventBase(fresh,ctx.commit),/new branch/);
+  }
+  assert.equal(eventBase({GITHUB_ACTIONS:"true",GITHUB_SHA:ctx.commit,
+    GITHUB_EVENT_NAME:"workflow_dispatch"},ctx.commit),undefined);
+  const pins=["stable 0.9.0 old","candidate 0.9.0.9000 new"];
+  const engines={stable:{engineSha256:"one"},candidate:{engineSha256:"two"}};
+  const recordsByRole=[pins[0]+" one\n",pins[1]+" two\n"];
+  verifyEngines(pins,engines,recordsByRole.join(""));
+  for(const bad of [recordsByRole[0],recordsByRole.join("").replace("two","one"),
+    recordsByRole.join("").replace("new","old"),recordsByRole.reverse().join("")])
+    assert.throws(()=>verifyEngines(pins,engines,bad),/tested engines/);
+  assert.deepEqual(diagnose("PASS  find in papers, personal text\nPASS  personal text\n"+
+    " at /local/dev/private.mjs:1:2\n at /local/dev/smoke.mjs:30:11",new Set(["smoke.mjs"])),
+    ["last completed stage PASS  find in papers","see dev/smoke.mjs:30:11"]);
+  console.log("PASS  event base, exact checkout, both engine records and restricted diagnostics");
   for(const file of files) write(file,data[file]||"recorded\n");
   assert.equal(review(dir,ctx).passed,5);
   successful(0,null);

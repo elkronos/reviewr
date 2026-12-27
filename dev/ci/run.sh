@@ -22,6 +22,7 @@ export GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1
 export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 all_proxy=http://127.0.0.1:9
 export no_proxy=127.0.0.1,localhost
 export HTTP_PROXY="$http_proxy" HTTPS_PROXY="$https_proxy" ALL_PROXY="$all_proxy" NO_PROXY="$no_proxy"
+R_LIBS="$dependencies" Rscript --vanilla dev/ci/library.R "$dependencies"
 while read -r role version revision; do
   case "$role" in stable|candidate) ;; *) exit 1 ;; esac
   test "$(git -C "$source_repo" rev-parse --verify "$revision^{commit}")" = "$revision"
