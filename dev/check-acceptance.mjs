@@ -94,8 +94,17 @@ async function access({js,call,until,resize,reload,click,screenshot}) {
 async function timePage(button,number) {
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const $=id=>document.getElementById(id);
+  // A synthetic click can target an offscreen citation before Chrome has
+  // even painted the list. Require a visible, hit-testable control first.
+  const control=$(button);
+  control.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+  await frame();
+  await frame();
+  const rect=control.getBoundingClientRect();
+  const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+  if(control.disabled || !control.contains(hit)) throw Error("Unreachable page control "+button);
   const start=performance.now();
-  $(button).click();
+  control.click();
   const progress=$("sourceProgress");
   if(!progress.getClientRects().length || !progress.textContent.includes("page "+number+" "))
     throw Error("Missing opening feedback for "+number);
@@ -192,6 +201,7 @@ async function library({root,url,call,js,click,until,resize,screenshot,windows})
     return {usedSize,nodes,documents,jsEventListeners,server};
   }
   await resize(1280,800);
+  await call("Page.bringToFront");
   const origin=await js("performance.timeOrigin");
   await call("Page.navigate",{url:url+"/?project="+id});
   await until("performance.timeOrigin!=="+origin+" && document.readyState==='complete'");

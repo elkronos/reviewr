@@ -1,7 +1,7 @@
 Package: reviewr
 Type: Package
 Title: Review Evidence, Track Manuscript Changes and Inspect Workflows
-Version: 0.0.1.9031
+Version: 0.0.1.9032
 Authors@R:
     person("Justin", "Chase", email = "jchase.msu@gmail.com",
            role = c("aut", "cre", "cph"))

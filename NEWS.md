@@ -1,3 +1,7 @@
+# reviewr 0.0.1.9032
+
+* The reader keeps its page loading message separate from the PDF while you turn pages. The browser checks now verify that each measured control is visible and clickable before timing its response.
+
 # reviewr 0.0.1.9031
 
 * A second server could open a workspace that was already in use. reviewr now waits for SQLite to confirm that it holds the lock before opening a server or updating a project.

@@ -208,8 +208,11 @@ mark{background:#f7e3a5;color:#282c20}
 .page-nav button {padding:7px 10px}
 .page-nav .quiet {font-size:13px;padding:6px}
 .compact-quote {display:none}
+#companion .viewport{contain:paint;isolation:isolate;will-change:opacity}
 #companion[aria-busy=true] .viewport {opacity:.6}
-#sourceProgress:not(:empty){
+#sourceProgress:empty{opacity:0}
+#sourceProgress{
+  contain:layout paint style;
   position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:6;
   max-width:calc(100% - 24px);padding:6px 14px;border-radius:9px;
   background:var(--ink);color:white;pointer-events:none;font-size:14px;
