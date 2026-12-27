@@ -23,6 +23,11 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
   if (!isTRUE(include_notes))
     references <- lapply(references,function(r) { r$reason <- NULL; r })
   latest <- latest_references(db)
+  events <- library_events(db)
+  state <- library_state(events)
+  links <- library_checked_links(dir,state$links,plan)
+  if (!isTRUE(include_notes))
+    events <- lapply(events,function(e) { e$reason <- NULL; e })
   sources <- lapply(original,function(paper) {
     edit <- latest[[as.character(paper$index)]]
     list(index=paper$index,file=paper$name,source_version=paper$hash,
@@ -30,6 +35,7 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
          explanation=paper$reason,pages=paper$count,revision=if (is.null(edit)) 0L else edit$revision,
          fields=if (is.null(edit)) original_fields(dir,paper) else edit$fields)
   })
+  for (g in state$groups) for (idx in g$members) sources[[idx]]$group <- g
   evidence <- list()
   for (claim in claims) for (kind in c("claim","finding")) {
     item <- as_target(claim,kind)
@@ -41,6 +47,11 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
                    quote=item$quote,result_page=row$context$result_page,
                    revision=if (is.null(row)) 0L else row$revision,saved_status=state,
                    status=if (current) state else "needs_investigation",draft_pending=item$id %in% pending)
+    if (length(events)) {
+      record$links <- library_ids(links,item$id)
+      record$recheck <- library_recheck(links,item$id,row)
+      if (record$recheck) record$status <- "needs_investigation"
+    }
     if (!is.null(item$coding)) {
       record$record_id <- item$record
       record$statement <- item$statement
@@ -57,6 +68,10 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
       item_id=paste0("source-",p$index),status="needs_investigation",reason=p$explanation)
   tables <- list(evidence=evidence,history=history,unresolved=unresolved,
                  references=sources,reference_history=references,attempts=attempt_history(dir))
+  if (length(events)) {
+    tables$links <- links
+    tables$library_history <- events
+  }
   home <- private_dir(file.path(dirname(dir),"Exports"))
   temp <- private_dir(tempfile(".pending-",home))
   on.exit(unlink(temp,recursive=TRUE),add=TRUE)
@@ -64,7 +79,7 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
   files <- paste0(names(tables),".jsonl")
   for (i in seq_along(files))
     replace_text(file.path(temp,files[i]),vapply(tables[[i]],as_json,"",USE.NAMES=FALSE))
-  meta <- list(schema_version=1L,id=short_id(),project=plan$id,created=stamp(),question=plan$question,
+  meta <- list(schema_version=if (length(events)) 2L else 1L,id=short_id(),project=plan$id,created=stamp(),question=plan$question,
                engine=plan$engine,notes_included=isTRUE(include_notes),revisions=revisions,
                counts=counts,hashes=part_hashes(temp,files))
   write_json(file.path(temp,"manifest.json"),meta)

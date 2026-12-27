@@ -1,4 +1,4 @@
-project_tools <- function(input, output, session, root, current) {
+project_tools <- function(input, output, session, root, current, render_page=page_cache()) {
   preview <- NULL
   bundle <- NULL
   workflow <- new.env(parent=emptyenv())
@@ -20,6 +20,7 @@ project_tools <- function(input, output, session, root, current) {
     })
   shiny::outputOptions(output,"exportDownload",suspendWhenHidden=FALSE)
   reply <- function(view, payload) session$sendCustomMessage("utility",list(view=view,data=payload))
+  library_action <- library_server(input,session,root,current,reply,render_page)
   problem <- function(e) reply("problem", list(message=conditionMessage(e)))
   shiny::observeEvent(input$utility, {
     x <- input$utility
@@ -50,7 +51,9 @@ project_tools <- function(input, output, session, root, current) {
       } else {
         if (!identical(x$project,current())) stop("Reopen the selected review.")
         dir <- job_path(root,current())
-        if (x$op=="runs") {
+        if (startsWith(x$op,"library")) {
+          library_action(dir,x)
+        } else if (x$op=="runs") {
           reply("runs",flow_overview(dir))
         } else if (x$op=="saveTemplate") {
           saved <- flow_save_template(dir,x$version,x$name)
@@ -117,6 +120,9 @@ project_tools <- function(input, output, session, root, current) {
         }
       }
     },error=problem)
+  })
+  shiny::observeEvent(input$originalFile, {
+    reply("libraryUpload",list(name=input$originalFile$name))
   })
   shiny::observeEvent(input$legacyFile, {
     tryCatch({

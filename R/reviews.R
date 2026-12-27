@@ -58,6 +58,8 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS drafts (
       target TEXT NOT NULL, slot TEXT NOT NULL, token TEXT NOT NULL, body TEXT NOT NULL,
       PRIMARY KEY(target, slot));
+    CREATE TABLE IF NOT EXISTS library_history(
+      revision INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS reference_history(
       source INTEGER NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
       PRIMARY KEY(source,revision));
@@ -80,12 +82,13 @@ publish_reviews <- function(dir) {
     plan <- check_plan(dir)
     check_decisions(dir,review_rows(text),plan)
     intact <- vapply(plan$papers, function(p) original_unchanged(dir, p), logical(1))
+    links <- library_checked_links(dir,library_state(library_events(dir))$links,plan)
     hashes <- vapply(plan$papers[intact], function(p) p$hash, "")
     rows <- vapply(rows, function(line) {
       row <- jsonlite::fromJSON(line, simplifyVector = FALSE)
       row$source_current <- row$source_version %in% hashes
       row$saved_status <- row$status
-      if (!row$source_current) row$status <- "needs_investigation"
+      if (!row$source_current || library_recheck(links,row$item_id,row)) row$status <- "needs_investigation"
       as_json(row)
     }, "", USE.NAMES = FALSE)
   }
@@ -124,6 +127,16 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
   current <- resolve_claim(dir,claim$id)
   if (!identical(current,claim)) stop("The cited evidence has changed. Reopen the project.")
   checked_pages(dir,claim)
+  events <- library_events(dir)
+  links <- library_checked_links(dir,library_state(events)$links)
+  ids <- library_ids(links,claim$id)
+  if (!is.null(restored_from)) {
+    prior <- if (restored_from>0L) Filter(function(z) z$revision==restored_from,
+                                        history_for(dir,claim$id))[[1L]]
+    ids <- prior$context$links
+  }
+  if (status=="verified" && library_recheck(links,claim$id,list()))
+    stop("A linked source changed. Restore or remove that link before verifying.")
   old <- get_review(dir, claim$id)
   # A client that predates result links must not erase one by updating a note.
   if (missing(result_page)) result_page <- old$context$result_page
@@ -132,7 +145,8 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
   if (old$revision > 0 && !identical(old$source_version, claim$hash))
     stop("The evidence has changed. Recheck the source.")
   if (is.null(restored_from) && identical(old$status, status) && identical(old$notes, notes) &&
-      identical(old$context$result_page, result_page) && old$revision > 0) {
+      identical(old$context$result_page, result_page) && identical(old$context$links,ids) &&
+      old$revision > 0) {
     if (nzchar(cleanup)) sqlite(dir, cleanup)
     return(old)
   }
@@ -153,10 +167,12 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
     row$context$paper_id <- claim$coding$paper
     row$context$exercise <- claim$coding$exercise
   }
+  row$context$links <- ids
   key <- sql_text(claim$id)
   result <- sqlite(dir, paste0("BEGIN IMMEDIATE; INSERT INTO history SELECT ", key,
     ",", next_rev, ",", sql_text(as_json(row)), " WHERE (SELECT COALESCE(MAX(revision),0)
-     FROM history WHERE target=", key, ")=", old$revision, "; SELECT changes(); ",
+     FROM history WHERE target=", key, ")=", old$revision,
+    " AND (SELECT count(*) FROM library_history)=",length(events),"; SELECT changes(); ",
     if (nzchar(cleanup)) sub(";$", " AND changes()=1;", cleanup) else "", " COMMIT;"))
   if (trimws(result) != "1") stop("Another window saved first. Reopen and compare your note.")
   row

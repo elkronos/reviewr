@@ -1,0 +1,20 @@
+#librarySearch{min-width:9rem;flex:1;padding:9px 12px;border:1px solid var(--edge);border-radius:9px}
+#linkedEvidence{display:block;margin:5px 0 10px;padding-left:0}
+.lib-bar{margin:10px 0;gap:8px}
+.lib-bar .tool-row{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.lib-bar .tool-row span{min-width:0}
+.lib-field,.lib-choice{display:flex;align-items:baseline;gap:10px;margin:10px 0}
+.lib-field>div{flex:1;min-width:0}
+.lib-field .editor-field{margin:4px 0}
+.lib-field select,.lib-bar select{min-width:0;max-width:100%;text-overflow:ellipsis}
+.lib-field select{color:var(--green);margin-top:4px}
+.lib-choice{cursor:pointer;background:var(--soft);padding:12px;border-radius:9px;font-size:14px}
+.lib-choice input{accent-color:var(--green);flex-shrink:0}
+.lib-viewport{max-height:49vh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--edge);border-radius:8px;margin-bottom:12px}
+.lib-value{font-weight:600;color:var(--green);margin:6px 0}
+#libReason,#libQuote{min-height:74px}
+#libExtract{margin:14px 0}
+#libMatches{max-height:32vh;overflow:auto}
+#libMatches:empty{display:none}
+#toolsContent .lib-bar .hint{margin:0}
+@media(max-width:480px){.lib-bar button{min-height:44px}#librarySearch{flex-basis:100%}}

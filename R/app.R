@@ -67,7 +67,7 @@ reviewr_server <- function(root, workers) {
     render_page <- page_cache()
     slot <- short_id()
     map_server(input,session,root,current)
-    project_tools(input,output,session,root,current)
+    project_tools(input,output,session,root,current,render_page)
     writing_server(input,output,session,root,current)
     context_server(input,session,root,current)
     dispatch <- function(type, data) session$sendCustomMessage(type, data)
@@ -219,6 +219,7 @@ reviewr_app <- function(root) {
       shiny::includeCSS(assets("app", "context.css")),
       shiny::includeCSS(assets("app", "runs.css")),
       shiny::includeCSS(assets("app", "map.css")),
+      shiny::includeCSS(assets("app", "library.css")),
       shiny::includeCSS(assets("app", "patch.css"))
     ),
     shiny::includeHTML(assets("app", "workspace.html")),
@@ -227,12 +228,14 @@ reviewr_app <- function(root) {
       shiny::downloadLink("writingDownload","Download manuscript"),
       shiny::downloadLink("patchDownload","Download reviewed patch"),
       shiny::fileInput("papers", "Papers", multiple = TRUE, accept = c(".pdf", ".txt")),
+      shiny::fileInput("originalFile","Restore the original source",accept=c(".pdf",".txt")),
       shiny::fileInput("legacyFile", "Import a reader database copy", accept = ".sqlite3"),
       shiny::fileInput("codingFile", "Read a saved coding result", accept = ".json")),
     shiny::includeScript(assets("app", "controls.js")),
     shiny::includeScript(assets("app", "map.js")),
     shiny::includeScript(assets("app", "patch.js")),
     shiny::includeScript(assets("app", "runs.js")),
+    shiny::includeScript(assets("app", "library.js")),
     shiny::includeScript(assets("app", "tools.js")),
     shiny::includeScript(assets("app", "queue.js")),
     shiny::includeScript(assets("app", "reading.js")),

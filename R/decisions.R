@@ -47,15 +47,18 @@ review_targets <- function(dir, draft, pending, references) {
   saved <- review_rows(sqlite(dir,"SELECT body FROM latest;",TRUE))
   check_decisions(dir,saved)
   names(saved) <- vapply(saved,function(r) r$item_id,"")
+  links <- library_checked_links(dir,library_state(library_events(dir))$links)
   intact <- vapply(draft$claims,function(c) original_unchanged(dir,c),logical(1))
   entries <- function(kind) lapply(seq_along(draft$claims),function(i) {
     c <- as_target(draft$claims[[i]],kind)
     row <- saved[[c$id]]
-    verdict <- if (!intact[i]) "needs_investigation" else if (is.null(row)) "unreviewed" else row$status
+    recheck <- library_recheck(links,c$id,row)
+    verdict <- if (!intact[i] || recheck) "needs_investigation" else if (is.null(row)) "unreviewed" else row$status
     ref <- references[[as.character(c$index)]]
     list(id=c$id,kind=kind,index=c$index,quote=c$quote,name=c$name,page=c$page,
          statement=c$statement,record=c$record,assessment=c$coding$assessment,
          exercise=c$coding$exercise,layout=c$matched$layout,
+         recheck=recheck,links=library_ids(links,c$id),
          count=c$count,version=c$hash,available=intact[i],pending=c$id %in% pending,
          noted=isTRUE(nzchar(trimws(row$notes))),verdict=verdict,
          label=if (!is.null(ref)) citation_label(ref$fields,c$name) else c$name)

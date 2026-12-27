@@ -89,7 +89,7 @@ window.reviewrControls = options => {
     notes.type="checkbox";notes.id="includeNotes";
     label.append(notes,document.createTextNode("Include saved review notes and correction reasons"));
     content.append(el("p",current().question,"tool-question"),
-      el("p","The export contains passages, page links, current decisions, review history, unresolved items, source details and run attempts."),
+      el("p","Includes passages, page links, decisions, unresolved items, citation fields and attempts. Library changes add extraction values, aliases and history."),
       label,el("p","Original files, unfinished notes, chat and raw logs stay out. The export contains source names and quoted text. Keep it private.","hint"),
       action("Create local export","makeExport",()=>{
         if (!ready()) return notice("Wait for pending saves before exporting.",true);
@@ -100,6 +100,7 @@ window.reviewrControls = options => {
     show("exported","Export ready",exportOptions);
     const count=meta.counts;
     content.append(el("p",count.evidence+" review targets · "+count.history+" saved revisions · "+count.unresolved+" unresolved items"),
+      el("p","Format v"+meta.schema_version+(count.links==null?"":" · "+count.links+" evidence links"),"hint"),
       el("p",meta.notes_included?"Saved notes included":"Notes omitted","tag"),
       el("p","The files and their checksums are in your projects folder."),
       el("pre","Exports/"+meta.id),

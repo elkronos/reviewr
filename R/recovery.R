@@ -53,7 +53,8 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
       FROM writing HAVING count(*)>0;",TRUE,db)
     if (nzchar(trimws(valid)) && trimws(valid)!="1") stop("Incomplete manuscript history.")
   }
-  optional <- intersect(tables,c("conversation","drafts","reference_history","writing"))
+  if ("library_history" %in% tables) verify_library(dir,plan,db)
+  optional <- intersect(tables,c("conversation","drafts","reference_history","writing","library_history"))
   if (length(optional)) {
     checks <- vapply(optional,function(tbl) paste0("SELECT count(*) FROM ",tbl,
       " WHERE json_extract(body,'$.project') IS NOT ",sql_text(project)),"")
@@ -205,7 +206,7 @@ restore_project <- function(backup, root, as_copy=FALSE) {
     # Old projects can predate optional tables.
     tables <- strsplit(sqlite(dir,"SELECT name FROM sqlite_schema WHERE type='table';",TRUE),
                        "\n",fixed=TRUE)[[1L]]
-    sql <- vapply(intersect(c("history","conversation","drafts","reference_history","writing"),tables),function(tbl)
+    sql <- vapply(intersect(c("history","conversation","drafts","reference_history","writing","library_history"),tables),function(tbl)
       paste0("UPDATE ",tbl," SET body=json_set(body,'$.project',",sql_text(id),");"),"")
     if ("conversation" %in% tables)
       sql <- c(sql,paste0("UPDATE conversation SET body=json_set(body,'$.proposal.project',",

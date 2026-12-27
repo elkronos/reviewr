@@ -102,11 +102,23 @@ The worker selects at most one passage per paper by matching words from the ques
 
 The viewer renders one page at a time and keeps up to three rendered pages per session. Page numbers count from the first PDF page. A highlight requires a unique mapping to words on the page. Check **Text view** if the wording repeats or the layout prevents a reliable position. Scanned documents need a text layer. This version does not perform OCR.
 
+## Review the source library
+
+In a completed review, open **Project tools** and select **Source library**. Search all sources, including unmatched papers. The queue flags missing title, author or year and suggests possible duplicates with the same title or DOI. Files with identical contents are already caught during import.
+
+1. Select files and choose **Review selection**. Group different copies as duplicates or editions and pick a preferred file. A group keeps every source addressable. Check only the fields you want to share across the group. A blank checked field clears that value.
+2. Give a reason and preview the changed values, affected statements and paragraph numbers in the saved manuscript. **Save change** records a batch. **History & undo** reverses the latest active library change. **Manage group** removes the relationship while retaining citation details.
+3. From an open citation, choose **Linked evidence** and **Add evidence**. Select a paper and enter the exact wording. Include page numbers and running headers if they occur between pages. **Find wording** normalizes whitespace. Choose the occurrence when the wording repeats. **Inspect match** opens each page in this window. Text highlights use the stored character range when PDF placement is uncertain.
+4. Choose **Result** to record a name, value and optional unit. Check the value yourself. **Preview link** shows where the statement is used. Adding or removing support reopens an earlier decision for review. Recheck it and save the verdict. Citation field changes leave the verdict intact.
+5. If a file changes, filter by **Missing or changed**. Select it and supply the original file. Reviewr checks the contents and keeps the displaced file in the project's `Displaced` directory outside the backup. Start a new review for a different version. Workflow revisions inherit corrected fields. Groupings, links, judgments and writing stay with their own review.
+
 ## Project tools
 
 **Source details** lets you correct the title, authors, publication year, edition or DOI after the draft is ready. Reviewr uses the PDF title and author when available and leaves the year for you to check. Give a reason, preview the affected passages and save. The original file, screening outcome, page links and reviews stay unchanged. To reverse a correction, select **Use these values** in the history and preview a new correction.
 
 **Export evidence** creates a local folder and offers a ZIP. It includes source names, citation details, the question, quoted passages, page links, current decisions, review history, unresolved items and attempt summaries. Saved review notes and correction reasons are optional and off by default. Including them also includes older revisions. Unfinished text, chat, original files and raw logs stay out. Keep the bundle private.
+
+After the first library change, **Export evidence** writes schema version 2. `links.jsonl` contains active links by target and source, version hashes, extracted fields and exact spans. `page` starts at one. `from` and `to` count Unicode characters from zero in normalized page text, excluding the end. `library_history.jsonl` records changes and reversals. `references.jsonl` includes group membership. Other reviews still use version 1. `dev/read-export.R` checks and reads either version. Extracted values and quotations are included even when private reasons are omitted.
 
 **Spending limits** is a simulation. The starting test limit is zero. Set a test limit, reserve a maximum for a review or chat and close the dialog. Reopen it and enter the final simulated cost. Both share one project limit. A pending cost blocks another reservation, even across a restart. A cost above the limit remains visible and blocks more requests. This exercise cannot authorize spending. All scripts still run offline.
 
@@ -181,7 +193,7 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
-The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 10. Gate 11 starts with source editions, evidence links and metadata review. Provider safeguards follow. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+The [delivery sequence](docs/PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 10. Gate 11 adds source editions, evidence links and metadata review and is under test. Provider safeguards follow. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
 
 [Every milestone ends with a bug sweep](docs/PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](docs/BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 

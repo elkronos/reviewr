@@ -91,3 +91,9 @@ RV90 test-map-sweep.R 5
 RV91 test-map-sweep.R 6
 RV92 test-map-sweep.R 8
 RV93 test-map-sweep.R 5
+RV94 test-library.R 12
+RV95 test-library.R 16
+RV96 test-library.R 14
+RV97 test-library.R 12
+RV98 test-library.R 9
+RV99 test-library.R 10

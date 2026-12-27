@@ -1,0 +1,348 @@
+// The source reader or manuscript stays mounted under this single dialog.
+window.reviewrLibrary=options=>{
+  "use strict";
+  const {el,action,row,show,request,content,notice,current,ready,dialog}=options;
+  let data,selected,target,term,filter,back,search,reader,restore;
+  const $=id=>document.getElementById(id);
+  const labels={title:"Title",authors:"Authors",year:"Year",edition:"Edition",doi:"DOI"};
+  const names={edit:"Correct metadata",group:"Group sources",split:"Separate sources",
+    link:"Add evidence",unlink:"Remove link",undo:"Undo a change"};
+  const source=i=>data.sources.find(s=>s.index===i);
+  const statement=id=>data.targets.find(t=>t.id===id);
+  const label=id=>id.replace("-"," ").replace(/^./,c=>c.toUpperCase());
+  const pageLabel=l=>"p. "+l.spans.map(s=>s.page).join(", ");
+  const bar=(...nodes)=>{const b=el("div",null,"bar lib-bar");b.append(...nodes);return b;};
+  const hint=t=>el("p",t,"hint");
+  function input(id,title,value="",limit=500,parent=content) {
+    const box=el("div",null,"editor-field");
+    const lab=el("label",title);
+    lab.htmlFor=id;
+    const control=el(limit>600?"textarea":"input");
+    control.id=id;control.value=value;control.maxLength=limit;
+    box.append(lab,control);parent.append(box);
+    return control;
+  }
+  function select(id,title,choices,value) {
+    const s=el("select");s.id=id;s.setAttribute("aria-label",title);
+    for(const [k,v] of choices) s.add(new Option(v,k));
+    if(value!=null) s.value=String(value);
+    return s;
+  }
+  // Retain live form controls, selections and scroll while checking a preview.
+  function capture() {
+    const nodes=[...content.childNodes],title=$("toolsTitle").textContent;
+    const goBack=$("toolsBack").onclick,scroll=dialog.scrollTop,focus=document.activeElement;
+    return ()=>{
+      show("library",title,goBack);
+      content.append(...nodes);
+      dialog.scrollTop=scroll;
+      if(focus?.isConnected) focus.focus({preventScroll:true});
+    };
+  }
+  function open(id=null) {
+    target=id;selected=new Set();term="";filter="all";restore=null;
+    show("library",id?"Linked evidence":"Source library");
+    request("library");
+  }
+  function library(result) {
+    if(result.project!==current()?.id) return;
+    data=result;
+    selected.clear();
+    if(target) evidence();else queue();
+    if(result.message) notice(result.message);
+  }
+  function queue() {
+    target=null;
+    show("library","Source library");
+    const find=el("input");find.type="search";find.id="librarySearch";
+    find.placeholder="Search by title, author, file or DOI";find.value=term;
+    find.setAttribute("aria-label",find.placeholder);
+    const filters=select("libraryFilter","Show sources",[
+      ["all","All sources"],["missing","Missing details"],["possible","Possible duplicates"],
+      ["group","Grouped"],["changed","Missing or changed"],["recheck","Links to recheck"]],filter);
+    const links=action("Linked evidence","libraryEvidence",()=>{target=data.targets[0].id;evidence();});
+    links.disabled=!data.targets.length;
+    const log=action("History & undo","libraryHistory",history);
+    log.disabled=!data.history.length;
+    const chosen=el("span","","hint");
+    const edit=action("Review selection","libReview",()=>editSources([...selected].map(source)),"primary");
+    const list=el("div");
+    content.append(bar(links,log),bar(find,filters),bar(chosen,el("span","","spacer"),edit),list);
+    function count(n) {
+      edit.disabled=!selected.size;
+      chosen.textContent=n+" of "+data.sources.length+" sources · "+selected.size+" selected";
+    }
+    function draw() {
+      list.replaceChildren();term=find.value;filter=filters.value;
+      const stale=data.links.filter(l=>!l.current || statement(l.target)?.recheck);
+      const rows=data.sources.filter(s=>{
+        const include=filter==="all" || (filter==="changed"&&!s.available) ||
+          (filter==="recheck"&&stale.some(l=>l.source===s.index || statement(l.target)?.index===s.index)) ||
+          (filter==="group"&&s.group) || (filter==="missing"&&s.missing.length) ||
+          (filter==="possible"&&s.possible.length);
+        return include && [s.file,...Object.values(s.fields)].join(" ").toLowerCase().includes(term.toLowerCase());
+      });
+      count(rows.length);
+      for(const s of rows) {
+        const details=[s.file,s.fields.year];
+        if(!s.available) details.push("Original missing or changed");
+        if(s.possible.length) details.push("Compare with "+s.possible.map(i=>source(i).file).join(", "));
+        if(s.group) details.push((s.group.kind==="duplicates"?"Duplicate group":"Editions")+" · "+
+          (s.group.primary===s.index?"Preferred file":"Preferred file is "+source(s.group.primary).file));
+        if(s.missing.length) details.push("Missing "+s.missing.join(", "));
+        if(stale.some(l=>l.source===s.index)) details.push("Recheck linked evidence");
+        const choose=el("input");choose.type="checkbox";choose.id="libPick"+s.index;
+        choose.checked=selected.has(s.index);choose.disabled=!s.available;
+        choose.setAttribute("aria-label","Select "+s.file);
+        choose.onchange=()=>{if(choose.checked)selected.add(s.index);else selected.delete(s.index);count(rows.length);};
+        const item=row(s.fields.title||s.file,details.filter(Boolean).join(" · "),"libSource"+s.index,
+          ()=>s.available?editSources([s]):relink(s));
+        list.append(bar(choose,item));
+      }
+      if(!rows.length) list.append(hint("No sources match this view."));
+    }
+    filters.onchange=draw;find.oninput=draw;draw();
+  }
+  function relink(s) {
+    show("library","Restore original file",queue);
+    restore=s;
+    content.append(el("p",s.file,"tool-question"),hint("Choose the same file you originally imported. A different edition needs its own review. Any displaced copy stays in the project’s Displaced folder."),
+      el("pre","SHA-256\n"+s.hash),action("Choose original file","libUpload",()=>$("originalFile").click()));
+  }
+  function libraryUpload(x) {
+    if(!restore || !$("libUpload")) return;
+    const index=restore.index;
+    $("restoreChoice")?.remove();
+    const box=bar(el("span",x.name),action("Check and restore","libRestore",()=>request("libraryRestore",index),"primary"));
+    box.id="restoreChoice";content.append(box);
+  }
+  function reasonForm(build,text="Preview changes") {
+    const reason=input("libReason","Reason for this change (private)","",1000);
+    content.append(action(text,"libPreview",()=>{
+      if(!ready())return notice("Wait for pending edits to save, then preview again.",true);
+      if(!reason.value.trim()){reason.focus();return notice("Enter a reason first.",true);}
+      const fields=build();if(!fields)return;
+      back=capture();
+      request("libraryPreview",null,{...fields,version:data.version,reason:reason.value});
+    },"primary"));
+  }
+  function editSources(rows) {
+    const single=rows.length===1,first=rows[0];
+    show("library",single?first.file:"Review "+rows.length+" sources",queue);
+    const kind=select("libKind","Relationship",[["edit","Only correct metadata"],["editions","Editions of one work"],
+      ["duplicates","Duplicates of one work"]]);
+    const primary=select("libPrimary","Preferred file",rows.map(s=>[s.index,"Prefer "+s.file]));
+    if(single) {
+      const orig=el("details",null,"record");
+      orig.append(el("summary","Original import · "+first.file),
+        el("p",Object.values(first.original).filter(Boolean).join(" · ")||"No embedded details"),
+        el("pre","SHA-256\n"+first.hash));
+      content.append(orig,bar(action("Read source","libRead",()=>read({source:first.index},1))));
+      if(first.group) content.append(row(first.group.kind==="editions"?"Editions":"Duplicates",
+        first.group.members.map(i=>source(i).file).join(", ")+" · Manage group","libGroup",()=>{
+          const prev=capture();
+          show("library","Separate sources",prev);
+          content.append(hint("Keep each file and its own citation details. Remove the group from these sources."),
+            el("p",first.group.members.map(i=>source(i).file).join(", ")));
+          reasonForm(()=>({action:"split",remove:first.group.id}));
+        }));
+    } else {
+      primary.hidden=true;kind.onchange=()=>{primary.hidden=kind.value==="edit";};
+      content.append(bar(kind,primary),hint("Each file keeps its citations and decisions. Check a field to apply one value to every selected file. Leave it unchecked to keep each value."));
+    }
+    const fields=[];
+    for(const [k,name] of Object.entries(labels)) {
+      const values=[...new Set(rows.map(s=>s.fields[k]))];
+      const parent=el("div",null,"lib-field"),toggle=el("input");
+      toggle.type="checkbox";toggle.id="use-"+k;toggle.checked=single;
+      toggle.setAttribute("aria-label","Change "+name+" for all selected files");
+      if(!single) parent.append(toggle);
+      const box=el("div");
+      const field=input("lib-"+k,name+(values.length>1?" · Different values":""),values.length>1?"":values[0],
+        {authors:1500,year:4,edition:200,doi:255}[k]||500,box);
+      field.disabled=!single;
+      toggle.onchange=()=>{field.disabled=!toggle.checked;if(toggle.checked)field.focus();};
+      if(values.length>1) {
+        const pick=select("libFrom-"+k,"Copy "+name+" from", [["","Choose an existing value or type above"],
+          ...rows.map(s=>[s.index,s.file+" · "+(s.fields[k]||"Blank")])]);
+        pick.onchange=()=>{if(pick.value){toggle.checked=true;field.disabled=false;field.value=source(+pick.value).fields[k];}};
+        box.append(pick);
+      }
+      fields.push([k,field,toggle]);parent.append(box);content.append(parent);
+    }
+    reasonForm(()=>({action:kind.value==="edit"?"edit":"group",kind:kind.value,primary:+primary.value,
+      indices:rows.map(s=>s.index),fields:Object.fromEntries(fields.filter(f=>f[2].checked).map(([k,f])=>[k,f.value]))}));
+  }
+  function history() {
+    show("library","Library history",queue);
+    if(data.undo) {
+      const latest=data.history.find(x=>x.id===data.undo);
+      content.append(action("Undo · "+names[latest.action],"libUndo",()=>{
+        show("library","Undo "+names[latest.action].toLowerCase(),history);
+        content.append(hint("Revision "+latest.revision+" · "+latest.sources.map(s=>s.file).join(", ")));
+        reasonForm(()=>({action:"undo",undo:data.undo}),"Preview undo");
+      }));
+    }
+    for(const e of data.history){
+      const item=el("details",null,"record");
+      item.append(el("summary",e.revision+" · "+names[e.action]+" · "+e.sources.map(s=>s.file).join(", ")),
+        hint(new Date(e.updated_at).toLocaleString()),el("p",e.reason));
+      changes(e,item);content.append(item);
+    }
+  }
+  function changes(e,parent) {
+    for(const c of e.changes) {
+      const box=el("div",null,"tool-item");
+      box.append(el("strong",source(c.index).file));
+      for(const k of c.fields) box.append(el("p",labels[k]+" · "+(c.before[k]||"Blank")+" → "+(c.after[k]||"Blank")));
+      parent.append(box);
+    }
+  }
+  function libraryPreview({event:e,token}) {
+    show("library","Preview · "+names[e.action],back);
+    content.append(el("p",e.sources.map(s=>s.file).join(", "),"tool-question"));
+    if(e.group)content.append(el("p",label(e.group.kind)+" · Preferred file is "+source(e.group.primary).file));
+    if(e.link)content.append(el("p",pageLabel(e.link)+" · “"+e.link.quote+"”"),
+      el("p",[e.link.field,e.link.value,e.link.unit].filter(Boolean).join(" ")));
+    changes(e,content);
+    const impact=e.impact;
+    content.append(el("h3","What this affects"),
+      el("p",impact.targets.map(label).join(", ")||"No linked claims or findings"),
+      el("p",impact.paragraphs.length?"Manuscript paragraphs "+impact.paragraphs.join(", "):"No linked manuscript paragraphs"),
+      hint("Saved manuscript version "+impact.writing_revision+". Original files, review history and writing stay intact. Changes to supporting passages require review."),
+      el("p",e.reason,"stored-note"),
+      bar(action("Save change","libSave",()=>request("librarySave",token),"primary"),action("Edit again","libAgain",back)));
+  }
+  function evidence() {
+    show("library","Linked evidence",queue);
+    const entry=statement(target);
+    const pick=select("libTarget","Statement",data.targets.map(t=>[t.id,label(t.id)+" · "+source(t.index).file]),target);
+    pick.onchange=()=>{target=pick.value;evidence();};
+    content.append(bar(pick,action("Add evidence","libAdd",addLink,"primary")),
+      el("p",entry.text,"tool-question"),hint("Original citation · "+source(entry.index).file+" · p. "+entry.page));
+    if(entry.recheck) notice("Recheck this statement. The earlier decision stays in review history.",true);
+    const links=data.links.filter(l=>l.target===target);
+    if(!links.length) content.append(hint("Add a passage or a measured result from any source in this review."));
+    for(const [i,l] of links.entries()) {
+      const box=el("div",null,"record");
+      const open=action("View "+l.kind,"libView"+i,()=>read(l,l.spans[0].page));
+      open.disabled=!l.current;
+      box.append(el("strong",source(l.source).file+" · "+pageLabel(l)),el("p","“"+l.quote+"”"));
+      if(l.field) box.append(el("p",l.field+" · "+l.value+" "+l.unit,"lib-value"));
+      if(!l.current) box.append(el("p","Source or passage changed. Restore the original to inspect this link.","problem"));
+      box.append(bar(open,action("Remove","libRemove"+i,()=>{
+        show("library","Remove link",evidence);
+        content.append(el("p",l.quote),hint(source(l.source).file+" · "+pageLabel(l)));
+        reasonForm(()=>({action:"unlink",remove:l.id}));
+      },"quiet")));
+      content.append(box);
+    }
+  }
+  function addLink() {
+    show("library","Add evidence",evidence);
+    const entry=statement(target);
+    const from=select("libFrom","Evidence source",data.sources.filter(s=>s.available).map(s=>[s.index,s.file]),entry.index);
+    const kind=select("libType","Evidence type",[["passage","Passage"],["result","Result"]]);
+    content.append(el("p",entry.text,"tool-question"),bar(from,kind,action("Read source","libRead",()=>read({source:+from.value},1))));
+    const quote=input("libQuote","Wording in the source","",4000);
+    const matches=el("div");matches.id="libMatches";
+    const reset=()=>{matches.replaceChildren();search=null;};
+    from.onchange=quote.oninput=reset;
+    content.append(bar(action("Find wording","libFind",()=>{
+      reset();search={source:+from.value,quote:quote.value};
+      request("librarySearch",null,search);
+    }),el("small","Matches use normalized page text.")),matches);
+    const extraction=el("details");extraction.id="libExtract";
+    extraction.append(el("summary","Extraction fields · optional"));
+    const field=input("libField","Field name","",150,extraction);
+    const value=input("libValue","Value","",500,extraction);
+    const unit=input("libUnit","Unit (optional)","",80,extraction);
+    content.append(extraction);
+    kind.onchange=()=>{
+      extraction.open=kind.value==="result";
+      extraction.firstChild.textContent=extraction.open?"Extraction fields · name and value required":"Extraction fields · optional";
+    };
+    reasonForm(()=>{
+      if(!search?.occurrence){notice("Find the wording and choose a match.",true);return;}
+      return {action:"link",target,kind:kind.value,...search,field:field.value,value:value.value,unit:unit.value};
+    },"Preview link");
+  }
+  function libraryMatches({matches}) {
+    const box=$("libMatches");
+    if(!box || !search) return;
+    box.append(hint(matches.length===1?"One match":"Choose one of "+matches.length+" matches."));
+    for(const [i,m] of matches.entries()) {
+      const radio=el("input");radio.type="radio";radio.name="libOccurrence";radio.id="libHit"+i;
+      const choice=el("label",null,"lib-choice");
+      choice.append(radio,el("span",pageLabel(m)+" · "+m.context));
+      radio.onchange=()=>{if(radio.checked)search.occurrence=i+1;};
+      if(matches.length===1){radio.checked=true;radio.onchange();}
+      box.append(choice,action("Inspect match","libInspect"+i,()=>read({...m,source:search.source,occurrence:i+1},m.spans[0].page),"quiet"));
+    }
+  }
+  function read(l,page) {
+    reader={returnTo:capture(),link:l,large:false,text:false};
+    loadPage(page);
+  }
+  function loadPage(page) {
+    const l=reader.link;
+    request("libraryPage",null,{page,source:l.source,link:l.id,occurrence:l.occurrence});
+  }
+  function libraryPage(p) {
+    const l=reader.link;
+    show("library",source(p.source).file,reader.returnTo);
+    const previous=action("‹","libPrev",()=>loadPage(p.page-1));
+    const next=action("›","libNext",()=>loadPage(p.page+1));
+    previous.disabled=p.page<=1;next.disabled=p.page>=p.total;
+    previous.setAttribute("aria-label","Previous page");next.setAttribute("aria-label","Next page");
+    const number=el("input",null,"page-number");number.id="libNumber";number.type="number";
+    number.min=1;number.max=p.total;number.value=p.page;number.setAttribute("aria-label","Page");
+    number.onkeydown=e=>{if(e.key==="Enter")loadPage(+number.value);};
+    content.append(bar(previous,number,el("span","of "+p.total),action("Go","libGo",()=>loadPage(+number.value)),next));
+    if(l.spans) {
+      const jumps=bar(el("small","Passage"));
+      for(const span of l.spans) {
+        const jump=action("p. "+span.page,"libJump"+span.page,()=>loadPage(span.page));
+        jump.disabled=p.page===span.page;jumps.append(jump);
+      }
+      content.append(jumps);
+    }
+    const page=el("div",null,"page");page.id="libText";
+    if(p.span) {
+      const chars=Array.from(p.text);
+      page.append(document.createTextNode(chars.slice(0,p.span.from).join("")),el("mark",p.span.text),
+        document.createTextNode(chars.slice(p.span.to).join("")));
+    } else page.textContent=p.text||"No extracted text on this page.";
+    const viewport=el("div",null,"lib-viewport");
+    viewport.tabIndex=0;
+    if(p.image) {
+      const art=el("div",null,"page-art"),img=el("img");
+      img.alt=source(p.source).file+" · Page "+p.page;
+      img.src="data:image/png;base64,"+p.image.png;
+      art.append(img);
+      for(const b of p.image.boxes) {
+        const hit=el("span",null,"pdf-hit");
+        Object.assign(hit.style,{left:b.x*100+"%",top:b.y*100+"%",width:b.w*100+"%",height:b.h*100+"%"});
+        art.append(hit);
+      }
+      if(p.span) content.append(hint(p.image.boxes.length?"Highlighted on the page and in text.":"Exact range marked in text. PDF placement is uncertain."));
+      const toggle=action("","libMode",()=>{reader.text=!reader.text;display();});
+      const zoom=action("","libZoom",()=>{reader.large=!reader.large;display();});
+      function display(){
+        art.hidden=reader.text;page.hidden=!reader.text;zoom.hidden=reader.text;
+        toggle.textContent=reader.text?"Show PDF":"Show text";
+        art.classList.toggle("large",reader.large);zoom.textContent=reader.large?"Fit page":"Zoom in";
+      }
+      if(p.span&&!p.image.boxes.length)reader.text=true;
+      display();content.append(bar(toggle,zoom));viewport.append(art);
+    }
+    viewport.append(page);content.append(viewport);
+    const mark=viewport.querySelector(".pdf-hit")||viewport.querySelector("mark");
+    if(mark)requestAnimationFrame(()=>{
+      const hit=page.hidden?mark:page.querySelector("mark");
+      if(hit)viewport.scrollTop+=hit.getBoundingClientRect().top-viewport.getBoundingClientRect().top-viewport.clientHeight/3;
+    });
+    content.append(action("Return","libReturn",reader.returnTo));
+  }
+  return {open,views:{library,libraryPreview,libraryMatches,libraryPage,libraryUpload}};
+};

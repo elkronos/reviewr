@@ -54,6 +54,7 @@ window.reviewrTools = options => {
     $("toolsTitle").focus({preventScroll:true});
     notice("");
   }
+  const library=window.reviewrLibrary({el,action,row,show,request,content,notice,current,ready,dialog});
   const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
   const runs=window.reviewrRuns({runMap,el,action,row,show,request,content,notice,current,ready,open,dialog});
   const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,content,notice,dialog});
@@ -63,6 +64,7 @@ window.reviewrTools = options => {
     if (job) content.append(el("p",job.question,"tool-question"));
     if (job) {
       content.append(row("Workflow runs","Revise, compare or open another run. Save or use a template.","runs",()=>request("runs")));
+      if(job.state==="complete") content.append(row("Source library","Review metadata, group editions and link evidence.","library",()=>library.open()));
       controls.menu(job);
     }
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
@@ -268,9 +270,13 @@ window.reviewrTools = options => {
     loading(false,"");
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);
-    else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...runs})[message.view](message.data);
+    else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...library.views,...runs})[message.view](message.data);
   });
-  return {manual(index) {
+  return {evidence(id) {
+    if (pending) return;
+    dialog.showModal();
+    library.open(id);
+  },manual(index) {
     if (pending) return;
     dialog.showModal();
     show("manualPage","Unmatched paper",null);
