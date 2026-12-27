@@ -61,6 +61,11 @@ async function click(selector){
     "return b?.disabled===false && !b.closest('[inert],dialog:not([open])') && !b.matches(':disabled');})()");
   await js("document.querySelector("+JSON.stringify(selector)+").click()");
 }
+async function closeVisible(id){
+  const visible=await js('(()=>{const b=document.getElementById('+JSON.stringify(id)+');'+
+    'const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()');
+  assert.equal(visible,true,id+" must remain reachable after scrolling");
+}
 async function screenshot(label){
   if(!process.env.QA_OUTPUT)return;
   const data=await call("Page.captureScreenshot",{format:"png"});
@@ -637,13 +642,25 @@ try{
   const chooseTask=q=>js("(()=>{const s=document.querySelector('#writingTask');s.value="+JSON.stringify(q)+";s.dispatchEvent(new Event('change'));})()");
   await chooseTask("Draft from excerpts");
   await js('document.querySelector("#contextBody [data-source=finding-1]").click()');
+  await js('document.querySelector("#contextBody [data-source=finding-1]").closest(".excerpt-choice").querySelector("button").click()');
+  await until('document.querySelector(".pdf-hit") && document.querySelector("#backToDraft")?.textContent.includes("writing")');
+  await click("#backToDraft");
+  await until('document.activeElement?.classList.contains("manuscript-input") && document.activeElement.value===""');
+  await click("#askParagraph");
+  await until('document.querySelector("#localQuestion")?.value==="Draft from excerpts"');
+  assert(await js('document.querySelector("#contextBody [data-source=finding-1]")?.checked'));
   await click("#askSend");
   await until('document.getElementById("queueChoice0")');
   assert(await js('!document.getElementById("localReply").textContent.includes("320")'));
-  await resize(360);await screenshot("writing-assist-mobile");await resize(1200);
+  await resize(360);
+  await js('document.getElementById("queueChoice0").scrollIntoView({block:"nearest"})');
+  await screenshot("writing-assist-mobile");await closeVisible("contextClose");
+  await resize(1200);await closeVisible("contextClose");
   await screenshot("writing-assist");
   await click("#queueChoice0");await until('document.querySelector("#writeDialog[open] #writeAccept") && !document.getElementById("writeBody").inert');
   assert(await js('document.querySelector("#writeBody").textContent.includes("link 1 quoted passage")'));
+  await js('document.getElementById("writeAccept").scrollIntoView({block:"nearest"})');
+  await closeVisible("writeClose");await screenshot("review-quotation");
   await click("#writeAccept");
   await until('Array.from(document.querySelectorAll(".manuscript-input")).some(x=>x.value.includes("523") && x.value.startsWith("The source reports"))');
   await savedWriting();await reload();
@@ -651,10 +668,12 @@ try{
   const evidenceBlock='Array.from(document.querySelectorAll(".manuscript-input")).find(x=>x.value.startsWith("The source reports"))';
   await js(evidenceBlock+'.closest(".writing-block").querySelector(".linked-source").click()');
   await until('document.querySelector(".pdf-hit") && document.querySelector("#backToDraft")?.textContent.includes("writing")');
+  await screenshot("return-to-writing");
   await click("#backToDraft");await until('document.getElementById("askParagraph")');
   await js(evidenceBlock+'.focus()');
   await click("#askParagraph");await until('document.getElementById("writingTask")');
   await chooseTask("Suggest two theses");await click("#askSend");await until('document.getElementById("queueChoice1")');
+  await screenshot("compare-theses");
   await click("#queueChoice1");await click("#writeReject");await savedWriting();
   await click("#writeHistory");await until('document.getElementById("writeBody").textContent.includes("Proposed by local rules")');
   await click("#writeClose");

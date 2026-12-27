@@ -1,7 +1,17 @@
 #contextDialog{width:min(590px,95vw);max-height:90dvh;padding:clamp(16px,4vw,28px);border:1px solid var(--edge);border-radius:16px;color:var(--ink);overscroll-behavior:contain;overflow-wrap:anywhere}
 #contextDialog::backdrop{background:#122c2855}
 #contextTitle{font-size:1.28rem;outline:none;margin:0;flex:1 1 180px}
-#contextBody{margin-top:16px}
+#contextDialog[open],#writeDialog[open]{display:flex;flex-direction:column;max-height:90dvh}
+:is(#contextDialog,#writeDialog)>.bar{flex:none;flex-wrap:nowrap;gap:12px;justify-content:space-between}
+:is(#contextDialog,#writeDialog)>.bar .spacer{display:none}
+:is(#contextDialog,#writeDialog)>.bar button{flex:none}
+:is(#contextDialog,#writeDialog)>.bar h2{font-size:1.28rem;line-height:1.25;margin:0;overflow-wrap:anywhere}
+#contextBody,#writeBody{overflow:auto;overscroll-behavior:contain;min-height:0;scroll-padding-block:8px;padding:4px;margin:12px -4px -4px}
+#contextStatus,#writeError{overflow:auto;max-height:22dvh}
+@media(max-height:440px){
+  :is(#contextDialog,#writeDialog)[open]{padding:10px 14px;max-height:96dvh}
+  :is(#contextDialog,#writeDialog)>.bar h2{font-size:1rem}
+}
 #contextBody fieldset{padding:0;border:none;margin:14px 0;min-width:0}
 #contextBody legend{font-weight:650;padding:0;margin:0 0 8px}
 #contextBody label:not(.check){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}

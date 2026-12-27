@@ -65,7 +65,7 @@ window.reviewrWriting = options => {
     $("writeHeading").textContent=title;
     $("writeHeading").focus({preventScroll:true});
     $("writeError").hidden=true;
-    modal.scrollTop=0;
+    modal.scrollTop=content.scrollTop=0;
   }
   const unfinished=()=>modal.open && $("suggestText")?.dataset.edited==="true";
   function closeDialog() {

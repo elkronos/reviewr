@@ -27,7 +27,7 @@ window.reviewrContext=options=>{
     body.replaceChildren();
     if(!modal.open) modal.showModal();
     title.focus();
-    modal.scrollTop=0;
+    modal.scrollTop=body.scrollTop=0;
   }
   function send(op,values,done) {
     if(pending) return;
