@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9031
+
+* A second server could open a workspace that was already in use. reviewr now waits for SQLite to confirm that it holds the lock before opening a server or updating a project.
+* Automated browser checks on macOS use a mock keychain so they can run without a login prompt.
+
 # reviewr 0.0.1.9030
 
 * Application CI builds reviewr once and tests it with two pinned harnessr revisions. It checks the installed app, restores interrupted work, exercises the browser and compares individual test results.

@@ -130,6 +130,37 @@ test_that("RV182 one server owns a projects folder and releases it even after an
   expect_true(project_lock(root,TRUE,server=TRUE))
 })
 
+test_that("RV207 a busy or exited SQLite shell cannot acknowledge a workspace lock", {
+  attempt <- function(server=TRUE, output="ready", error="silent", live=TRUE, reply="ready") {
+    lock <- list(
+      write_input=function(text) {
+        lines <- strsplit(text, "\n", fixed=TRUE)[[1]]
+        if (!identical(lines, c(if (server) ".timeout 200" else ".timeout 3000",
+                                "BEGIN IMMEDIATE;", ".print ready"))) stop("Unsafe lock sequence")
+      },
+      poll_io=function(timeout) c(output=output, error=error),
+      read_output_lines=function() reply,
+      is_alive=function() live
+    )
+    acquire_project_lock(lock, server)
+  }
+  expect_true(attempt())
+  expect_true(attempt(server=FALSE))
+  expect_false(attempt(error="ready"))
+  expect_false(attempt(server=FALSE, error="ready"))
+  expect_false(attempt(live=FALSE))
+  expect_false(attempt(output="timeout"))
+  expect_false(attempt(reply=c("ready", "ready")))
+
+  root <- private_dir(tempfile())
+  entered <- FALSE
+  project_lock(root, {
+    expect_error(project_lock(root, entered <- TRUE, server=TRUE), "projects folder")
+    expect_false(entered)
+  }, server=TRUE)
+  expect_true(project_lock(root, TRUE, server=TRUE))
+})
+
 test_that("RV183 clearing staged papers with brackets in the root respects other imports", {
   base <- private_dir(tempfile())
   root <- private_dir(file.path(base,"trial[1]"))

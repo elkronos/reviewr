@@ -1,3 +1,12 @@
+# Some SQLite shells finish the current line even when -bail is set.
+# A failed BEGIN must stop the shell before it can acknowledge ownership.
+acquire_project_lock <- function(lock, server) {
+  lock$write_input(paste0(".timeout ", if (server) 200 else 3000, "\nBEGIN IMMEDIATE;\n.print ready\n"))
+  io <- lock$poll_io(4000)
+  identical(io[["output"]], "ready") && identical(io[["error"]], "silent") &&
+    identical(lock$read_output_lines(), "ready") && isTRUE(lock$is_alive())
+}
+
 # The SQLite shell owns this lock. If the server exits, its input
 # pipe closes and SQLite releases the transaction. No PID or stale lock cleanup.
 project_lock <- function(dir, expr, server=FALSE) {
@@ -6,9 +15,7 @@ project_lock <- function(dir, expr, server=FALSE) {
     c("-batch", "-bail", "-init", "/dev/null", file.path(dir,name)),
     stdin = "|", stdout = "|", stderr = "|", env = local_env())
   on.exit(if (lock$is_alive()) lock$kill())
-  lock$write_input(paste0(".timeout ",if (server) 200 else 3000,"\nBEGIN IMMEDIATE; SELECT 'ready';\n"))
-  if (lock$poll_io(4000)[["output"]] != "ready" ||
-      !identical(lock$read_output_lines(), "ready")) {
+  if (!tryCatch(acquire_project_lock(lock, server), error=function(e) FALSE)) {
     if (server) stop("Cannot reserve this projects folder. Close its other reviewr server or check write access.")
     stop("Another window is updating this project. Try again in a moment.")
   }
