@@ -224,3 +224,15 @@ The follow-up adds 11 cases to the 135 earlier ones. The required suite now acco
 The six cases add 35 assertions. The required suite now contains 152 cases and 1,421 assertions. A first focused run lacked the installed package used by the two R processes in RV37. The repeat installed the current build in a temporary library and kept the original RV37 checks.
 
 **Limits.** The recovery checks use local copies on macOS. Reviewr can isolate an incomplete import. Reconstructing a missing paper or a damaged list still requires a good copy.
+
+## 26 December 2026 · Gate 14 follow-up · Choosing the right paragraph
+
+Both R package checks on `ceb883d` passed 1,421 assertions. The browser run with harnessr 0.9.0 then showed wording from the neighboring paragraph instead of the signed measurement under test. The typing helper changed text without focusing the field. It now focuses the field before typing and checks the source text before proposing a replacement.
+
+The [editor checks](../dev/check-editing.mjs) reproduced three related problems with focused inputs on that same build. They move focus in the same browser event as a pending save so the test does not depend on network or processor speed.
+
+- **Paragraph and range.** Clicking Cite, Suggest edits, Ask or Paragraph options and then moving focus could target paragraph 2 instead of paragraph 1. Remember the block and selected range at the click. After saving, match the text to that block. If it changed, keep the newer text and request a fresh selection.
+- **Citation position.** Typing before a citation and immediately opening its details could select the earlier character range. Resolve the citation ID in the saved paragraph before selecting its wording.
+- **Pending groups.** With a suggestion for 2015 still waiting, a new suggestion for 2026 could open the 2015 change. Start with the group returned by the save. Rejecting the new change must leave the older one available.
+
+These browser checks supplement the 152 required package cases. They extend the earlier delayed selection, citation and stale version checks. A package pass alone did not qualify the earlier build.

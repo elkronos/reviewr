@@ -114,6 +114,20 @@ window.reviewrWriting = options => {
     afterSave=fn;
     flush();
   }
+  // Autosave can finish after focus has moved. Remember the paragraph and
+  // Unicode range now, then use the committed version of that paragraph.
+  function atParagraph(fn) {
+    const b=active(), text=area(b.id).value, span=range(b);
+    ready(()=>{
+      const saved=block(b.id);
+      if(!saved || saved.text!==text) {
+        message("The paragraph changed while saving. Select the text again.");
+        return;
+      }
+      $("writingError").hidden=true;
+      fn(saved,span);
+    });
+  }
   function delta(original,newText) {
     const a=Array.from(original), b=Array.from(newText);
     let left=0,right=0;
@@ -248,7 +262,7 @@ window.reviewrWriting = options => {
     const submit=action("Save suggestions","writePropose",()=>{
       const changes=differences(b.text,edit.value);
       if(!changes.length) return message("Edit the text before saving a suggestion.");
-      mutate("propose",{block:b.id,changes,reason:reason.value,replaces:replaces?.id},()=>review(0));
+      mutate("propose",{block:b.id,changes,reason:reason.value,replaces:replaces?.id},reviewGroup);
     },"primary");
     content.append(edit,reason,submit);
     edit.focus();
@@ -258,6 +272,11 @@ window.reviewrWriting = options => {
     if(r.before) p.append(el("del",r.before));
     if(r.after) p.append(el("ins",r.after));
     return p;
+  }
+  function reviewGroup(row) {
+    const index=doc().pending.findIndex(r=>r.group===row.detail.group);
+    if(index<0) return message("This suggestion is unavailable. Reopen Review changes.");
+    review(index);
   }
   function review(index) {
     const rows=doc().pending;
@@ -319,8 +338,7 @@ window.reviewrWriting = options => {
       content.append(el("small","Restoring saves a new version. Later edits remain in history."));
     });
   }
-  function linkPicker(b) {
-    const span=range(b);
+  function linkPicker(b,span) {
     show("Cite evidence");
     const query=el("input"), list=el("div");
     query.type="search";query.placeholder="Search papers or statements";query.setAttribute("aria-label",query.placeholder);
@@ -382,7 +400,12 @@ window.reviewrWriting = options => {
         open.setAttribute("aria-current","true");
       open.disabled=!t.available;
       open.title=l.anchor || l.quote;
-      const more=action("…","options-"+l.id,()=>ready(()=>manage(b,l)),"link-options");
+      const more=action("…","options-"+l.id,()=>ready(()=>{
+        // The latest edit may have moved this link since the button was drawn.
+        const saved=block(b.id), link=saved?.links.find(x=>x.id===l.id);
+        if(link) manage(saved,link);
+        else message("The citation changed. Reopen the paragraph.");
+      }),"link-options");
       more.setAttribute("aria-label","Manage citation "+label(t));
       const wrap=el("span",null,"link-pair");
       wrap.append(open,more);
@@ -418,8 +441,8 @@ window.reviewrWriting = options => {
         }),"primary"));
     });
   }
-  function blockMenu() {
-    const b=active(),n=doc().blocks.indexOf(b);
+  function blockMenu(b) {
+    const n=doc().blocks.indexOf(b);
     show("Paragraph "+(n+1));
     const style=el("select");style.id="writeStyle";style.setAttribute("aria-label","Paragraph style");
     for(const key of ["paragraph","heading","subheading","quotation"])
@@ -443,16 +466,17 @@ window.reviewrWriting = options => {
     sheet.replaceChildren();
     if(moving) {
       sheet.append(bar(el("span","Select the new text or place the cursor."),
-        action("Move here","writeHere",()=>{
-          const b=active(),x={...moving,block:b.id,...range(b)};
+        action("Move here","writeHere",()=>atParagraph((b,span)=>{
+          if(!moving) return;
+          const x={...moving,block:b.id,...span};
           moving=null;mutate("relocate",x);
-        },"primary"),action("Cancel",null,()=>{moving=null;draw();},"quiet")));
+        }),"primary"),action("Cancel",null,()=>{moving=null;draw();},"quiet")));
     } else {
       const tools=bar(action("+ Paragraph","writeAdd",()=>mutate("add",{block:active().id})),
-        action("Cite","writeCite",()=>ready(()=>linkPicker(active()))),
-        action("Suggest edits","writeSuggest",()=>ready(()=>suggest(active()))),
-        action("Ask about this paragraph","askParagraph",()=>ready(()=>askParagraph(active().id,revision(),range(active()))),"quiet"),
-        action("Paragraph options","writeOptions",()=>ready(blockMenu),"quiet"));
+        action("Cite","writeCite",()=>atParagraph(linkPicker)),
+        action("Suggest edits","writeSuggest",()=>atParagraph(b=>suggest(b))),
+        action("Ask about this paragraph","askParagraph",()=>atParagraph((b,span)=>askParagraph(b.id,revision(),span)),"quiet"),
+        action("Paragraph options","writeOptions",()=>atParagraph(blockMenu),"quiet"));
       tools.classList.add("write-tools");
       sheet.append(tools);
     }
@@ -465,7 +489,8 @@ window.reviewrWriting = options => {
       t.value=changed.get(b.id)??b.text;
       t.oninput=()=>{
         changed.set(b.id,t.value);
-        size(t);caret(b);
+        size(t);
+        if(document.activeElement===t) caret(b);
         clearTimeout(timer);
         if(!failure) timer=setTimeout(flush,350);
         status();
@@ -540,7 +565,6 @@ window.reviewrWriting = options => {
     if(modal.open)modal.close();
   }
   return {inEditor,showWriter,tabs,backlinks,unsaved,reset,returnHere,locate,
-    fromDiscussion:(id,choice)=>mutate("fromDiscussion",{turn:id,choice},row=>
-      review(doc().pending.findIndex(r=>r.group===row.detail.group))),
+    fromDiscussion:(id,choice)=>mutate("fromDiscussion",{turn:id,choice},reviewGroup),
     refresh:()=>{if(inEditor())doc().blocks.forEach(links);}};
 };

@@ -4,6 +4,7 @@ import {spawn, execFileSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync} from "node:fs";
 import {createServer} from "node:net";
 import {checkNavigation} from "./check-navigation.mjs";
+import {checkEditing} from "./check-editing.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
@@ -490,7 +491,7 @@ try{
   await click("#backToDraft");
   await click("#writeManuscript");
   await until('document.querySelector(".manuscript-input")');
-  const typeIn=async(selector,value)=>js('((t)=>{t.value='+JSON.stringify(value)+';t.dispatchEvent(new Event("input",{bubbles:true}))})(document.querySelector('+JSON.stringify(selector)+'))');
+  const typeIn=async(selector,value)=>js('((t)=>{t.focus({preventScroll:true});t.value='+JSON.stringify(value)+';t.dispatchEvent(new Event("input",{bubbles:true}))})(document.querySelector('+JSON.stringify(selector)+'))');
   const savedWriting=()=>until('document.querySelector("#writingState")?.textContent.startsWith("Saved locally") && !document.querySelector("#writingSheet").inert');
   await typeIn(".manuscript-input","Weekend counts rose at Harbor and stayed stable at Maple.");
   await savedWriting();
@@ -571,11 +572,14 @@ try{
   await until('document.querySelector(".writing-block:last-child .linked-source")');
   assert.equal(await js('document.querySelector("#reviewChanges").textContent'),"Review changes (0)");
   console.log("PASS  writing, linked PDF, cursor return, partial acceptance, overlap, moves, undo, history and Markdown");
+  await checkEditing({js,click,until,typeIn,savedWriting});
   // A sign, a leading decimal point and a dose denominator must stay
   // together. Partial acceptance must never create a third measurement.
   for(const [was,now] of [["-.5 kg","+.7 kg"],["5 mg/kg","7 mg/mL"],["3 hours","4 days"]]){
     await typeIn(".manuscript-input","The result was "+was+".");await savedWriting();
-    await click("#writeSuggest");await typeIn("#suggestText","The result was "+now+".");
+    await click("#writeSuggest");
+    assert.equal(await js('document.querySelector("#suggestText").value'),"The result was "+was+".");
+    await typeIn("#suggestText","The result was "+now+".");
     await click("#writePropose");
     await until('document.querySelector("#writeDialog[open] #writeAccept")');
     assert.deepEqual(await js('["del","ins"].map(k=>document.querySelector("#writeBody "+k)?.textContent)'),[was,now]);

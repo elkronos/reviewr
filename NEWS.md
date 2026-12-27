@@ -1,3 +1,9 @@
+# reviewr 0.0.1.9017
+
+* Keep citations, questions and edit suggestions on the paragraph you chose, even if focus moves during a save. If the wording itself changes, select it again.
+* Open a new group of suggestions for review immediately. Older suggestions stay in the queue.
+* Use the saved citation position when you follow a link just after typing.
+
 # reviewr 0.0.1.9016
 
 * Keep your current review open when another project fails to load. If you reopen a project and start a new note, an earlier unfinished note stays available until you restore or discard it.
