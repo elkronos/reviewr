@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9014
+
+* Start with a blank paragraph or select a few words. Ask for questions, an outline, two possible theses or a draft using the excerpts you choose. All prompts use local rules.
+* Preview each suggestion before sending it to Review changes. Accept a quotation and its citation together. Reopen the project to revisit the discussion and see who accepted or rejected the change.
+* Check figures, units, quoted words and possible changes of direction against each citation. Reviewr flags passages to inspect. Only you can decide whether they support the claim.
+* Keep wording suggestions inside the selection. Recheck source files before adding a citation or accepting a proposal.
+
 # reviewr 0.0.1.9013
 
 * Check source versions and access again at dispatch. Detect incomplete receipts, preserve the selected ranges after a refusal and invalidate consumed approvals.

@@ -20,7 +20,7 @@ Before starting, open **Workflow settings** and choose the workflow or a step. *
 
 Choose **Preview changes**, or select **Ask about this step** and type “Require 2 matching words” in Screen. Compare the old and new values, the effect on later steps and where the review will stop. **Save settings** records a revision in `plan.json`. **Start review** is separate. Settings are read-only from that point, including during a pause or retry. Start a new review to try a different plan.
 
-In **Write**, choose **Ask about this paragraph**. Expand **Include excerpts** to remove any linked passages before asking. Try “Check the figures”, “Sketch an outline” or “Suggest concise wording”. **Send to Review changes** queues the proposed edits. You decide whether to accept, reject or rework each one. Closing the panel keeps an unsent question for that version in the current tab. Sent questions, the selected context and answers stay in the local project after reopening. On the same paragraph version, the next question starts with your last selection. Expand **Earlier questions** to revisit a suggestion. A manuscript change requires a fresh suggestion.
+Choose **Ask about this paragraph** in **Write**. Under **Choose evidence**, select the excerpts you want to include. Try “Check the figures”, “Sketch an outline” or “Suggest concise wording”. [Draft and check a passage](#draft-and-check-a-passage) walks through an example. Closing the panel keeps your unsent question in this tab. Sent questions, selected text, excerpts and replies stay in the local project. Reopen the same paragraph and selection to continue. **Earlier questions** shows older exchanges. Ask again after a manuscript change.
 
 These shortcuts use a small set of local rules. They cannot judge support, check reasoning, execute instructions or contact a provider. Review notes are excluded. The paragraph itself is included, so removing an excerpt leaves any text you typed or pasted in the paragraph.
 
@@ -76,9 +76,23 @@ In a completed review, choose **Write** above the evidence. The project has one 
 
 1. Type the first paragraph. Use **+ Paragraph** to insert a new block after the active one. **Paragraph options** moves, removes or formats it as a heading, subheading, quotation or paragraph. Use separate blocks for passages that should move independently.
 2. Select a phrase or place the cursor, then choose **Cite**. Search findings or claims. The label under the paragraph opens the paper in the same reader. Use **Back to writing** to return. Select **…** beside a citation to find its text, move it to another range or remove the link. **Evidence** shows links back to paragraphs.
-3. Choose **Suggest edits** to revise a copy of the current paragraph. Add a reason. **Review changes** shows independent edits with the old and proposed words, attribution and sources. Accept one part and reject another. A later edit overlapping a proposal requires **Rework** or rejection. Long replacements may stay together. Suggestions are manual and no model is connected.
-4. **Check & export** compares the paragraph with linked excerpts and flags possible problems. Checks include current source wording from additional passages and results. A typed extraction value alone cannot substantiate a number. Additional page references appear in Markdown footnotes. Check quotations, figures and units yourself. Figures may be on a different page or may require calculation. The app cannot infer meaning, causality or contradictions.
+3. Choose **Suggest edits** to revise a copy of the current paragraph. Add a reason. **Review changes** shows independent edits with the old and proposed words, attribution and sources. Accept one part and reject another. A later edit overlapping a proposal requires **Rework** or rejection. Long replacements may stay together. The history distinguishes your proposals from local suggestions.
+4. **Check & export** compares the paragraph with linked excerpts and flags possible problems. Checks include current source wording from additional passages and results. A typed extraction value alone cannot substantiate a number. Additional page references appear in Markdown footnotes. Check quotations, figures and units yourself. Figures may be on a different page or may require calculation. The app can flag words such as “rose” and “fell”. Read the full page to decide whether the statements conflict.
 5. **Create local export** writes to `Manuscripts/<export ID>` under the projects folder. Download the ZIP or read the folder directly. `manuscript.md` contains current text and citation footnotes. `manuscript.json` holds structured blocks and pending edits. `changes.jsonl` records each revision, including rejected text and reasons. `checks.json` contains links and review warnings. `manifest.json` identifies the project, revision and file digests. Ranges use zero-based Unicode character positions with the end excluded. Review notes and PDFs stay outside this export. Treat the writing and history as private.
+
+### Draft and check a passage
+
+1. Open the citation trial. In **Write**, start a blank paragraph and choose **Ask about this paragraph**.
+2. Under **Writing task**, choose **Draft from excerpts**. Expand **Choose evidence** and select only **Harbor.pdf · p. 2**. Use **View page** to check what the library counted. Return to writing, reopen **Ask about this paragraph** and click **Ask**.
+3. Read the proposed quotation. Choose **Send to Review changes**. The paragraph stays blank until you accept. Accept the change and follow its link back to the highlighted passage. The citation covers the quoted words.
+4. Add a sentence in your own words. Try “Visits fell to 523.” Select the sentence, choose **Ask about this paragraph** and **Check the evidence**. Check that Harbor is selected. The count matches, but “fell” runs counter to “rose”. Confirm the direction on the page. Correct the sentence yourself.
+5. Close the project and reopen it. **History** shows the draft and your decision. In the question panel, expand **Earlier questions** to inspect the original text and excerpts.
+
+For a different task, choose **Brainstorm directions** or **Sketch an outline**. Add a topic after the prompt, as in “Sketch an outline: Saturday opening hours”. **Suggest two theses** uses the quotations you selected. Evaluate each interpretation yourself. Planning prompts carry no citations.
+
+**Suggest concise wording** looks for phrases such as “in order to” and offers “to”. Highlight a range first to restrict suggestions. **Replace selection with a quote** requires one excerpt. If you change the same words while a proposal is pending, rework or reject it. You can restore an earlier version without erasing the later history.
+
+These tools use local templates and phrase matching. They have no access to private review notes. A matching number can still refer to the wrong population, period or outcome. Check the passage in context before recording a verdict.
 
 ## Follow the evidence without losing your place
 
@@ -205,17 +219,17 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
-The [delivery sequence](PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 12. Gate 13 remains blocked by package prerequisites and separate owner approval. External dispatch stays disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+The [delivery sequence](PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 12 and the local writing tools in gate 14. Gate 13 remains blocked by package prerequisites and separate owner approval. External dispatch stays disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
 
 [Every milestone ends with a bug sweep](PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](../dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 
-Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
+Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The examples run in Chrome with networking disabled. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
 
 | Area | Current scope | Planned work |
 |---|---|---|
 | Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Larger study libraries and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
 | Workflow | Linked revisions, templates, comparisons, selective reruns, stop, resume and restore | Branching diagrams and broader recovery drills |
-| Writing and coding | Autosaved blocks, evidence links, tracked suggestions, Markdown, coding replay and scoped R patch checks | Live conversation with consent and broader execution environments |
+| Writing and coding | Autosaved blocks, selected excerpts, cited drafts, tracked suggestions, Markdown, coding replay and scoped R patch checks | Live conversation with consent and broader execution environments |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, licensing and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

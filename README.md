@@ -44,6 +44,10 @@ Keep the terminal open while you work. You can use the examples and review your 
 
 For your own review, choose **New review** and add PDFs or UTF-8 text files. You can import up to 100 files per review, 50 MB per file and 512 MB in total. Check [import limits and recovery](docs/GUIDE.md#use-your-own-sources) before loading a large collection.
 
+## Draft from a finding
+
+In **Write**, start a new paragraph and choose **Ask about this paragraph**. Select **Draft from excerpts** under **Writing task**. Choose the Harbor passage, then click **Ask**. Compare the quotation with page 2 before you accept it. [Try another wording or check a number](docs/GUIDE.md#draft-and-check-a-passage).
+
 ## Follow a result back to its source
 
 | To do this | Open |

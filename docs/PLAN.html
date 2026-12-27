@@ -124,7 +124,7 @@ mark{background:var(--warm);color:var(--ink)}
 <section id="one-workspace-for-evidence-writing-and-coding" class="level1">
 <h1>One workspace for evidence, writing and coding</h1>
 <p><strong>reviewr · Development plan · 26 December 2026</strong><br />
-Based on harnessr 0.9.0 at <code>f35d9e67</code>. The <a href="../../harnessr/_plan/GATE13_OFFLINE.html">Gate 13 offline report</a> covers harnessr 0.9.0.9000 at <code>0e674df8</code>. The reviewr 0.0.1.9013 prototype includes an offline provider rehearsal, a source library, a workflow inspector, linked workflow revisions, offline R patch review, local questions, settings previews, a manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The <a href="../README.md">prototype guide</a> lists the features you can try now. The sections below describe the full intended product. Gates 1 to 12 cover the offline build. Gate 13 is blocked pending prerequisites and separate approval. Section 9 lists the remaining work through gate 17.</p>
+Based on harnessr 0.9.0 at <code>f35d9e67</code>. The <a href="../../harnessr/_plan/GATE13_OFFLINE.html">Gate 13 offline report</a> covers harnessr 0.9.0.9000 at <code>0e674df8</code>. The reviewr 0.0.1.9014 prototype includes drafts from selected passages, local writing prompts, an offline provider rehearsal, a source library, a workflow inspector, linked workflow revisions, offline R patch review, local questions, settings previews, a manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The <a href="GUIDE.md">user guide</a> lists the features you can try now. The sections below describe the full intended product. Gates 1 to 12 and the offline part of gate 14 cover the local build. Gate 13 is blocked pending prerequisites and separate approval. Section 9 lists the remaining work through gate 17.</p>
 <details class="preview" open>
 <summary>Design example · Checking a sentence</summary>
 <div class="mock">
@@ -144,7 +144,7 @@ Based on harnessr 0.9.0 at <code>f35d9e67</code>. The <a href="../../harnessr/_p
 <section id="1-what-the-person-sees" class="level2">
 <h2>1. What the person sees</h2>
 <p><strong>Open where I left off. Let me check something without losing my place. Ask before changing my work or spending money.</strong> These are the three promises the interface should make.</p>
-<p>Use <strong>one plan for two repositories</strong>. The private application owns the experience, including projects, the workflow diagram and the editor. The public harnessr package runs the underlying work. One application can support literature and coding without requiring the person to choose a mode.</p>
+<p>Use <strong>one plan for two repositories</strong>. The reviewr application owns the experience, including projects, the workflow diagram and the editor. The public harnessr package runs the underlying work. One application can support literature and coding without requiring the person to choose a mode.</p>
 <table>
 <thead>
 <tr>
@@ -285,7 +285,7 @@ Exclusions and reasons remain available. Screening continues under the agreed ru
 <li><strong>Rework.</strong> Preserve insertions, deletions, replacements, moves, formatting, citations, unresolved proposals and rejected suggestions. A moved paragraph retains its links. An overlapping change requires review against the latest text. Undo creates a revision. Keep the complete history when reopening.</li>
 <li><strong>Validate and export.</strong> Recheck changed assertions and links. Show quote, number, sign, unit, citation and contradiction issues separately. Identify checks that could not run. Export clean Markdown and the review record. Defer full Word tracked-change interchange until round-trip tests preserve edits and anchors.</li>
 </ol>
-<p>The <a href="../../harnessr/R/doc-synth-repair.R#L106">existing repair routine</a> provides suggestions within a synthesis. Its sentence positions change between rounds. <a href="../../harnessr/R/doc-synth-recheck.R#L203">Synthesis rechecking</a> requires a compatible document and study markers. Only send a compatible snapshot with a reversible mapping. The app owns the durable editor. The offline version records a snapshot per saved change and stores Unicode ranges inside stable blocks. It supports block styles and local wording checks. Assistant proposals, semantic checks, Word interchange and large-manuscript performance testing remain open.</p>
+<p>The <a href="../../harnessr/R/doc-synth-repair.R#L106">existing repair routine</a> provides suggestions within a synthesis. Its sentence positions change between rounds. <a href="../../harnessr/R/doc-synth-recheck.R#L203">Synthesis rechecking</a> requires a compatible document and study markers. Only send a compatible snapshot with a reversible mapping. The app owns the durable editor. The offline version records a snapshot per saved change and stores Unicode ranges inside stable blocks. Local rules offer planning questions, working theses, outlines, wording changes and quotations with citations. Only selected excerpts enter a reply. The reader can queue one suggestion for review, inspect its sources and accept or reject the change. Checks flag possible mismatches in wording, numbers, signs, units and direction. A person decides whether the evidence supports the claim. Live assistance, semantic checks, Word interchange and large-manuscript performance tests remain open.</p>
 <a class="back" href="#contents">Contents ↑</a>
 </section>
 <section id="5-changing-a-workflow-or-its-code" class="level2">
@@ -462,7 +462,7 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <h3>Which checks run where</h3>
 <ul>
 <li><strong>Public package.</strong> Install the candidate package before testing. Run affected testthat files, the complete offline suite, boundary, API, configuration, help, guide and <a href="../../harnessr/.github/workflows/tests.yaml#L85">CI grouping checks</a>. Retain the <a href="../../harnessr/.github/workflows/wider-checks.yaml#L85">wider dependency jobs</a>, sandbox checks and release matrix. A missing optional environment must have a designated job that exercises the feature before claiming coverage. Follow <a href="../../harnessr/CONTRIBUTING.md">contributor rules</a> for behavior, public exports and record changes.</li>
-<li><strong>Private app.</strong> Test R functions and adapters, browser interaction, keyboard and touch, rendering, autosave, saved project migration, offline launch, worker failures and recovery. Include screenshots for layout regressions alongside functional assertions. Run the supported package versions against the same synthetic fixtures. No real credentials, papers or provider calls in CI.</li>
+<li><strong>Application.</strong> Test R functions and adapters, browser interaction, keyboard and touch, rendering, autosave, saved project migration, offline launch, worker failures and recovery. Include screenshots for layout regressions alongside functional assertions. Run the supported package versions against the same synthetic fixtures. No real credentials, papers or provider calls in CI.</li>
 <li><strong>User project.</strong> Use its separately reviewed test manifest and appropriate build, unit, integration and acceptance checks inside isolation. Preserve the approved base and tests independently of the candidate. Record the exact revision, evidence, coverage gaps and reviewer decision. An untrusted repository cannot authorize its own execution.</li>
 </ul>
 </section>
@@ -472,7 +472,7 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <h2>7. Projects, records and recovery</h2>
 <section id="one-source-of-truth-per-kind-of-data" class="level3">
 <h3>One source of truth per kind of data</h3>
-<p>Run locally first. Use a private R package with a Shiny shell and browser-based editing and diagram components. The app manages a project manifest, versioned SQLite records, immutable input and output artifacts, and a durable job journal. A local worker continues separately from the interface. On close, show whether a job continues and how to reconnect. A close action is never a second launch. Existing harnessr traces and run results remain authoritative for what the runner recorded.</p>
+<p>Run locally first. Use an R package with a Shiny shell and browser-based editing and diagram components. The app manages a project manifest, versioned SQLite records, immutable input and output artifacts, and a durable job journal. A local worker continues separately from the interface. On close, show whether a job continues and how to reconnect. A close action is never a second launch. Existing harnessr traces and run results remain authoritative for what the runner recorded.</p>
 <table>
 <thead>
 <tr>
@@ -520,7 +520,7 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 </section>
 <section id="8-two-repositories-and-one-delivery-plan" class="level2">
 <h2>8. Two repositories and one delivery plan</h2>
-<p><strong>Keep the app in a separate private repository.</strong> A single repository would make some changes easier to land together. It would also couple browser dependencies, editor releases and private workflow development to the public R package. The existing <a href="../../harnessr/CONTRIBUTING.md#the-agent-layer">layer rules</a> and <a href="../../harnessr/_plan/discussion/chat-app-brainstorm.md#L94">agreed scope</a> favor separation. Keep one coordinated roadmap and release checklist to avoid two competing descriptions of the same work.</p>
+<p><strong>Keep the app in its own public repository.</strong> A single repository would make some changes easier to land together. It would also couple browser dependencies, editor releases and workflow development to the public R package. The existing <a href="../../harnessr/CONTRIBUTING.md#the-agent-layer">layer rules</a> and <a href="../../harnessr/_plan/discussion/chat-app-brainstorm.md#L94">agreed scope</a> favor separation. Keep one coordinated roadmap and release checklist to avoid two competing descriptions of the same work.</p>
 <section id="public-harnessr-work" class="level3">
 <h3>Public harnessr work</h3>
 <table>
@@ -540,12 +540,12 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <tr>
 <td data-label="Work">H2 · Existing APIs</td>
 <td data-label="What to do">Keep progress, stopping, document processing, agent execution, configuration, policy, cost, audit and report logic in their current layers. Preserve the bundled Shiny app during transition.</td>
-<td data-label="Completion evidence">Public offline examples and tests remain usable without the private app. No package UI rewrite is required to start the scripted workflow.</td>
+<td data-label="Completion evidence">Public offline examples and tests remain usable without reviewr. No package UI rewrite is required to start the scripted workflow.</td>
 </tr>
 <tr>
 <td data-label="Work">H3 · Proven gaps only</td>
 <td data-label="What to do">When a synthetic app fixture demonstrates a missing reusable capability, first try an adapter. If inadequate, propose a narrow package change with a failing test, documented contract, compatible default and migration notes.</td>
-<td data-label="Completion evidence">Public tests, release notes and documentation pass. Recheck the private adapter against the candidate. No private dependency enters public CI.</td>
+<td data-label="Completion evidence">Public tests, release notes and documentation pass. Recheck the reviewr adapter against the candidate. No private dependency enters public CI.</td>
 </tr>
 <tr>
 <td data-label="Work">H4 · Ongoing regression work</td>
@@ -556,7 +556,7 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 </table>
 </section>
 <section id="private-application-work" class="level3">
-<h3>Private application work</h3>
+<h3>Application work in reviewr</h3>
 <p>The app owns the shell, navigation, worker, recipes and dependencies, project migrations, reader, annotation history, editor, conversation, forms, impact previews, regression comparison, review queue and user support. Reading and coding remain separate runners. The app coordinates their public interfaces. A model does not register a new function or execute arbitrary R supplied through chat.</p>
 <ul>
 <li>Use <a href="../../harnessr/R/doc-steps.R#L88">document step constructors</a> for the operations they support. Give screening, extraction and synthesis their own adapters. Keep typed settings in the recipe. Use <a href="../../harnessr/R/core-compose-step.R#L476">hr_set</a> for schema-backed arguments and <a href="../../harnessr/R/core-run-config.R#L1191">hr_config_diff</a> to compare coding configurations. A fixed argument needs a validated rebuild. <a href="../../harnessr/R/core-compose-step.R#L198">Chain checks</a> may permit implicit preparation. Show these operations in the plan. The <a href="../../harnessr/R/core-ui-module-graph.R#L41">module diagram</a> is static and cannot supply execution history.</li>
@@ -567,11 +567,11 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <section id="how-the-repositories-stay-compatible" class="level3">
 <h3>How the repositories stay compatible</h3>
 <p>Start by testing against the audited 0.9.0 build. Declare supported versions only after checks pass. Pin dependencies and version the app schema and package adapter independently. The package's <a href="../../harnessr/CONTRACT.md#L3">internal module contract</a> is a different interface.</p>
-<p>Run private compatibility tests against the minimum supported package, latest supported release and proposed upgrade. Use synthetic cases for a stopped job, repeated attempts, missing trace, unknown cost, changed PDF, saved annotations and a rejected configuration. Unsupported combinations open safely for inspection and block affected actions. Back up before upgrading, test restore and keep the last known working pair available.</p>
-<p>The private reviewr repository owns this plan and its implementation backlog. Keep the package backlog and a versioned dependency pointer in harnessr. Each cross-repository change links its matching fixture, version requirement and counterpart change. The current <a href="../../harnessr/_plan/PLAN.md">local plan</a> is excluded from Git. Source and audit links assume the two repositories are sibling folders. The historical audit files stay local to harnessr.</p>
+<p>Run compatibility tests against the minimum supported package, latest supported release and proposed upgrade. Use synthetic cases for a stopped job, repeated attempts, missing trace, unknown cost, changed PDF, saved annotations and a rejected configuration. Unsupported combinations open safely for inspection and block affected actions. Back up before upgrading, test restore and keep the last known working pair available.</p>
+<p>The reviewr repository owns this plan and its implementation backlog. Keep the package backlog and a versioned dependency pointer in harnessr. Each cross-repository change links its matching fixture, version requirement and counterpart change. The current <a href="../../harnessr/_plan/PLAN.md">local plan</a> is excluded from Git. Source and audit links assume the two repositories are sibling folders. The historical audit files stay local to harnessr.</p>
 </section>
 <h3 id="work-shared-across-gates">Work shared across gates</h3>
-<p>Try the private adapter first. A gap needs a minimal synthetic example that fails through a public interface before it warrants a package change. Run the sweep on each changed repository and repeat the shared fixture on the selected version pair.</p>
+<p>Try the reviewr adapter first. A gap needs a minimal synthetic example that fails through a public interface before it warrants a package change. Run the sweep on each changed repository and repeat the shared fixture on the selected version pair.</p>
 <table>
 <thead><tr><th>Delivery</th><th>reviewr work</th><th>harnessr work and checks</th></tr></thead>
 <tbody>
@@ -579,14 +579,14 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <tr><td data-label="Delivery">11 and 14 · Evidence and writing</td><td data-label="reviewr work">Own source editions, page anchors, review notes, corrections, manuscript history and decisions on suggestions.</td><td data-label="harnessr work and checks">P5.11 checks selected edits against a synthesis and its evidence, flags suspect figures and contradictions, and records proposal costs. Connect manuscript blocks in reviewr only after checking both versions.</td></tr>
 <tr><td data-label="Delivery">12 and 13 · Trial safeguards</td><td data-label="reviewr work">Own the permission screen, per-project ledger, outbound selection, reconciliation and trial report.</td><td data-label="harnessr work and checks">Exercise governor stops, session isolation, trace redaction, retries and cost records. Preserve tighten-only controls. Complete S1.08 and approved C7 and M1 studies before the live trial.</td></tr>
 <tr><td data-label="Delivery">15 · Coding</td><td data-label="reviewr work">Own the attempt viewer, selection, patch review, trusted case comparison and human delivery choice.</td><td data-label="harnessr work and checks">Use isolated coding runs with patch delivery and automatic application off. Verify stop, resume and audit evidence. Retain C0.5 as a separate benchmark obligation.</td></tr>
-<tr><td data-label="Delivery">16 and 17 · Release</td><td data-label="reviewr work">Measure the human tasks, publish the tested app and package pairs, and own installation and migration drills.</td><td data-label="harnessr work and checks">Finish P7.06 and P7.07. Keep P8 release checks on the package schedule. A public release and a private app release require separate decisions.</td></tr>
+<tr><td data-label="Delivery">16 and 17 · Release</td><td data-label="reviewr work">Measure the human tasks, publish the tested app and package pairs, and own installation and migration drills.</td><td data-label="harnessr work and checks">Finish P7.06 and P7.07. Keep P8 release checks on the package schedule. Approve each repository’s release separately.</td></tr>
 </tbody>
 </table>
 <a class="back" href="#contents">Contents ↑</a>
 </section>
 <section id="9-delivery-sequence-and-acceptance" class="level2">
 <h2>9. Delivery sequence and acceptance</h2>
-<p>Gates 1 to 12 are complete within their offline scope. The owner finished the walkthrough and chose local papers. Gate 5 was a citation exercise. A1.02 remains blocked until gate 13. Gate 7 covers the approved pause settings, minimum word count and local questions. Gate 8 covers trusted scalar R proposals. Gate 9 covers one ordered workflow. The release work previously grouped in gate 10 now closes the sequence at gate 17.</p>
+<p>Gates 1 to 12 are complete within their offline scope. The offline part of gate 14 uses local rules. Its live evaluation still depends on gate 13. The owner finished the walkthrough and chose local papers. Gate 5 was a citation exercise. A1.02 remains blocked until gate 13. Gate 7 covers the approved pause settings, minimum word count and local questions. Gate 8 covers trusted scalar R proposals. Gate 9 covers one ordered workflow. The release work previously grouped in gate 10 now closes the sequence at gate 17.</p>
 <p>Gate 10 adds an inspector for actual reading attempts, coding replays and registered R patch checks. The only editable controls are the approved pause and screening settings. Imported coding records expose known labels and counts. Rewiring, editing arbitrary function arguments and running code from a log remain outside this scope. Gate 11 adds a project library, reversible edition groups, metadata corrections, passage and result links and versioned exports. Gate 12 exercises explicit selection, masking, one-use approvals, revocation, recovery and shared ceilings against a local script. No provider key or external dispatch is available.</p>
 <p>A1.01 depends on the delivered S1.09 and S1.10 interfaces. The earlier paid-study prerequisites now attach to A1.02. Keep S1.08, C7.0, C7.1 and M1.01 through M1.11 on the package schedule with their existing dependencies and separate approvals. Passing the local exercises never authorizes sending data or spending. Gate 13 needs the package prerequisites, gate 12 evidence and a new owner decision. If it stays blocked, continue offline fixtures and usability work. Leave live acceptance and release open.</p>
 <p><strong>Completed owner walkthrough.</strong> Try the sample review. Check the Harbor figures and distinguish visits from unique visitors. Record two separate judgments, undo one, reopen it and compare the notes. Check the unmatched paper. Preview a corrected year, then export with notes off and check the contents. Close the app with a simulated cost outstanding. Reopen it, record the final cost and confirm the remaining balance. Record confusion, missing evidence and any loss of place or work. Resolve those issues before choosing a provider, data scope and budget.</p>
@@ -666,9 +666,9 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 <td data-label="Evidence needed to proceed">Record support errors, omitted and unmatched evidence, review time, actual cost and usability problems. Have the owner trace sampled claims and reject a plausible unsupported one. Compare with the baseline. Fix critical issues and record the owner’s decision before expanding live use.</td>
 </tr>
 <tr>
-<td data-label="Gate and owner">14 · reviewr · A1.03 · Writing and conversation</td>
-<td data-label="Build">Use trial findings to build brainstorming, thesis and outline options, evidence-backed drafting, validation and editing in place. Show the selected context and sources. Track insertions, deletions, moves, citation changes and proposed revisions by author.</td>
-<td data-label="Evidence needed to proceed">A person can apply part of an edit, reject another, resolve an overlap, undo and reopen without losing links. Recheck a moved citation against its exact passage. Proposals cannot set verdicts or alter files. Any live use needs its own scope and allowance.</td>
+<td data-label="Gate and owner">14 · reviewr · A1.03 · Offline writing tools</td>
+<td data-label="Build">Choose passages, brainstorm, compare theses or outlines and propose a cited draft. Check selected words against each linked passage. Track edits, moves, citations and decisions by author. Use the gate 13 results to evaluate live assistance separately.</td>
+<td data-label="Evidence needed to proceed">A person can apply part of an edit, reject another, resolve an overlap, undo and reopen without losing links. Recheck a moved citation against its own passage. Reject stale inputs. Keep private notes out of replies. Proposals cannot set verdicts or change source files. Live use needs its own scope and allowance.</td>
 </tr>
 <tr>
 <td data-label="Gate and owner">15 · Both · A1.03 · Repository workflows</td>
@@ -768,12 +768,12 @@ The patch remains available for inspection. Acceptance is blocked.</p>
 </tr>
 <tr>
 <td data-label="Tension">One release versus separate repositories</td>
-<td data-label="Final decision and reason">Maintain a single sequence and test the version pair. Keep private app code and its dependencies separate from public package releases.</td>
+<td data-label="Final decision and reason">Maintain a single sequence and test the version pair. Keep app code and its dependencies separate from package releases.</td>
 </tr>
 </tbody>
 </table>
 <p><strong>What the original harnessr audit verified.</strong> At <code>f35d9e67</code>, 25 selected R files ran against an isolated installed package. The 359 test cases produced 5,271 passing expectations with zero failures, errors, warnings or skips. Eight independent Python reader storage tests passed. The <a href="../../harnessr/_plan/plan-audit/check-job-boundaries.R">job-boundary check</a> reproduced the shared-directory problem, distinguished a normal watch return from a stopped run, refused incompatible resume and verified successful recovery without source edits. See the <a href="../../harnessr/_plan/plan-audit/ui-review-checks.md">verification record</a> for scope and repeat instructions.</p>
-<p><strong>What remains unproven.</strong> The offline UI has passed local browser checks. Performance on representative libraries, full historical defect coverage, private app CI, migration to a single active writer, release compatibility, external provider behavior and first-time usability still need evidence. The <a href="../../harnessr/_plan/PLAN_REVIEW.md">earlier code audit</a> remains the baseline for package facts. This plan supersedes its proposed layout and application sequence.</p>
+<p><strong>What remains unproven.</strong> The offline UI has passed local browser checks. Performance on representative libraries, full historical defect coverage, continuous integration for reviewr, migration to a single active writer, release compatibility, external provider behavior and first-time usability still need evidence. The <a href="../../harnessr/_plan/PLAN_REVIEW.md">earlier code audit</a> remains the baseline for package facts. This plan supersedes its proposed layout and application sequence.</p>
 <p><strong>Decisions ahead.</strong> Test whether people can follow an attempt to its inputs and check several passages without losing their place. Retain the offline rehearsal as the baseline. Resolve the package prerequisites before requesting any live trial approval. Keep the repositories separate and coordinate changes through this plan. Provider selection, live budgets, the detailed control inventory and final release remain separate decisions.</p>
 </section>
 <a class="back" href="#contents">Contents ↑</a>

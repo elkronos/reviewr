@@ -172,3 +172,22 @@ The initial eight [sweep cases](../tests/testthat/test-provider-sweep.R) produce
 **Package pairing.** Against installed harnessr 0.9.0 on this Mac, seven offline files passed 1,086 assertions in 92 cases. Run `testthat::test_dir("tests/testthat", filter="^(core-governor|doc-stop|hardening-secrets|mock-modes|fix-governor-cost|secret-canary|governor-loop)$", package="harnessr", load_package="installed")` with `NOT_CRAN=true` from harnessr. No public package code changed. The document stopping test covers screening decisions. Budget stops are exercised by the governor tests.
 
 **Limits.** The rehearsal restricts review and chat to selected local text, an in-memory test credential and a fixed fictional tariff. It cannot send files or make a purchase. It does not test live authentication, remote prices, network behavior or real reconciliation. The existing local workflow and paragraph rules remain free. Gate 13 needs its own prerequisites and explicit approval.
+
+## 26 December 2026 · Gate 14 · Offline writing tools
+
+The public baseline at `984cce2` and the earlier baseline at `1cc550f` each passed 1,213 assertions in 125 cases. The first writing build, `9fa9b86`, added [RV126 to RV129](../tests/testthat/test-writing-assist.R). Those cases exercise alternatives, separate approval, quotation ranges, undo, export, reopening, restored copies and moved citations. The browser exposed an old dialog control during a new request. The sweep revisited the earlier reader tests, the harnessr error register, RV49 to RV51, RV59, RV116 and RV123.
+
+| Scenario | Reproduction and correction |
+|---|---|
+| Checking a draft | “Check this draft” could offer new prose. RV130 separates requests to check text from requests to write it. |
+| Changed source or selection, E01, E19, E32 and E54 | A moved page file and an incomplete proposal could pass through review. RV131 and RV132 cover missing fields, changed options, stale versions and altered originals with the same size and timestamp. Rebuild the selected option and check its evidence again before accepting. |
+| Wrong source or unit, E86 to E88 | A neighboring citation could supply the missing figure. RV133 compares the selected range with its own passage and flags changed links. RV134 distinguishes hours, percentages, percentage points, signs and squared units. Direction warnings need a reader to interpret them. |
+| Wording outside a selection | Selecting one phrase could queue an edit elsewhere. RV135 keeps the quotation and word boundaries of the full paragraph, then filters suggestions to the selected range. |
+| Returning from a source | The browser previously found an Accept button from a closed dialog. A long reply also scrolled Close out of view at 360 pixels. Clear closed controls, scroll the contents separately and check that Close remains reachable. Visit a page before sending the question and after reopening the accepted draft. |
+| Package compatibility | The original coding replay expected the release version even on the development package. The two reviewed fixtures differ only in the recorded version. Compare the full replay for each installed version. An unregistered version fails the check. |
+
+[RV130 to RV134](../tests/testthat/test-assist-sweep.R) reproduced 16 failures on `9fa9b86`. RV135 reproduced seven more before the selection fix. The corrected suite passed 1,314 assertions across 135 registered cases, with no skipped cases, failures or warnings. Every earlier case kept its file and assertion count. The [browser checks](../dev/smoke.mjs) cover the dialog and PDF round trip. The [public examples](../dev/check-pages.mjs) run offline at four widths.
+
+A project and backup created on `984cce2` retained a private note, an earlier suggestion, the manuscript and its citation. Repeated the older migration and interrupted mock checks. The paired harnessr build at `0e674df8` passed 1,553 assertions across 127 selected cases. Local check records identify the exact build and dependency versions.
+
+**Limits.** The exercises use fictional papers on macOS. Local rules can quote a passage and flag a mismatch. They cannot establish support or replace a reader’s judgment. Gate 13 remains blocked. Live writing, a mapping to harnessr synthesis revisions, first-time user testing and release approval remain open.
