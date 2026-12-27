@@ -1,7 +1,7 @@
 # One workspace for evidence, writing and coding
 
 **reviewr · Development plan · 26 December 2026**<br>
-Based on harnessr 0.9.0 at `f35d9e67`. The [Gate 13 offline report](../../harnessr/_plan/GATE13_OFFLINE.md) covers harnessr 0.9.0.9000 at `0e674df8`. The reviewr 0.0.1.9021 prototype includes start screen shortcuts for papers, metadata, code and workflows, import recovery, decision history checks, drafts from selected passages, local writing prompts, an offline provider rehearsal, a source library, a workflow inspector, linked workflow revisions, offline R and CSV patch review, local questions, settings previews, a manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The [user guide](GUIDE.md) lists the features you can try now. The sections below describe the full intended product. The local build covers gates 1 to 12 and the offline portions of gates 14 and 15. Gate 13 is blocked pending prerequisites and separate approval. Section 9 lists the remaining work through gate 17.
+Based on harnessr 0.9.0 at `f35d9e67`. The [Gate 13 offline report](../../harnessr/_plan/GATE13_OFFLINE.md) covers harnessr 0.9.0.9000 at `0e674df8`. The reviewr 0.0.1.9022 prototype includes start screen shortcuts for papers, metadata, code and workflows, import recovery, decision history checks, drafts from selected passages, local writing prompts, an offline provider rehearsal, a source library, a workflow inspector, linked workflow revisions, offline R and CSV patch review, local questions, settings previews, a manuscript editor, resumable local imports, separate claim and finding reviews, versioned citation corrections, local evidence exports and a shared budget simulation. Earlier reader archives remain read-only. The owner completed the sample walkthrough without issues and chose a local citation trial. External calls and spending remain disabled. The [user guide](GUIDE.md) lists the features you can try now. The sections below describe the full intended product. The local build covers gates 1 to 12 and the offline portions of gates 14 and 15. Gate 16 has automated checks and a [first-time session kit](ACCEPTANCE.md). Human acceptance remains open. Gate 13 is blocked pending prerequisites and separate approval. Section 9 lists the remaining work through gate 17.
 
 ## 1. What the person sees
 
@@ -309,6 +309,12 @@ These are **proposed acceptance targets**, to be measured on the actual build. T
 | Review two suggested edits, accept one and undo it | The person can explain the current text, pending change, author and source. |
 | Find why a test failed and request a fix | They can tell a new failure from a pre-existing one, find the relevant change and explain what still blocks acceptance. |
 | Change one setting and stop a running job | They can predict which work repeats, what may cost money and whether a stop has completed. |
+
+### Evidence for gate 16
+
+Run [the moderator guide](ACCEPTANCE.md) on one tested revision. Count the support, note, edits and year tasks for researchers, the repair task for developers and the stop task separately for both groups. Keep the owner walkthrough and synthetic results out of the participant counts.
+
+The [browser checks](../dev/check-acceptance.mjs) exercise keyboard focus, a browser accessibility tree, composition, touch emulation, reflow and rapid changes on a synthetic 100-source project. They record timing and memory for inspection. The session cache keeps at most three page renders within 12 MiB. This limit covers the cached R objects only. Observed usability, screen reader output, physical devices, representative libraries and recovery drills still need review before gate 17.
 
 ### Release criteria
 

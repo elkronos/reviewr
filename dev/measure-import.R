@@ -72,6 +72,12 @@ measure <- function() {
             export_bundle(copy)$manifest$counts$evidence==count*2L)
   cat("Backup, restore, reopen and export seconds",elapsed()-start,"\n")
   cat("Project MiB",round(sum(file.size(list.files(d,all.files=TRUE,recursive=TRUE,full.names=TRUE)))/1024^2,1),"\n")
+  # Pass only this synthetic project to the disposable browser server.
+  args <- commandArgs(trailingOnly=TRUE)
+  if (length(args)) {
+    stopifnot(length(args)==1L, dir.create(args,mode="0700"),
+              file.copy(d, args, recursive=TRUE))
+  }
   cat("PASS  large mixed review\n")
 }
 measure()

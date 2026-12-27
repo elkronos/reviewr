@@ -322,3 +322,19 @@ Revisited the gate 8 and 10 sweeps, including RV61 to RV69, RV86 and RV91. The h
 | A recorded pass might be mistaken for an independent check. | RV172 checks limited summaries, missing or mismatched records and matching by result bytes. The [scripted replay](../dev/record-replay.R) registers a real local result and runs the checks. The [browser exercise](../dev/check-repository.mjs) follows the result to its task, a failure to its hunk and a repair back to the request. |
 
 The [runner limits](GUIDE.md#supported-checks) apply. Tests use disposable Git repositories. The task records what the registrar received. The original run files must come from a trusted source. These checks do not establish full repository coverage or evaluate live coding assistance.
+
+## 26 December 2026 · Gate 16 · Offline navigation and acceptance checks
+
+The baseline was `37259dd` with 173 cases and 1,627 assertions for each supported harnessr build. The [new cache cases](../tests/testthat/test-acceptance.R) bring the manifest to 175 cases and 1,639 assertions. Compare each existing case on harnessr 0.9.0 and 0.9.0.9000. Preserve the exact revision, package reports, screenshot set, timings and memory series with the local check records.
+
+Revisited RV08, rapid navigation from the milestone 4 sweep, the writing and source correction sweeps through RV165, the earlier reader's recovery and concurrent save tests and harnessr register entries E19, E32, E54, E61 and E75. The offline review used the local history and register. It did not refresh online issues.
+
+| What the starting build did | Regression protection |
+|---|---|
+| A cached page kept four boxes after the quote narrowed to one word, moved off the page or disappeared. The cache counted images only. | RV174 failed all three changes. RV175 checks least recent eviction by bytes, an oversized render and a failed retry. Check the original file before lookup. |
+| Opening the first citation left the busy indicator in a hidden panel. Each superseded click requested another render. | Show the destination immediately. Keep only the most recent waiting request. The [browser check](../dev/check-acceptance.mjs) monitors panel replacements and window creation during 24 bursts of 100 changes. Displace the PDF during a switch and require the next source to open. |
+| Page boundaries, Enter in the number field and saving a review moved keyboard focus to the document body. Text view could target a hidden PDF box. | Exercise keyboard navigation, a below-fold quote, accessible page labels, touch emulation, reflow, save and return. Check the active element at each transition. |
+| Pausing during Japanese text composition saved an intermediate manuscript revision. | Use browser composition events across the autosave delay. Require just one revision, the committed text and the same version after reload. |
+| A combined success count could mask a missed task in one group. | [Worksheet tests](../dev/check-study.R) check missing or duplicate records, mixed revisions, ineligible participants, the threshold per group and task, and critical events. Synthetic test results never enter a human study. |
+
+**Still open.** Run the [first-time sessions](ACCEPTANCE.md). Inspect real screen reader output, physical touch controls, representative project sizes and recovery before release. Automated observations alone cannot close gate 16.

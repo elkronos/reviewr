@@ -76,13 +76,44 @@
     open:id=>{if (leaveProject()) send("open",{id});},
     trial:()=>{if (leaveProject()) send("trial");}
   });
-  function resetPanel() {
+  // Only one render at a time. During a burst keep just the last destination.
+  // A reply can release the slot without being allowed to update the screen.
+  let sent=null, queued=null;
+  function dispatchPage() {
+    if (sent || !queued) return;
+    sent=queued;
+    queued=null;
+    send("source",sent);
+  }
+  function askPage(claim,page,opening=false) {
+    queued={id:claim.id,page,opening,project:job.id,request:++request};
+    $("companion").setAttribute("aria-busy","true");
+    $("sourceProgress").textContent="Opening page "+page+" · "+claim.name;
+    dispatchPage();
+  }
+  function endProgress() {
+    $("companion").removeAttribute("aria-busy");
+    $("sourceProgress").textContent="";
+  }
+  function receivePage(data) {
+    if (sent?.request!==data.request || sent?.project!==data.project) return false;
+    sent=null;
+    dispatchPage();
+    if (data.request!==request || data.project!==job?.id) return false;
+    endProgress();
+    return true;
+  }
+  function cancelPage() {
     request++;
+    queued=null;
     incoming=null;
+    endProgress();
+  }
+  function resetPanel() {
+    cancelPage();
     target=null;
     form=null;
     $("companion").hidden=true;
-    $("companion").removeAttribute("aria-busy");
     $("work").classList.remove("split");
     $("companion").replaceChildren();
     document.querySelector(".citation[aria-current],.linked-source[aria-current]")?.removeAttribute("aria-current");
@@ -266,12 +297,11 @@
       tell(data.message);
     }
     if (data.op==="source") {
-      if (data.request!==request || data.project!==job?.id) return;
+      if (!receivePage(data)) return;
       if (form) form.number.value=form.current;
       incoming=null;
       restoring=false;
       if (!target) place.source=null;
-      $("companion").removeAttribute("aria-busy");
     }
     if (data.op==="backup") {
       const draft=drafts.get(data.id);
@@ -361,17 +391,14 @@
     if (target?.id===c.id && form) {
       // A click on the already visible citation can supersede an in-flight
       // source or page change. Ignore its response even if no new load follows.
-      request++;
-      incoming=null;
-      $("companion").removeAttribute("aria-busy");
+      cancelPage();
       if (form.current!==c.page) form.load(c.page);
       else centerQuote();
       if(writer.inEditor()) writer.locate();
       return;
     }
     incoming={claim:c,src};
-    $("companion").setAttribute("aria-busy","true");
-    send("source",{id:c.id,page:src?.page || c.page,request:++request,opening:true});
+    askPage(c,src?.page || c.page,true);
   }
   function badgeFor(c) {
     const badge=$("flag-"+c.id);
@@ -658,7 +685,7 @@
   });
   function centerQuote() {
     const view = form.viewport;
-    const focus = view.querySelector(".pdf-hit,mark");
+    const focus = view.querySelector(".page-art:not([hidden]) .pdf-hit,.page:not([hidden]) mark");
     view.scrollTo(0,0);
     if (focus) {
       const bounds=view.getBoundingClientRect(), rect=focus.getBoundingClientRect();
@@ -667,6 +694,9 @@
   }
   function showPage(data) {
     const {page,viewport,overlay,mode,zoom,caption}=form;
+    const active=document.activeElement;
+    const pageName=target.name+", page "+data.page+" of "+target.count;
+    viewport.setAttribute("aria-label",pageName);
     const text=data.text || "No extractable text on this page.";
     const atQuote=data.page===target.page;
     const pieces=atQuote ? text.split(target.quote) : [text];
@@ -718,7 +748,9 @@
     form.jump.hidden=atQuote;
     linkControls();
     refresh();
-    tell(target.name+", page "+data.page+" of "+target.count);
+    if ($("companion").contains(active) && (active.disabled || active.closest("[hidden]")))
+      (target.count>1 ? form.number : viewport).focus();
+    tell(pageName);
   }
 
   let serial=0;
@@ -789,7 +821,10 @@
   }
   function lockForm(state) {
     busy=state;
+    if (state) form.returnFocus=document.activeElement;
     for (const name of ["save","status","note","revert","link","scope","undo"]) form[name].disabled=state;
+    if (!state && document.activeElement===document.body && $("companion").contains(form.returnFocus))
+      form.returnFocus.focus({preventScroll:true});
   }
   function dirty() {
     form.recovery.hidden=true;
@@ -932,8 +967,7 @@
     number.id="pageNumber";number.setAttribute("aria-label","Page number");number.className="page-number";
     const load=n=>{
       if (incoming || busy || n<1 || n>target.count) return;
-      panel.setAttribute("aria-busy","true");
-      send("source",{id:target.id,page:n,request:++request});
+      askPage(target,n);
     };
     const prev=button("‹",()=>load(form.current-1)),next=button("›",()=>load(form.current+1));
     prev.id="prevPage";next.id="nextPage";
@@ -957,7 +991,12 @@
       number.value=form.current;
       if (valid && requested!==form.current) load(requested);
     };
-    number.onkeydown=e=>{if(e.key==="Enter") number.blur();};
+    number.onkeydown=e=>{
+      if (e.key==="Enter" && !e.isComposing) {
+        e.preventDefault();
+        number.onchange();
+      }
+    };
     const nav=el("div",null,"bar page-nav");
     nav.append(prev,number,el("span","of "+target.count,"muted"),next,jump,goResult,link);
     nav.hidden=target.count===1;
@@ -1037,8 +1076,7 @@
     reading.write();
   }
   Shiny.addCustomMessageHandler("source",data=>{
-    if (job?.id!==data.project || data.request!==request) return;
-    $("companion").removeAttribute("aria-busy");
+    if (!receivePage(data)) return;
     if (incoming?.claim.id===data.id) {
       showSource(data,incoming.claim,incoming.src);
     } else if (target?.id===data.id && form) {

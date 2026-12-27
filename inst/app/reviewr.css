@@ -208,6 +208,12 @@ mark{background:#f7e3a5;color:#282c20}
 .page-nav .quiet {font-size:13px;padding:6px}
 .compact-quote {display:none}
 #companion[aria-busy=true] .viewport {opacity:.6}
+#sourceProgress:not(:empty){
+  position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:calc(100% - 24px);padding:6px 14px;border-radius:9px;
+  background:var(--ink);color:white;pointer-events:none;font-size:14px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
 .recovery {margin:14px 0;background:var(--soft);padding:14px;border-radius:10px;font-size:14px}
 .recovery p,.recovery button {margin:6px 0}
 .draft-choice {border-top:1px solid var(--edge);padding-top:8px}

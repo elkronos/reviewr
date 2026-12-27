@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9022
+
+* See the requested page immediately while it opens. Rapid citation changes now skip intermediate requests. The viewer checks the quoted words before reusing highlights and keeps at most three renders within 12 MiB per session.
+* Keep keyboard focus when entering a page number, reaching the first or last page or saving a review. Text view scrolls to the marked passage. The source region includes the filename and page count.
+* Wait for text composition to finish before saving a manuscript revision.
+* Prepare separate practice projects and blank worksheets for first-time research and coding sessions. See the [moderator guide](docs/ACCEPTANCE.md).
+
 # reviewr 0.0.1.9021
 
 * Open a registered patch from its saved harnessr result. The original run stays separate from the independent checks.

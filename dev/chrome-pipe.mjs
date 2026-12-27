@@ -2,7 +2,7 @@
 // Bound them separately from ordinary commands. Never replay a test action.
 export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {
   let ticket=0,buffer="",failure;
-  const pending=new Map(),errors=[];
+  const pending=new Map(),errors=[],windows=[];
   const input=chrome.stdio[3],output=chrome.stdio[4];
   function stop(reason) {
     if(failure) return;
@@ -20,6 +20,7 @@ export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {
     buffer=parts.pop();
     for(const item of parts) {
       const v=JSON.parse(item);
+      if(v.method==="Page.windowOpen") windows.push(v.sessionId);
       if(v.method==="Runtime.exceptionThrown") {
         errors.push(v.params.exceptionDetails.exception||v.params.exceptionDetails.text);
         console.error(JSON.stringify(v.params.exceptionDetails).slice(0,600));
@@ -55,5 +56,5 @@ export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {
     console.log(product,"connected in",Math.round(performance.now()-start),"ms");
     return sessionId;
   }
-  return {call,connect,errors};
+  return {call,connect,errors,windows};
 }

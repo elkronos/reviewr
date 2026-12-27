@@ -48,18 +48,27 @@ pdf_page <- function(path, page, quote) {
        width = dim(pixels)[2], height = dim(pixels)[3], boxes = boxes)
 }
 
-# Each session holds at most three page images. Never use a cache entry until
-# source_view has checked the current file hash.
-page_cache <- function() {
+# Keep the most recently used renders within both limits. The caller checks
+# the file before every lookup. Boxes also depend on the requested wording.
+page_cache <- function(max_bytes = 12 * 1024^2, render = pdf_page) {
   recent <- list()
   function(dir, claim, page) {
-    key <- paste(basename(dir), claim$id, claim$hash, page, sep = "/")
-    if (!is.null(recent[[key]])) return(recent[[key]])
     quote <- if (page == claim$page) claim$quote else NULL
-    result <- tryCatch(pdf_page(file.path(dir, claim$file), page, quote),
+    key <- digest::digest(list(basename(dir), claim$file, claim$id, claim$hash,
+                               as.integer(page), quote), algo = "sha256")
+    if (!is.null(recent[[key]])) {
+      recent <<- recent[c(setdiff(names(recent), key), key)]
+      return(recent[[key]])
+    }
+    result <- tryCatch(render(file.path(dir, claim$file), page, quote),
                        error = function(e) NULL)
-    recent[[key]] <<- result
-    if (length(recent) > 3L) recent <<- recent[-1L]
+    if (is.null(result)) return(NULL)
+    entry <- stats::setNames(list(result), key)
+    if (utils::object.size(entry) > max_bytes) return(result)
+    keep <- c(recent, entry)
+    while (length(keep) > 3L || utils::object.size(keep) > max_bytes)
+      keep <- keep[-1L]
+    recent <<- keep
     result
   }
 }

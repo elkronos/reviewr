@@ -126,7 +126,7 @@ These tools use local templates and phrase matching. They have no access to priv
 
 - **Expand workflow** shows the state and counts for each step. On a wide screen, zoom in for more detail and scroll sideways to pan. **Fit** returns to the overview. On a narrow screen, the same steps form a vertical list. Use the arrow keys to move between steps and Enter to inspect one.
 - **Back to claim** returns from a step to the page you were checking. **Back to draft** restores the selected words, scroll position and citation focus. Escape goes back one layer when you are outside an editing control. On small screens the selected sentence stays above the source.
-- **Previous claim** and **Next claim** change the cited passage. The arrows beside the page number move within the current file. You can type a page number.
+- **Previous claim** and **Next claim** change the cited passage. The arrows beside the page number move within the current file. Type a page number and press Enter to stay in the field. When you reach the first or last page using an arrow, focus returns to the number. During a quick series of clicks, the opening message names the latest destination.
 - For a result on another page, navigate there and choose **Link as result** followed by **Save review**. Use **View result** and **Go to quote** to compare them. For example, link page 1 of Harbor.pdf to keep the eight-week observation period with the figures quoted from page 2. Each decision can have one extra result page in its source. You choose that page.
 - Wait for **Draft saved** before leaving unfinished notes. Reopen the citation and choose **Restore draft** to continue. **Save review** commits the verdict and updates the local snapshot. If another window saved first, compare the notes. **Keep my edits** lets you revise your copy before saving. **Load saved review** keeps the other window's version.
 
@@ -144,7 +144,7 @@ The current limits are **100 files, 50 MB each, 512 MB combined**, 500 pages per
 
 The worker selects at most one passage per paper by matching words from the question. It uses harnessr screening and extraction with scripted clients, checks the passage against its page, and assembles a draft of quotations. Read the context yourself. Keyword matching can miss evidence and cannot establish that a conclusion is true.
 
-The viewer renders one page at a time and keeps up to three rendered pages per session. Page numbers count from the first PDF page. A highlight requires a unique mapping to words on the page. Check **Text view** if the wording repeats or the layout prevents a reliable position. Scanned documents need a text layer. This version does not perform OCR.
+The viewer renders one page at a time. Each session keeps up to three recent renders within a 12 MiB cache. Larger pages can still open. Page numbers count from the first PDF page. A highlight requires a unique mapping to words on the page. **Text view** scrolls to the marked words and lets you read the extracted text with a screen reader. Check it if the wording repeats or the layout prevents a reliable position. Scanned documents need a text layer. This version does not perform OCR.
 
 ## Review the source library
 

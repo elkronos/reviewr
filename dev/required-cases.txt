@@ -171,3 +171,5 @@ RV170 test-repository.R 12
 RV171 test-repository.R 9
 RV172 test-repository.R 11
 RV173 test-repository.R 6
+RV174 test-acceptance.R 4
+RV175 test-acceptance.R 8

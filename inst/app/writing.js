@@ -22,7 +22,8 @@ window.reviewrWriting = options => {
   const modal=$("writeDialog"),content=$("writeBody");
   const changed=new Map();
   let nextToken=0, pending=null, timer, afterSave=null, failure=null, moving=null;
-  const unsaved=()=>!!pending || !!changed.size || !!failure;
+  let composing=null;
+  const unsaved=()=>!!pending || !!changed.size || !!failure || !!composing;
   const inEditor=()=>!!place()?.writing;
   const caret=(b=active())=>{
     const input=area(b.id);
@@ -90,7 +91,7 @@ window.reviewrWriting = options => {
   }
   function status() {
     if(!$("writingState")) return;
-    $("writingState").textContent=failure?"Save needs attention":unsaved()?"Saving…":
+    $("writingState").textContent=failure?"Save needs attention":composing?"Composing…":unsaved()?"Saving…":
       revision()?"Saved locally · v"+revision():"Tracking on";
     const prefix=el("span","Review ","wide-label");
     $("reviewChanges").replaceChildren(prefix,document.createTextNode("changes ("+doc().pending.length+")"));
@@ -112,7 +113,7 @@ window.reviewrWriting = options => {
   function ready(fn) {
     if(failure) return conflict();
     if(pending && pending.action!=="edit") return;
-    if(!changed.size && !pending) return fn();
+    if(!changed.size && !pending && !composing) return fn();
     afterSave=fn;
     flush();
   }
@@ -140,7 +141,7 @@ window.reviewrWriting = options => {
   }
   function flush() {
     clearTimeout(timer);
-    if(pending || failure) return;
+    if(pending || failure || composing) return;
     for(const [id,value] of changed) {
       const original=block(id).text;
       if(original===value) {changed.delete(id);continue;}
@@ -514,12 +515,25 @@ window.reviewrWriting = options => {
       t.setAttribute("aria-label","Paragraph "+(i+1));
       t.placeholder=i?"Continue writing…":"Start writing here. Select text and choose Cite to link evidence.";
       t.value=changed.get(b.id)??b.text;
+      // A pause in an input method can outlast the autosave delay. Only
+      // commit the chosen text, including when a previous edit finishes.
+      t.addEventListener("compositionstart",()=>{
+        composing=t;
+        clearTimeout(timer);
+        status();
+      });
+      t.addEventListener("compositionend",()=>{
+        if(composing!==t) return;
+        composing=null;
+        t.oninput();
+      });
       t.oninput=()=>{
+        if(area(b.id)!==t)return;
         changed.set(b.id,t.value);
         size(t);
         if(document.activeElement===t) caret(b);
         clearTimeout(timer);
-        if(!failure) timer=setTimeout(flush,350);
+        if(!failure && !composing) timer=setTimeout(flush,350);
         status();
       };
       // A queued select can fire after focus moves to another block. Never
@@ -591,6 +605,7 @@ window.reviewrWriting = options => {
   }
   function reset() {
     clearTimeout(timer);
+    composing=null;
     changed.clear();pending=null;failure=null;afterSave=null;moving=null;
     if(modal.open)modal.close();
   }

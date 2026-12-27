@@ -4,6 +4,7 @@ import {spawn, execFileSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync} from "node:fs";
 import {createServer} from "node:net";
 import {checkLayout} from "./check-layout.mjs";
+import {checkAcceptance} from "./check-acceptance.mjs";
 import {checkNavigation} from "./check-navigation.mjs";
 import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
@@ -20,15 +21,14 @@ await new Promise(resolve=>bind.close(resolve));
 const root=join(tmp,"projects");
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>
   ["PATH","TMPDIR","HOME","LANG","R_LIBS","USER","LOGNAME"].includes(k)));
-const server=spawn("Rscript",["--vanilla","-e",
-  'options(reviewr.assets=normalizePath("inst")); for(f in list.files("R",full.names=TRUE)) source(f);run_reviewr(Sys.getenv("QA_DIR"),as.integer(Sys.getenv("QA_PORT")),FALSE)'],
+const server=spawn("Rscript",["--vanilla","dev/browser-server.R"],
   {env:{...env,QA_DIR:root,QA_PORT:String(port)},stdio:["ignore","ignore","inherit"]});
 const chrome=spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ["--headless","--disable-sync","--disable-gpu","--disable-background-networking","--no-first-run",
    "--no-default-browser-check","--disable-extensions","--remote-debugging-pipe","--user-data-dir="+join(tmp,"browser")],
   {env,stdio:["ignore","ignore","ignore","pipe","pipe"]});
 let sessionId;
-const {call,connect,errors}=chromePipe(chrome,()=>sessionId);
+const {call,connect,errors,windows}=chromePipe(chrome,()=>sessionId);
 async function js(expression) {
   const got=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
   if(got.exceptionDetails)throw new Error(got.exceptionDetails.exception.description);
@@ -1089,6 +1089,7 @@ try{
   console.log("PASS  local provider, exact text, denial, price change, retry, timeout, shared balance, restart and revocation");
   await checkNavigation({root,js,click,until,reload});
   await checkLayout({js,click,until,call,screenshot,closeVisible});
+  await checkAcceptance({js,click,until,call,screenshot,resize,reload,root,url,windows});
   assert.deepEqual(errors,[]);
   console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");
