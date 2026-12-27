@@ -1,4 +1,4 @@
-# This script runs inside the restricted R process. It receives scalar inputs,
+# This script runs inside the restricted R process. It receives case inputs,
 # never expected values. No repository scripts, dependencies or startup files.
 run <- function() {
   inputs <- readRDS("inputs.rds")
@@ -13,15 +13,24 @@ run <- function() {
   safe <- list2env(mget(allowed,baseenv(),inherits=FALSE),parent=emptyenv())
   validate <- function(x,arg,depth=0L) {
     if (depth>64L) stop("Too deeply nested")
-    if (is.symbol(x) && identical(x,arg)) return(invisible(TRUE))
+    if (is.symbol(x) && as.character(x) %in% arg) return(invisible(TRUE))
     if (is.atomic(x) && length(x)==1L && typeof(x) %in% c("double","integer","logical")) return(invisible(TRUE))
     if (!is.call(x) || !is.symbol(x[[1]]) || !as.character(x[[1]]) %in% allowed ||
         !is.null(names(x))) stop("Unsupported expression")
     for (i in seq_along(x)[-1]) validate(x[[i]],arg,depth+1L)
   }
   functions <- list()
+  tables <- list()
   for (file in names(inputs$sources)) {
     src <- inputs$sources[[file]]
+    if (endsWith(file,".csv")) {
+      # Plain CSV lookups are text only. Never parse a field as R.
+      rows <- strsplit(strsplit(src,"\n",fixed=TRUE)[[1L]],",",fixed=TRUE)
+      tab <- do.call(rbind,rows[-1L])
+      dimnames(tab) <- list(tab[,1L],rows[[1L]])
+      tables[[file]] <- tab
+      next
+    }
     expressions <- parse(text=src,keep.source=FALSE)
     defs <- list()
     for (x in expressions) {
@@ -30,11 +39,12 @@ run <- function() {
       name <- as.character(x[[2]])
       f <- x[[3]]
       if (!is.call(f) || !identical(f[[1]],as.name("function")) ||
-          length(f[[2]])!=1L || !identical(unname(as.list(f[[2]])),unname(as.list(formals(function(x) NULL)))) ||
-          name %in% names(defs)) stop("Expected a unique one-argument function")
+          !length(f[[2]]) || length(f[[2]])>8L ||
+          !identical(unname(as.list(f[[2]])),rep(unname(as.list(formals(function(x) NULL))),length(f[[2]]))) ||
+          name %in% names(defs)) stop("Expected a unique function with positional arguments")
       arg <- names(f[[2]])
-      if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$",arg)) stop("Unsupported argument")
-      validate(f[[3]],as.name(arg))
+      if (anyDuplicated(arg) || !all(grepl("^[A-Za-z][A-Za-z0-9_.]*$",arg))) stop("Unsupported argument")
+      validate(f[[3]],arg)
       defs[[name]] <- list(expr=f[[3]],arg=arg)
     }
     required <- unique(vapply(Filter(function(r) r$file==file,inputs$cases),function(r) r$fn,""))
@@ -42,9 +52,17 @@ run <- function() {
     functions[[file]] <- defs
   }
   for (r in inputs$cases) {
+    if (endsWith(r$file,".csv")) {
+      cell <- tables[[r$file]][r$key,r$column]
+      cat(r$id,"\ttext:",cell,"\n",sep="")
+      next
+    }
     f <- functions[[r$file]][[r$fn]]
     frame <- new.env(parent=safe)
-    assign(f$arg,if (identical(r$input,"NA")) NA_real_ else r$input,envir=frame)
+    args <- if (is.list(r$input)) r$input else list(r$input)
+    if (length(args)!=length(f$arg)) stop("Case arity does not match function")
+    for (i in seq_along(args))
+      assign(f$arg[i],if (identical(args[[i]],"NA")) NA_real_ else args[[i]],envir=frame)
     value <- tryCatch({
       y <- eval(f$expr,frame)
       if (length(y)!=1L || !(is.numeric(y) || is.logical(y)) || !is.finite(y)) "error" else

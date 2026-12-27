@@ -12,26 +12,33 @@ window.reviewrPatch=options=>{
     return box;
   }
   const short=hash=>hash.slice(0,10);
-  const value=x=>x==null || x==="error"?"Unavailable":
-    typeof x==="string" && Number.isFinite(Number(x))?String(Number(x)):String(x);
+  const value=(x,t)=>x==null?"Unavailable":t.column?JSON.stringify(x):
+    x==="error"?"Unavailable":typeof x==="string" && Number.isFinite(Number(x))?String(Number(x)):String(x);
+  const target=t=>t.column?"Row "+t.key+" · "+t.column:t.fn+"("+[t.input].flat().join(", ")+")";
+  const task=id=>request("patchOpen",id);
   function patches(data) {
     show("patches","Review a patch");
     content.append(el("p","Check a saved proposal against a pinned Git revision. Only an approved patch can be downloaded. Your checkout stays untouched.","muted"));
     if(data.rows.length) {
       content.append(el("h3","Saved tasks"));
-      for(const item of data.rows) content.append(row(item.title,item.repo+" · "+labels[item.status]+" · "+
-        new Date(item.created).toLocaleString(),"task-"+item.id,()=>request("patchOpen",item.id)));
+      for(const item of data.rows) content.append(row((item.repair?"Repair · ":"")+item.title,item.repo+" · "+labels[item.status]+" · "+
+        new Date(item.created).toLocaleString(),"task-"+item.id,()=>task(item.id)));
     }
     content.append(el("h3","Practice with two changes"),
       el("p","Start with the replay’s fix for f and a second change to g. Look for a failure that the totals miss."),
       action("Open example","examplePatch",()=>request("patchExample"),data.rows.length?"":"primary"),
-      detail("Use your own repository",el("p","Register a trusted local Git revision, a patch and an independent check list with dev/prepare-code.R. Reopen this list to choose the task. See the guide in README.md.")));
+      row("Try a calculation and a CSV table","Check the daily rate and its unit. Request a repair for the failing file.","exampleTable",()=>request("patchTable")),
+      detail("Use your own repository",el("p","Register a trusted Git revision, an independent test plan and a patch or saved result.json with dev/prepare-code.R. See the user guide under Review a patch.")));
+  }
+  function focusHunk(id) {
+    const box=content.querySelector('[data-hunk="'+id+'"]');
+    if(box){box.open=true;box.querySelector("summary").focus();box.scrollIntoView({block:"center"});}
   }
   function result(r,test,data) {
     const item=el("div",null,"patch-case");
     const status=el("strong",r.outcome,"case-"+r.outcome.split(" ")[0]);
-    item.append(bar(status,el("span",test.label)),el("small",test.file+" · "+test.fn+"("+test.input+") · Expected "+value(test.expected)),
-      el("p","Base "+value(r.base)+" ("+r.before+")   →   Selected "+value(r.candidate)+" ("+r.after+")"));
+    item.append(bar(status,el("span",test.label)),el("small",test.file+" · "+target(test)+" · Expected "+value(test.expected,test)),
+      el("p","Base "+value(r.base,test)+" ("+r.before+")   →   Selected "+value(r.candidate,test)+" ("+r.after+")"));
     if(!r.expectedBase) item.append(el("p","Expected the base to "+test.base+". Check the revision and test contract.","patch-warning"));
     if(r.outcome!=="passed" && r.outcome!=="fixed") {
       const explanation=r.outcome==="new failure"?
@@ -39,11 +46,40 @@ window.reviewrPatch=options=>{
         r.outcome==="existing failure"?"Both versions missed the expected value. This required check still blocks approval.":
         "A check was missing or inconsistent. Review the case and rerun the entire selection.";
       const details=detail("Ask about this failure",el("p",explanation,"muted"));
-      for(const h of data.hunks.filter(h=>h.file===test.file && data.candidate.selected.includes(h.id)))
+      for(const h of data.hunks.filter(h=>h.file===test.file && data.candidate.selected.includes(h.id))) {
         details.append(el("pre",h.text));
+        if(!data.historical) details.append(action("View "+h.file+" · "+h.id,null,()=>focusHunk(h.id),"case-jump quiet"));
+      }
       item.append(details);
     }
     return item;
+  }
+  function repair(data) {
+    const plan=data.repair;
+    if(!plan) return;
+    const panel=el("section",null,"repair-panel");
+    content.append(panel);
+    if(data.decision.reason) panel.append(el("strong","Your request"),el("p",data.decision.reason));
+    if(plan.child) {
+      panel.append(action("Open repair","openRepair",()=>task(plan.child),"primary"));
+      return;
+    }
+    const check=(mode,proposal)=>request("patchRepair",data.id,{revision:data.revision,mode,proposal});
+    panel.append(el("p","A repair opens as a separate task. All original cases run twice in isolation."));
+    if(plan.omit) {
+      panel.append(el("p","Restore the base version of "+plan.omit.files.join(", ")+
+        ". Keep the other selected changes. This removes every edit in the listed files."));
+      panel.append(action("Check without failing files","omitFailures",()=>check("omit"),"primary"));
+    }
+    const input=Object.assign(el("textarea"),{id:"repairDiff",rows:7,spellcheck:false,placeholder:"diff --git a/… b/…"});
+    input.setAttribute("aria-label","Replacement Git patch");
+    const run=action("Check revised patch","checkRepair",()=>check("replace",input.value),"primary");
+    run.disabled=true;
+    input.oninput=()=>{run.disabled=!input.value.trim();};
+    const manual=detail("Supply a revised patch",el("p","Paste the complete Git diff against "+short(data.base)+
+      ", including its final newline. Use only the original files. This replaces the entire selection."),input,run);
+    manual.open=!plan.omit;
+    panel.append(manual);
   }
   function comparison(verdict,data) {
     const box=el("div");
@@ -65,10 +101,18 @@ window.reviewrPatch=options=>{
     banner.setAttribute("role","status");
     content.append(bar(banner,el("small",data.repository+" · "+short(data.base))),
       el("h3",data.title),el("p","Local only · No cost · No automatic edits","muted"));
+    if(state==="repair") repair(data);
+    if(data.parent) content.append(bar(el("strong","Repair"),action("Open original request","openParent",()=>task(data.parent.id),"quiet")));
+    if(data.run) {
+      const saved=data.run.summary;
+      const log=detail("Saved harnessr run · "+saved.status,el("p","The recorded outcome cannot approve this patch. The local checks below decide whether it qualifies."));
+      for(const [i,r] of saved.rounds.entries()) log.append(el("p","Attempt "+(i+1)+" · "+r.verdict+
+        (r.fails==null?"":" · Failures "+r.fails)));
+      content.append(log);
+    }
     if(data.history.length && !checking)content.append(action("Inspect checks","inspectPatch",()=>runMap.patch(data,(file,selection)=>{
       const h=data.hunks.find(h=>h.file===file && selection.includes(h.id));
-      const target=h && content.querySelector('[data-hunk="'+h.id+'"]');
-      if(target){target.open=true;target.querySelector("summary").focus();target.scrollIntoView({block:"center"});}
+      if(h) focusHunk(h.id);
     })));
     if(data.dirty || data.head!==data.base) content.append(el("p",
       "Only the pinned commit is included. "+(data.dirty?"Uncommitted work was excluded. ":"")+
@@ -85,8 +129,12 @@ window.reviewrPatch=options=>{
     for(const h of data.hunks) {
       const input=Object.assign(el("input"),{type:"checkbox",id:"patch-"+h.id,checked:c.selected.includes(h.id),
         disabled:decided || checking || (c.selected.length===1 && c.selected[0]===h.id)});
-      input.onchange=()=>change("select",{selected:data.hunks.filter(x=>
-        document.getElementById("patch-"+x.id).checked).map(x=>x.id)});
+      input.onchange=()=>{
+        const selected=data.hunks.filter(x=>document.getElementById("patch-"+x.id).checked).map(x=>x.id);
+        // Keep displaying the saved selection if the server refuses the change.
+        input.checked=c.selected.includes(h.id);
+        change("select",{selected});
+      };
       const label=el("label");
       label.append(input,el("span",h.file));
       const lines=h.text.trimEnd().split("\n");
@@ -100,19 +148,22 @@ window.reviewrPatch=options=>{
     }
     content.append(choices);
     const contract=detail("Test plan · "+data.cases.length+" required cases",
-      el("p","Two fresh runs per version. Only one-argument scalar R functions are supported. Network access is denied. Each file must have cases for every function."));
-    for(const t of data.cases) contract.append(el("strong",t.label),el("p",t.id+" · "+t.file+" · "+t.fn+"("+t.input+") should return "+t.expected+". Expected base result · "+t.base));
+      el("p","Two fresh runs per version with network access disabled. Check each R function and every changed CSV cell. Results cover these cases only."));
+    for(const t of data.cases) contract.append(el("strong",t.label),el("p",t.id+" · "+t.file+" · "+target(t)+" should return "+value(t.expected,t)+". Expected base result · "+t.base));
     const proof=detail("Exact patch and revisions",el("pre",c.patch));
     for(const [name,v] of [["Base commit",data.base],["Base tree",data.baseTree],["Selected tree",c.tree],["Patch SHA-256",c.hash],["Test manifest",data.contract],["Runner",data.engine.runner]])
       proof.append(el("small",name),el("code",v));
     proof.append(el("p",data.engine.r+" · "+data.engine.platform+" · harnessr "+data.engine.harnessr,"muted"));
+    if(data.run) proof.append(el("small","Registered result SHA-256"),el("code",data.run.result),
+      el("small","Original patch SHA-256"),el("code",data.run.patch));
+    if(data.parent) proof.append(el("small","Previous selection SHA-256"),el("code",data.parent.hash));
     content.append(contract,proof);
     if(data.history.length) {
       const log=detail("Check history ("+data.history.length+")");
       for(const item of data.history.slice().reverse()) {
         const prior=detail(labels[item.verdict.status]+" · "+new Date(item.created).toLocaleString(),
           el("small","Selected "+item.selected.join(", ")+" · Tree "+short(item.tree)),
-          comparison(item.verdict,{...data,candidate:{selected:item.selected}}));
+          comparison(item.verdict,{...data,historical:true,candidate:{selected:item.selected}}));
         log.append(prior);
       }
       content.append(log);
@@ -120,7 +171,7 @@ window.reviewrPatch=options=>{
     const actions=bar();
     actions.classList.add("patch-actions");
     if(!decided && !checking) {
-      const verify=action(run?"Run again":"Check selection","checkPatch",()=>change("check"),state==="passed"?"quiet":"primary");
+      const verify=action(run?"Run again":"Check selection","checkPatch",()=>change("check"),["blocked","passed"].includes(state)?"quiet":"primary");
       if(state==="passed") actions.append(action("Review for approval","reviewPatch",()=>{
         show("confirmPatch","Approve this patch?",()=>patch(data));
         content.append(el("p","All "+data.cases.length+" cases passed twice. Approval records your decision and enables a download. It does not edit, commit or publish any files."),
@@ -132,17 +183,17 @@ window.reviewrPatch=options=>{
         show("requestRepair","Request a repair",()=>patch(data));
         const reason=Object.assign(el("textarea"),{id:"repairReason",maxLength:240,rows:3,placeholder:"What should change?"});
         reason.setAttribute("aria-label","Repair request");
-        content.append(el("p","Save a request with this patch. No message will be sent. Register a new proposal to compare the repair."),reason,
+        content.append(el("p","Save your reason to close this review. Then check a repair separately. The request stays on this computer."),reason,
           action("Save repair request","saveRepair",()=>change("repair",{reason:reason.value}),"primary"));
         reason.focus();
-      },"quiet"),action("Decline","declinePatch",()=>{
+      },state==="blocked"?"primary":"quiet"),action("Decline","declinePatch",()=>{
         show("declinePatch","Decline this patch?",()=>patch(data));
         content.append(el("p","This ends the review. The proposal and check history stay available."),
           bar(action("Confirm decline","confirmDecline",()=>change("decline"),"primary"),action("Back","cancelDecline",()=>patch(data))));
       },"quiet"));
     } else if(decided) {
       content.append(el("p","Your decision · "+new Date(data.decision.created).toLocaleString()));
-      if(data.decision.reason) content.append(el("p",data.decision.reason));
+      if(data.decision.reason && !data.repair) content.append(el("p",data.decision.reason));
       if(state==="approved") actions.append(action("Download patch","downloadPatch",()=>document.getElementById("patchDownload").click(),"primary"));
     }
     content.append(actions);

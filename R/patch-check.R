@@ -2,7 +2,7 @@
 # success or equal totals as evidence that a particular case passed.
 patch_engine <- function() {
   binary <- file.path(R.home(),"bin","exec","R")
-  list(schema=1L,runner=file_hash(assets("worker","check-functions.R")),
+  list(schema=2L,runner=file_hash(assets("worker","check-functions.R")),
        supervisor=file_hash(assets("worker","check-patch.R")),
        binary=if (file.exists(binary)) file_hash(binary) else "unavailable",
        platform=R.version$platform,os=unname(Sys.info()[["release"]]),r=R.version.string,
@@ -10,7 +10,7 @@ patch_engine <- function() {
        jsonlite=as.character(utils::packageVersion("jsonlite")),
        processx=as.character(utils::packageVersion("processx")),
        profile=patch_hash(paste(deparse(body(harnessr::ag_seatbelt_profile)),collapse="\n")),
-       isolation="Restricted macOS process, scalar R only",options="vanilla, UTC, no default packages",
+       isolation="Restricted macOS process, numeric R functions and CSV cells",options="vanilla, UTC, no default packages",
        repeats=2L,timeout=5L,randomness="none")
 }
 
@@ -23,16 +23,22 @@ patch_request <- function(pin,state) {
   list(previous=patch_hash(as_json(prior)),id=state$id,revision=state$revision,pin=state$pin,baseCommit=pin$base,baseTree=pin$tree,
        contract=pin$contract,patch=cnd$hash,tree=cnd$tree,selected=cnd$selected,
        engine=patch_engine(),base=pin$sources,candidate=cnd$sources,
-       inputs=lapply(pin$manifest$cases,function(r) r[c("id","file","fn","input")]))
+       inputs=lapply(pin$manifest$cases,function(r) r[c("id","file",
+         if (endsWith(r$file,".csv")) c("key","column") else c("fn","input"))]))
 }
 
 patch_compare <- function(cases,result) {
   unavailable <- function(reason) list(status="incomplete",message=reason,rows=list())
+  if (!is.list(result) || anyDuplicated(names(result)) ||
+      !all(names(result) %in% c("request","passes","error")))
+    return(unavailable("Unexpected check report."))
   if (!is.null(result[["error"]])) return(unavailable(result[["error"]]))
-  if (!is.list(cases) || !length(cases) || length(result[["passes"]])!=2L)
+  if (!is.list(cases) || !length(cases) || !is.list(result[["passes"]]) ||
+      !is.null(names(result[["passes"]])) || length(result[["passes"]])!=2L)
     return(unavailable("Required cases or repeats are missing."))
   ids <- vapply(cases,function(r) r$id,"")
   lookup <- function(pass,side) {
+    if (!is.list(pass) || !identical(sort(names(pass)),c("base","candidate"))) return(NULL)
     rows <- pass[[side]]
     if (!is.list(rows) || length(rows)!=length(ids) || anyDuplicated(ids)) return(NULL)
     keys <- vapply(rows,function(r) if (is.list(r) && is.character(r[["id"]]) &&
@@ -45,19 +51,28 @@ patch_compare <- function(cases,result) {
     return(unavailable("Missing, duplicate or unexpected case IDs."))
   verdict <- function(row,expected) {
     value <- row[["value"]]
+    if (!identical(sort(names(row)),c("id","value"))) return("unavailable")
+    if (is.character(expected)) {
+      if (!is.list(value) || !identical(names(value),"text") ||
+          !is.character(value$text) || length(value$text)!=1L || is.na(value$text))
+        return("unavailable")
+      return(if (identical(value$text,expected)) "pass" else "fail")
+    }
     if (is.list(value) && identical(names(value),"number")) {
       raw <- value[["number"]]
       if (!is.character(raw) || length(raw)!=1L || !isTRUE(grepl(
           "^-?[0-9]+([.][0-9]+)?(e[+-]?[0-9]+)?$",raw))) return("unavailable")
       value <- as.numeric(raw)
     }
-    if (!identical(sort(names(row)),c("id","value")) || length(value)!=1L ||
+    if (length(value)!=1L ||
         !(is.numeric(value) || is.logical(value)) || !is.finite(value)) return("unavailable")
     if (is.logical(value)==is.logical(expected) && value==expected) "pass" else "fail"
   }
   display <- function(row) {
     value <- row[["value"]]
-    if (is.list(value)) value[["number"]] else value
+    if (is.list(value)) {
+      if (identical(names(value),"text")) value$text else value[["number"]]
+    } else if (!identical(value,"error")) value
   }
   rows <- lapply(seq_along(cases),function(i) {
     r <- cases[[i]]

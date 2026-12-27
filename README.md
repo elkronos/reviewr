@@ -1,6 +1,6 @@
 # reviewr
 
-**reviewr is a local app for checking research evidence, writing literature reviews and reviewing R code.** It runs in your browser using R and Shiny.
+**reviewr is a local app for checking research evidence, writing literature reviews and reviewing changes to R code and CSV tables.** It runs in your browser using R and Shiny.
 
 As a researcher, you can open a citation beside your draft, check the highlighted passage and record whether it supports your claim. As an R developer, you can inspect a workflow step or compare test results before accepting a code change.
 
@@ -12,7 +12,7 @@ As a researcher, you can open a citation beside your draft, check the highlighte
 
 **reviewr** uses harnessr and adds a browser interface for checking results and recording decisions. You can start a literature review without writing R code. The app calls harnessr to screen excerpts and extract findings. Your notes, source corrections and manuscript revisions stay in the reviewr project.
 
-For code review, you can open a harnessr `result.json` without starting a new run. You can also [test a proposed R patch](docs/GUIDE.md#review-a-patch) in a separate workspace.
+For code review, you can open a harnessr `result.json` without starting a new run. Link the result to a registered patch, [compare the failed cases](docs/GUIDE.md#review-a-patch) and check a repair in a separate workspace.
 
 ## What you can do
 
@@ -21,7 +21,7 @@ For code review, you can open a harnessr `result.json` without starting a new ru
 | [Check a claim](https://elkronos.github.io/reviewr/#evidence) | In **Papers**, check [claims and findings](docs/GUIDE.md#review-claims-and-findings) against the cited pages and save separate verdicts and notes. |
 | [Review an edit](https://elkronos.github.io/reviewr/#edits) | Switch to [Write](docs/GUIDE.md#write-from-the-evidence) to cite a passage, accept or reject edits and export a Markdown manuscript. |
 | [Inspect a run](https://elkronos.github.io/reviewr/#workflow) | Select a step on the [run map](docs/GUIDE.md#inspect-a-run) to see inputs, outputs, timings and events. Revise a screening threshold, rerun the affected steps and compare results. |
-| [Review code](https://elkronos.github.io/reviewr/#code) | [Replay a repair](docs/GUIDE.md#coding-replay) or compare test results before and after a proposed R change. Approve and download a checked patch. Your repository stays untouched. |
+| [Review code](https://elkronos.github.io/reviewr/#code) | [Replay a repair](docs/GUIDE.md#coding-replay) or compare test results before and after a proposed R or CSV change. Approve and download a checked patch. Your repository stays untouched. |
 | [Edit metadata](https://elkronos.github.io/reviewr/#metadata) | In the [source library](docs/GUIDE.md#review-the-source-library), correct a title, author, year, edition or DOI. Group duplicates and preview which citations a correction affects. |
 
 **This single-user development build works offline after installation.** For your own papers, reviewr matches words from your question and selects at most one passage per paper for the initial draft. Screening and writing suggestions use local rules and scripted responses. Live model chat is planned.
@@ -38,7 +38,7 @@ The browser demo resets on reload. The local app saves your work between session
 
 ## Run reviewr
 
-You need R 4.1 or later, Git and the `sqlite3` command-line shell. We tested the local app on macOS with R 4.6.1. The optional patch checker requires macOS with `sandbox-exec` and supports a [limited set of R functions](docs/GUIDE.md#register-a-local-proposal).
+You need R 4.1 or later, Git and the `sqlite3` command-line shell. We tested the local app on macOS with R 4.6.1. The optional patch checker requires macOS with `sandbox-exec` and supports [numeric R functions and simple CSV tables](docs/GUIDE.md#supported-checks).
 
 **1. Clone reviewr in a terminal.**
 

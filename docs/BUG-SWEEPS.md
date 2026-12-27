@@ -306,3 +306,19 @@ The first pass showed a duplicate number warning on a phone, offered a quotation
 | Edited proposal data bypasses review. | RV164 and RV165 compare the starting revision, original queued change and a fresh check. Change a saved field in the original row. Verify that a separate paragraph survives acceptance and an overlapping edit needs a new decision. |
 
 The fixtures exercise local numeric checks. No trial of generated prose or assessment of scientific support took place.
+
+## 26 December 2026 · Gate 15 · Offline repository workflows
+
+The pinned baseline was `88a66ee` with 165 cases and 1,539 assertions on both harnessr 0.9.0 and 0.9.0.9000. The [eight new cases](../tests/testthat/test-repository.R) add 88 assertions. The full manifest requires 173 cases and 1,627 assertions per version. Preserve the tested commit, file hashes before and after, per-case comparison, screenshots and both package reports in the local check records.
+
+Revisited the gate 8 and 10 sweeps, including RV61 to RV69, RV86 and RV91. The harnessr register entries on stale inputs (E19, E32 and E54), retry scope (E71 and E75), precision and evidence (E86 to E91) informed the checks. Registration uses the public saved run files. No package changes or live calls were needed.
+
+| Scenario | Regression protection |
+|---|---|
+| A failed report with passing numbers or duplicated sections could pass. A late result could authorize approval. A removed receipt still appeared in the review. | RV166 and RV167 produced eight failing assertions before the fix. Reject ambiguous reports, enforce the completion deadline, withhold stale comparisons and require a fresh run. |
+| A stop saved just before an interruption could be ignored when a result was already on disk. | RV173 failed three assertions before repair. Reopen with the stop marker present, retain an incomplete attempt and start a separate retry. |
+| A repair could omit tests for the restored files, borrow a verdict or lose a previous request. | RV168 and RV169 exercise the mixed example and a replacement patch. Preserve the base and manifest, block a stale or duplicate request, require every case on both versions twice, and approve the new bytes separately. |
+| A table could turn a code into a number or change an untested cell. Function inputs can lose precision or disagree with the argument list. | RV170 and RV171 check text identity, keys, columns, coverage, arity and transport precision. Unsupported inputs block qualification. |
+| A recorded pass might be mistaken for an independent check. | RV172 checks limited summaries, missing or mismatched records and matching by result bytes. The [scripted replay](../dev/record-replay.R) registers a real local result and runs the checks. The [browser exercise](../dev/check-repository.mjs) follows the result to its task, a failure to its hunk and a repair back to the request. |
+
+The [runner limits](GUIDE.md#supported-checks) apply. Tests use disposable Git repositories. The task records what the registrar received. The original run files must come from a trusted source. These checks do not establish full repository coverage or evaluate live coding assistance.

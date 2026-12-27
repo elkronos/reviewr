@@ -5,6 +5,7 @@ import {mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync} from "nod
 import {createServer} from "node:net";
 import {checkLayout} from "./check-layout.mjs";
 import {checkNavigation} from "./check-navigation.mjs";
+import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
 import {chromePipe} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
@@ -820,6 +821,9 @@ try{
   assert.equal(await js('fetch(document.querySelector("#patchDownload").href).then(r=>r.text())'),delivered);
   await click("#toolsDone");
   console.log("PASS  isolated comparison, equal totals, stale approval, partial selection and exact patch after reopen");
+  await click("#tools");await click("#coding");await until('document.querySelector("#readResult")');
+  await checkRegistered({js,click,until,upload,root,tmp,env,screenshot});
+  await checkRepository({js,click,until,resize,screenshot});
   // Gate 9. Revision previews cannot start work or transfer human decisions.
   await click("#workflowRuns");await click("#reviseRun");
   await typeIn("#runMinimum","999");await choose("runScreen","continue");

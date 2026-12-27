@@ -78,7 +78,7 @@ window.reviewrTools = options => {
         row("Run history","Inspect completed, stopped and interrupted attempts.","attempts",()=>request("attempts")));
     }
     group("Code");
-    content.append(row("Review a patch","Compare a proposed R change with its base and check each test.","patches",()=>request("patches")),
+    content.append(row("Review a patch","Check a proposed R or CSV change against its base.","patches",()=>request("patches")),
       row("Coding replay","Explore a worked repair or open a saved result.","coding",()=>request("coding")));
     group("Project");
     content.append(row("Backups","Save a local copy or restore a previous review.","backups",()=>request("backups")));
@@ -236,7 +236,14 @@ window.reviewrTools = options => {
       const patch=el("details");
       patch.append(el("summary","Inspect returned patch"),el("pre",data.patch));
       content.append(patch,action("Try the independent checks","fromReplay",()=>request("patches")));
-    } else content.append(action("Return to example","showExample",()=>request("coding")));
+    } else {
+      if(data.tasks?.length) {
+        content.append(el("h3","Registered patches for this result"));
+        for(const t of data.tasks) content.append(row(t.title,t.repo+" · Open independent checks",
+          "registered-"+t.id,()=>request("patchOpen",t.id)));
+      } else content.append(el("p","To check its patch, register this result with the local checkout and test plan using dev/prepare-code.R.","muted"));
+      content.append(action("Return to example","showExample",()=>request("coding")));
+    }
     content.append(el("p","These are the runner’s recorded outcomes. Reviewing them does not execute commands or certify the change.","hint"));
   }
   function archives(data) {

@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9021
+
+* Open a registered patch from its saved harnessr result. The original run stays separate from the independent checks.
+* Test numeric R functions with up to eight arguments and plain CSV lookup tables. Try the daily visits example to see how a correct calculation can have the wrong unit.
+* Follow a failed case to the change. Request a repair, then restore the files that introduced failures or supply a revised diff. Each repair gets a separate review with the full original test plan.
+* Withhold conflicting reports and missing receipts. Respect saved stops after an interruption and refuse results written after the deadline.
+
 # reviewr 0.0.1.9020
 
 * In **Write**, use **Check & export** to compare a disputed number with an exact quotation. Review the proposed change now or reopen it later. Accepting keeps the page link and leaves your evidence verdict alone.

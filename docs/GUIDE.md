@@ -22,7 +22,7 @@ Select **New review** to see the start screen. On a phone, use **+ New**. You ca
 | --- | --- |
 | **Papers** | Ask a question and add sources, or try the bundled review. Switch between **Evidence** and **Write** after the run finishes. |
 | **Metadata** | Choose a completed review to open its [source library](#review-the-source-library). Correct a title, author, year, edition or DOI. Group duplicate records and undo a change. |
-| **Code** | Open a recorded [coding result](#coding-replay) or [check a proposed R change](#review-a-patch). Approval records a decision. Applying the patch is a separate task outside reviewr. |
+| **Code** | Open a recorded [coding result](#coding-replay) or [check a proposed R or CSV change](#review-a-patch). Approval records a decision. Applying the patch is a separate task outside reviewr. |
 | **Workflows** | Choose a completed review and [inspect its run](#inspect-a-run). Select a step for inputs, outputs and recorded measurements. |
 
 If no reviews have finished, choose **Start a paper review** and **Try a sample review**, then **Start review**. For a paused or interrupted run, choose **Recent reviews**.
@@ -198,31 +198,51 @@ For the earlier project format and the upgrade from 0.0.1.9002, the app creates 
 
 ### Coding replay
 
-**Coding replay** shows two test attempts from a recorded offline harnessr example. Select the failed attempt, compare it with the successful repair and inspect the returned patch. **Open result.json** can also read an existing harnessr coding result under 5 MB. The viewer displays only known status labels, application state and recorded counts. Missing counts stay unknown. The uploaded result is temporary. The viewer never runs commands, applies a patch or submits a model request.
+**Coding replay** shows two recorded attempts from a local harnessr example. Switch between them to see what failed and what changed. **Open result.json** reads a saved coding result under 5 MB. The viewer shows known status labels, application state and counts. Missing counts stay unknown. Opening the file never runs a command or approves a patch.
+
+If you [registered the run](#register-a-local-proposal), select its task under **Registered patches for this result**. The result file must match the registered bytes. An upload by itself stays temporary. The saved task contains the limited summary and the registered changes. Prompts, model replies, raw logs and private attempt details stay out of the summary.
 
 ## Review a patch
 
-Open **Project tools → Review a patch → Open example**. The example adds a deliberate regression to the patch returned by the recorded harnessr repair. The repository is disposable. No project code runs when you open the screen.
+Choose **Code → Review a patch** on the start screen or **Project tools → Review a patch** in a review. Both examples use disposable repositories.
 
-1. Inspect **Test plan** and the selected changes. Choose **Check selection**. Each version fails one test. The first change fixes `f(1)` but the second makes `g(4)` return 5 instead of 3. Expand **Ask about this failure** to see the affected code.
-2. Clear the box for `R/b.R`. The prior comparison moves to **Check history**. Check the new selection. Close and reopen the task at any point. A retry creates a separate attempt.
-3. Choose **Review for approval**. Compare the final patch and its digest. **Approve patch** saves a decision. **Download patch** delivers the checked bytes. Nothing is applied, committed or pushed. **Decline** ends the review without requiring a run. **Request repair** saves a private request for a new proposal. It sends no message.
+1. Choose **Try a calculation and a CSV table**. Open **Test plan**. The first case checks that 450 visits over two days gives 225 visits per day. Another checks the unit.
+2. Choose **Check selection**. The calculation now passes. The table says “visitors” where the original said “visits”. Each version has one failure, but the failed cases differ. Expand **Ask about this failure** and choose **View data/units.csv** to inspect the change. **Inspect checks** opens the attempt map.
+3. Choose **Request repair**, enter “Keep the original unit” and save. This closes the original review. The note stays local. **Check without failing files** keeps the calculation and restores the whole CSV file to the pinned base. Inspect the file list first. Other edits in those files will also be removed.
+4. The repair opens in a separate task. All three cases run again. **Open original request** and **Open repair** move between the two records. You can close the app during a check and reopen the task. If the check stopped, choose **Run again** to start a fresh attempt.
+5. **Review for approval** shows the exact proposed patch and its digest. **Approve patch** records your decision. **Download patch** delivers the checked bytes. The app leaves your checkout, index and branches alone. **Decline** ends the review.
+
+For a partial selection, choose **Open example**. Check both files, clear the box for `R/b.R` and run the checks again. **Check history** retains earlier comparisons. Changing the selection invalidates its checks, even if you change it back.
+
+For a different fix, save a repair request and expand **Supply a revised patch**. Paste a complete unified Git diff against the original commit, including the final newline. Choose **Check revised patch**. A request can have one linked repair. Further repairs start from that new task. To change the test plan or add files, register a separate proposal.
 
 ### Register a local proposal
 
-A contributor selects a trusted local checkout and independently reviews a JSON case manifest kept outside that checkout. Use an ordinary Git diff against a committed base. Run the following from reviewr, replacing the paths. Registration reads Git metadata and the changed sources. It excludes uncommitted work from the base and records whether any was present.
+A contributor chooses a trusted Git checkout and reviews a case manifest kept outside it. Run one of these commands from the reviewr checkout. Replace the example paths and commit. Use the original base commit when the branch has moved.
 
 ```sh
 Rscript --vanilla dev/prepare-code.R /path/to/repository HEAD /path/to/checks.json /path/to/proposal.patch
+Rscript --vanilla dev/prepare-code.R /path/to/repository COMMIT /path/to/checks.json /path/to/run/result.json
 ```
 
-Reopen **Review a patch** and select the task. See [the example contract](../inst/fixtures/checks.json). Provide a title and a unique case ID, label, file, function, scalar input, expected output and expected base outcome (`pass` or `fail`) for each required case. Cover every function in every changed file. Use this only when those cases are an adequate test contract. Keep trusted local copies of the original files. Register repairs as new tasks.
+The second command needs the original `run.json` and `patch.diff` beside `result.json`. Use a completed, unapplied patch from a passed, failed or submitted run. The registrar compares the run ID, commit and patch line count and records the file hashes. Keep the original files together. These checks cannot prove that a different patch of the same length was never substituted before registration. Review the actual diff.
 
-**Supported scope.** This offline runner requires Git, macOS with `sandbox-exec` and a standard R installation. It handles UTF-8, LF-terminated modifications to existing, non-executable `R/name.R` files. Each file defines self-contained, single-argument scalar functions using `name <- function(x) ...`. The runner permits arithmetic, comparisons, simple branching and selected base math operations. Cases use numbers or logical values. The input string `"NA"` requests a missing number. Use finite scalar expected outputs. Numeric comparisons are exact. Registration refuses case values that would lose precision when saved. Review the [language and operation list](../inst/worker/check-functions.R). Use at most 100 cases and 100 hunks, 256 KiB per original source, 512 KiB each for the patch and manifest.
+Registration reads the committed sources and records whether the checkout had local work. Uncommitted changes stay out of the comparison. Open **Review a patch** and choose the task. A task stays pinned when a branch moves. Check the target commit again before using a download elsewhere.
 
-**What passes mean.** A separate supervisor supplies only inputs to the restricted process. It runs each version twice in a new workspace with no network, a restricted expression environment, a five-second limit and no repository startup files. The parent compares case IDs, results, expected base failures and repeats. Changed selections require fresh checks. Missing, unsupported or unstable results block approval. A pass covers the declared cases only. The app replays the selected changes at their original lines and checks the final Git tree. A different runner, missing history or changed result blocks delivery. Package builds, arbitrary repository commands, hidden grading, automatic repair and branch creation are outside this runner.
+### Supported checks
 
-**Local storage.** `Code reviews/<task ID>` in the projects folder holds the base commit, tracked path list and object IDs, affected source text, test contract, changes and per-attempt records. Keep it private. This folder is separate from individual literature backups. A registered task stays pinned even if the original branch moves. Check the target commit before using the downloaded file elsewhere.
+The checker requires Git, macOS with `sandbox-exec` and a standard R installation. Supply a title and a list of required cases. Each case needs a unique ID, label, file, expected value and expected base outcome (`pass` or `fail`). See the [single-argument example](../inst/fixtures/checks.json) and the [mixed example](../inst/fixtures/rates.json).
+
+| File | Case | Scope |
+|---|---|---|
+| `R/name.R` or `scripts/name.R` | Specify `fn` and `input`. Use a scalar or an array of one to eight positional values. | Self-contained functions with no default arguments. Use numbers, booleans or the string `"NA"` for a missing number. Expect a finite scalar number or boolean. Cover every function. |
+| `data/name.csv` | Specify `key`, `column` and a text value for `expected`. | The first column must be `id` with unique keys. Keep headers, keys and row order unchanged. Use unquoted, nonempty cells without surrounding spaces, embedded commas or control characters. Values compare exactly, including leading zeros. Cover every changed cell. |
+
+The R runner permits arithmetic, comparisons, simple branching and [selected base operations](../inst/worker/check-functions.R). Numeric comparisons are exact. Registration refuses case values that lose precision when saved. Use existing non-executable UTF-8 files with LF endings. Limits are 100 cases, 100 hunks, 256 KiB per source, 512 KiB each for the manifest and patch, and 240 characters per CSV cell.
+
+**What passes mean.** A supervisor runs each version twice in fresh restricted processes, with network access disabled, a five-second limit per process and no repository startup files. Expected values stay outside the worker. Missing cases, unexpected base outcomes, incomplete receipts, unstable results and new or existing failures block approval. Check results cover the declared cases only. Package builds, arbitrary project commands, generated code repairs and automatic application are outside this runner.
+
+**Local storage.** `Code reviews/<task ID>` in the projects folder holds the pinned revision, tracked paths and object IDs, affected source text, case manifest, proposals, checks and decisions. Keep it private. Literature review backups exclude this folder. A change to a runner or receipt can invalidate old evidence. Rerun the checks on an open task or register the proposal again after a final decision.
 
 ## Review records and local agents
 
@@ -255,7 +275,7 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
-The [delivery sequence](PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 12 and the local writing tools in gate 14. Gate 13 remains blocked by package prerequisites and separate owner approval. External dispatch stays disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+The [delivery sequence](PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 12 and the offline writing and repository workflows in gates 14 and 15. Gate 13 remains blocked by package prerequisites and separate owner approval. External dispatch stays disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
 
 [Every milestone ends with a bug sweep](PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](../dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 
@@ -266,6 +286,6 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 | Evidence | Separate claim and finding decisions, filters, history, metadata corrections and exports | Larger study libraries and further performance testing |
 | Navigation | Source and result jumps, saved reading position and keyboard return | Cross-device history and multi-source citations |
 | Workflow | Linked revisions, templates, comparisons, selective reruns, stop, resume and restore | Branching diagrams and broader recovery drills |
-| Writing and coding | Autosaved blocks, selected excerpts, cited drafts, tracked suggestions, Markdown, coding replay and scoped R patch checks | Live conversation with consent and broader execution environments |
+| Writing and coding | Autosaved blocks, selected excerpts, cited drafts, tracked suggestions, Markdown, coding replay and R and CSV patch checks with linked repairs | Live conversation with consent and broader execution environments |
 
 This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, licensing and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

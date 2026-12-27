@@ -16,5 +16,11 @@
 .patch-case strong{text-transform:capitalize}
 .patch-case{padding:12px 0;border-top:1px solid var(--edge)}
 .patch-case p{margin:4px 0;font-size:14px}
+.patch-case,.patch-detail{overflow-wrap:anywhere}
+.repair-panel{padding:14px 16px;border:1px solid var(--edge);border-radius:12px;margin:12px 0;background:var(--back)}
+.repair-panel p{margin:4px 0 12px}
+#toolsContent .repair-panel .patch-detail{margin-bottom:0}
+#utility:has(.patch-actions:not(:empty)){scroll-padding-bottom:80px}
+#repairDiff{width:100%;margin-bottom:10px;font:14px/1.5 ui-monospace,monospace}
 .patch-actions:not(:empty){position:sticky;bottom:0;background:var(--paper);padding:12px 0;border-top:1px solid var(--edge)}
 @media(max-width:520px){.patch-actions:not(:empty){position:static}.patch-choices{padding:8px}}

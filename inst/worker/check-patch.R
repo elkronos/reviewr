@@ -35,7 +35,8 @@ execute <- function(side) {
     x <- strsplit(line,"\t",fixed=TRUE)[[1L]]
     if (length(x)!=2L) stop("output")
     # Preserve all 17 significant digits. The JSON writer rounds doubles.
-    value <- switch(x[2], "true"=TRUE, "false"=FALSE,"error"="error",list(number=x[2]))
+    value <- if (startsWith(x[2],"text:")) list(text=substring(x[2],6L)) else
+      switch(x[2], "true"=TRUE, "false"=FALSE,"error"="error",list(number=x[2]))
     list(id=x[1],value=value)
   })
 }
@@ -48,7 +49,7 @@ work <- function() {
   list(passes=passes)
 }
 out <- tryCatch(work(),error=function(e) list(error=switch(conditionMessage(e),
-  unsupported="Use only supported scalar functions. Every function in each changed source needs a case.",
+  unsupported="Use supported functions and matching arguments. Every function in each R file needs a case.",
   platform="The restricted macOS runner is unavailable.",
   cancel="Checks stopped.",changed="The input changed before the check.",
   "The isolated runner could not finish. Check the environment and retry.")))

@@ -28,6 +28,11 @@ patch_label <- function(x) {
   x
 }
 
+patch_file <- function(file) {
+  grepl("^(R|scripts)/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]R$",file) ||
+    grepl("^data/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]csv$",file)
+}
+
 patch_contract <- function(manifest) {
   patch_label(manifest$title)
   cases <- manifest[["cases"]]
@@ -35,17 +40,27 @@ patch_contract <- function(manifest) {
     stop("Supply an independent test manifest with 1 to 100 required cases.")
   scalar <- function(x) (is.logical(x) || is.numeric(x)) && length(x)==1L && is.finite(x)
   ids <- vapply(cases,function(r) {
-    for (k in c("id","file","fn","label","base")) patch_label(r[[k]])
-    if (!grepl("^[A-Za-z0-9_.-]+$",r$id) || !grepl("^[A-Za-z][A-Za-z0-9_.]*$",r$fn) ||
-        !grepl("^R/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]R$",r$file) ||
-        !r$base %in% c("pass","fail") || !scalar(r[["expected"]]) ||
-        !(scalar(r[["input"]]) || identical(r[["input"]],"NA")) ||
-        !identical(sort(names(r)),sort(c("id","label","file","fn","input","expected","base"))))
-      stop("Check case IDs, R source names, scalar values and expected base outcomes.")
-    for (key in c("input","expected")) {
-      value <- r[[key]]
-      if (is.numeric(value) && !isTRUE(value==jsonlite::fromJSON(as_json(value))))
-        stop("This case would lose precision in the saved manifest. Use an exact numeric value.")
+    for (k in c("id","file","label","base")) patch_label(r[[k]])
+    table <- endsWith(r$file,".csv")
+    keys <- c("id","label","file","expected","base",if (table) c("key","column") else c("fn","input"))
+    if (!identical(sort(names(r)),sort(keys)) || !grepl("^[A-Za-z0-9_.-]+$",r$id) ||
+        !patch_file(r$file) || !r$base %in% c("pass","fail"))
+      stop("Check case IDs, files, inputs and expected base outcomes.")
+    if (table) {
+      for (k in c("key","column","expected")) patch_label(r[[k]])
+      if (r$column=="id" || any(grepl('[,"]',c(r$key,r$column,r$expected))))
+        stop("Use plain text for CSV cases and a column other than id.")
+    } else {
+      patch_label(r$fn)
+      args <- if (is.list(r$input)) r$input else list(r$input)
+      if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$",r$fn) || !scalar(r$expected) ||
+          !is.null(names(args)) || !length(args) || length(args)>8L ||
+          !all(vapply(args,function(x) scalar(x) || identical(x,"NA"),logical(1))))
+        stop("Use one to eight positional scalar inputs and a scalar expected value.")
+      for (value in c(args,list(r$expected))) {
+        if (is.numeric(value) && !isTRUE(value==jsonlite::fromJSON(as_json(value))))
+          stop("This case would lose precision in the saved manifest. Use an exact numeric value.")
+      }
     }
     r$id
   },"")
@@ -54,15 +69,15 @@ patch_contract <- function(manifest) {
   invisible(TRUE)
 }
 
-# Only conventional modifications of existing R sources. Each selected chunk
+# Only conventional modifications of supported sources. Each selected chunk
 # is applied to the original index. Git regenerates offsets and blob IDs.
 patch_split <- function(text) {
   if (!is.character(text) || length(text)!=1L || !nzchar(text) || !endsWith(text,"\n") ||
-      nchar(text,type="bytes")>512*1024 || grepl("\r",text))
+      !validUTF8(text) || nchar(text,type="bytes")>512*1024 || grepl("\r",text))
     stop("Use a UTF-8 unified Git patch under 512 KiB with LF line endings.")
   lines <- strsplit(text,"\n",fixed=TRUE)[[1]]
   starts <- which(startsWith(lines,"diff --git "))
-  check <- function(ok) if(!isTRUE(ok)) stop("Only ordinary Git text changes to existing R/*.R files are supported.")
+  check <- function(ok) if(!isTRUE(ok)) stop("Use ordinary Git text changes to existing R/*.R, scripts/*.R or data/*.csv files.")
   check(length(starts)>0L && starts[1]==1L)
   chunks <- list()
   files <- character()
@@ -70,7 +85,7 @@ patch_split <- function(text) {
     end <- c(starts,length(lines)+1L)[i+1L]-1L
     part <- lines[starts[i]:end]
     file <- sub("^diff --git a/([^ ]+) b/.*$","\\1",part[1])
-    check(grepl("^R/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]R$",file) &&
+    check(patch_file(file) &&
           identical(part[1],paste0("diff --git a/",file," b/",file)) && !file %in% files)
     files <- c(files,file)
     blobs <- NULL
@@ -153,6 +168,8 @@ patch_index <- function(pin,selected) {
     pieces <- Filter(function(h) h$file==file,chosen)
     complete <- length(pieces)==sum(vapply(hunks,function(h) h$file==file,logical(1)))
     next_text <- patch_lines(source[[file]],pieces,complete)
+    if (nchar(next_text,type="bytes")>256*1024) stop("Keep each source under 256 KiB.")
+    if (endsWith(file,".csv")) patch_table_cases(file,source[[file]],next_text,pin$manifest$cases)
     blobs <- pieces[[1]]$blobs
     oid <- trimws(git(c("hash-object","-w","--stdin"),next_text))
     if (length(blobs)) {
@@ -176,7 +193,7 @@ patch_index <- function(pin,selected) {
   list(selected=as.list(selected),tree=expected,patch=final,hash=patch_hash(final),sources=source)
 }
 
-register_patch <- function(root,repo,ref,manifest,patch,example=FALSE) {
+register_patch <- function(root,repo,ref,manifest,patch,example=FALSE,run=NULL) {
   patch_contract(manifest)
   chunks <- patch_split(patch)
   cases <- manifest$cases
@@ -186,12 +203,14 @@ register_patch <- function(root,repo,ref,manifest,patch,example=FALSE) {
   git <- function(...) patch_git(repo,...)
   revision <- function(ref) trimws(git(c("rev-parse","--verify","--end-of-options",ref)))
   base <- revision(paste0(ref,"^{commit}"))
+  if (!is.null(run) && (!identical(base,run$base) || !identical(run$patch,patch_hash(patch))))
+    stop("The saved run and patch must match this exact base commit.")
   tree <- revision(paste0(base,"^{tree}"))
   index <- git(c("ls-tree","-r",base))
   sources <- lapply(files,function(file) {
     value <- git(c("cat-file","blob",paste0(base,":",file)))
     if (nchar(value,type="bytes")>256*1024 || !endsWith(value,"\n") || grepl("\r",value))
-      stop("Use LF-terminated R source files under 256 KiB.")
+      stop("Use LF-terminated source files under 256 KiB.")
     value
   })
   names(sources) <- files
@@ -201,7 +220,13 @@ register_patch <- function(root,repo,ref,manifest,patch,example=FALSE) {
               created=stamp(),base=base,tree=tree,index=index,dirty=dirty,head=revision("HEAD"),
               manifest=manifest,contract=patch_hash(as_json(manifest)),input=patch_hash(patch),
               sources=sources,hunks=chunks)
-  candidate <- patch_index(pin,vapply(chunks,function(h) h$id,""))
+  if (!is.null(run)) pin$run <- run
+  patch_register_pin(root,pin)
+}
+
+patch_register_pin <- function(root,pin,candidate=NULL) {
+  id <- pin$id
+  if (is.null(candidate)) candidate <- patch_index(pin,vapply(pin$hunks,function(h) h$id,""))
   home <- private_dir(patch_dir(root))
   dir <- private_dir(tempfile(".new-",home))
   on.exit(unlink(dir,recursive=TRUE))

@@ -30,7 +30,7 @@ map_patch_check <- function(dir,p,s,i) {
   path <- job_path(dir,item$id)
   request <- file.path(path,"request.json")
   result <- file.path(path,"result.json")
-  if (!file.exists(request) || !file.exists(result) ||
+  if (file.exists(file.path(path,"cancel")) || !file.exists(request) || !file.exists(result) ||
       !identical(file_hash(request),item$key) || !identical(file_hash(result),item$result)) return(NULL)
   req <- read_json(request)
   output <- read_json(result)
@@ -57,7 +57,9 @@ map_patch <- function(dir,revision) project_lock(dir,{
     failures <- sum(vapply(results,function(x) x$outcome %in% c("new failure","existing failure"),logical(1)))
     records <- lapply(results,function(x) {
       test <- p$manifest$cases[[match(x$id,vapply(p$manifest$cases,function(t) t$id,""))]]
-      list(name=paste0(test$fn,"(",test$input,")"),info=paste(x$before,"to",x$after,"/",x$outcome),
+      label <- if (endsWith(test$file,".csv")) paste(test$key,test$column,sep=" / ") else
+        paste0(test$fn,"(",paste(unlist(test$input),collapse=", "),")")
+      list(name=label,info=paste(x$before,"to",x$after,"/",x$outcome),
            file=test$file,hunks=unname(lapply(Filter(function(h)
              identical(h$file,test$file) && h$id %in% unlist(item$selected),p$hunks),function(h) h$id)))
     })

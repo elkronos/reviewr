@@ -31,9 +31,14 @@ project_tools <- function(input, output, session, root, current, render_page=pag
         reply("coding",c(example,list(map=map_replay(example))))
       } else if (x$op=="patches") {
         reply("patches",list(rows=patch_list(root)))
-      } else if (x$op %in% c("patchExample","patchOpen","patchChange")) {
-        id <- if (x$op=="patchExample") patch_example(root) else x[["id"]]
+      } else if (x$op %in% c("patchExample","patchTable","patchOpen","patchChange","patchRepair")) {
+        id <- switch(x$op,patchExample=patch_example(root),patchTable=patch_table_example(root),
+                     x[["id"]])
         path <- job_path(patch_dir(root),id)
+        if (x$op=="patchRepair") {
+          id <- patch_repair(path,x[["revision"]],x[["mode"]],x[["proposal"]])
+          path <- job_path(patch_dir(root),id)
+        }
         if (x$op=="patchChange") patch_change(path,x[["action"]],x[["revision"]],x)
         view <- patch_view(path)
         delivery$id <- id
@@ -144,7 +149,7 @@ project_tools <- function(input, output, session, root, current, render_page=pag
       if (nrow(upload)!=1L || tolower(tools::file_ext(upload$name))!="json")
         stop("Choose one local result.json file.")
       run <- coding_summary(upload$datapath)
-      reply("coding",c(run,list(map=map_replay(run))))
+      reply("coding",c(run,list(map=map_replay(run),tasks=patch_run_matches(root,upload$datapath))))
     },error=problem)
   })
 }

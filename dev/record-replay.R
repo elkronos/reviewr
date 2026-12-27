@@ -42,6 +42,40 @@ if (identical(args,"--check")) {
   if (!identical(as.character(text),paste(readLines(file),collapse="\n")))
     stop("The recorded repair differs from ",file,". Inspect the rounds and patch.")
   cat("PASS  matching repair rounds, patch and attribution for harnessr ",example$engine,"\n",sep="")
+  # Register the actual saved files against an external test contract.
+  # The disposable harnessr example supplies the only repository here.
+  options(reviewr.assets=normalizePath("inst"))
+  for (f in list.files("R",pattern="[.]R$",full.names=TRUE)) source(f)
+  manifest <- read_json(assets("fixtures","checks.json"))
+  manifest$cases <- manifest$cases[1L]
+  manifest$title <- "Increment with f"
+  path <- tempfile(fileext=".json")
+  write_json(path,manifest)
+  root <- private_dir(tempfile())
+  result <- file.path(res$run_dir,"result.json")
+  processx::run(file.path(R.home("bin"),"Rscript"),env=local_env(),
+    c("--vanilla","dev/prepare-code.R",repo,"HEAD",path,result,root))
+  tasks <- patch_run_matches(root,result)
+  stopifnot(length(tasks)==1L)
+  dir <- job_path(patch_dir(root),tasks[[1L]]$id)
+  initial <- patch_view(dir)
+  stopifnot(initial$status=="ready",identical(initial$run$summary,summary_view),
+            identical(initial$base,saved$base_commit),identical(initial$run$patch,patch_hash(saved$patch)))
+  patch_change(dir,"check",initial$revision)
+  for (i in seq_len(160L)) {
+    Sys.sleep(.1)
+    checked <- patch_view(dir)
+    if (checked$status!="checking") break
+  }
+  stopifnot(checked$status=="passed",is.null(checked$decision),
+            identical(readLines(file.path(repo,"R","a.R")),"f <- function(x) x + 0"))
+  cat("PASS  registered saved result, pinned commit, independent checks and unchanged source\n")
+  # A separate browser fixture only uses this disposable, scripted task.
+  fixture <- Sys.getenv("REVIEWR_REPLAY_FIXTURE")
+  if (nzchar(fixture)) {
+    stopifnot(dir.create(fixture,mode="0700"),file.copy(result,fixture),
+              file.copy(dir,fixture,recursive=TRUE))
+  }
 } else if (identical(args,"--record")) {
   if (file.exists(file)) stop("An approved replay already exists. Compare the proposed change separately.")
   dir.create(dirname(file),recursive=TRUE,showWarnings=FALSE)

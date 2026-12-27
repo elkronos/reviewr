@@ -1,0 +1,8 @@
+{
+  "title": "Calculate daily visits and preserve the unit",
+  "cases": [
+    {"id":"two-days","file":"scripts/rate.R","label":"Divide visits by days","fn":"rate","input":[450,2],"expected":225,"base":"fail"},
+    {"id":"one-day","file":"scripts/rate.R","label":"Keep a single day unchanged","fn":"rate","input":[523,1],"expected":523,"base":"pass"},
+    {"id":"weekend","file":"data/units.csv","label":"Count visits per day","key":"weekend","column":"unit","expected":"visits per day","base":"pass"}
+  ]
+}

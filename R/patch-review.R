@@ -19,7 +19,8 @@ patch_list <- function(root) {
   ids <- list.files(home,pattern="^[0-9a-f]{20}$")
   rows <- lapply(ids,function(id) tryCatch({
     x <- patch_read(job_path(home,id))
-    list(id=id,title=x$pin$manifest$title,repo=x$pin$repository,created=x$pin$created,status=x$state$status)
+    list(id=id,title=x$pin$manifest$title,repo=x$pin$repository,created=x$pin$created,
+         repair=!is.null(x$pin$parent),status=x$state$status)
   },error=function(e) list(id=id,title="Unreadable task",repo="Check the saved folder",created="",status="incomplete")))
   rows[order(vapply(rows,function(r) r$created,""),decreasing=TRUE)]
 }
@@ -37,7 +38,7 @@ patch_evidence <- function(dir,pin,state,verify=TRUE) {
   path <- job_path(dir,attempt$id)
   request <- file.path(path,"request.json")
   output <- file.path(path,"result.json")
-  if (!file.exists(request) || !file.exists(output) ||
+  if (file.exists(file.path(path,"cancel")) || !file.exists(request) || !file.exists(output) ||
       !identical(file_hash(request),attempt$key) ||
       !identical(read_json(request),patch_request(pin,state)) ||
       (verify && !identical(attempt$result,file_hash(output))))
@@ -52,11 +53,13 @@ patch_finish <- function(dir,pin,state,stop_now=FALSE) {
   attempt <- state$attempt
   path <- job_path(dir,attempt$id)
   result <- file.path(path,"result.json")
-  reason <- if (stop_now) {
-    replace_text(file.path(path,"cancel"),"stop")
+  cancel <- file.path(path,"cancel")
+  reason <- if (stop_now || file.exists(cancel)) {
+    if (stop_now) replace_text(cancel,"stop")
     "Checks stopped. Run again when ready."
-  } else if (!file.exists(result)) {
-    if (as.numeric(Sys.time()) < attempt$expires) return(state)
+  } else if (!file.exists(result) || !isTRUE(as.numeric(file.mtime(result))<=attempt$expires)) {
+    if (!file.exists(result) && as.numeric(Sys.time()) < attempt$expires) return(state)
+    replace_text(cancel,"expired")
     "The worker did not finish in time. Retry the checks."
   }
   if (is.null(reason)) {
@@ -91,16 +94,21 @@ patch_start <- function(dir,pin,state) {
   },error=function(e) patch_finish(dir,pin,state,TRUE))
 }
 
-patch_certify <- function(dir,pin,state) {
-  if (!identical(state$status,"passed") || !identical(state$revision,state$attempt$revision))
+patch_verify <- function(dir,pin,state) {
+  if (!identical(state$revision,state$attempt$revision))
     stop("Only the current checked version can be approved.")
   if (!length(state$history) || !identical(state$attempt,state$history[[length(state$history)]]))
     stop("Incomplete check history. Run the checks again.")
   candidate <- patch_rebuild(pin,state)
   verdict <- patch_evidence(dir,pin,state)
-  if (!identical(verdict$status,"passed") || !identical(verdict,state$attempt$verdict))
-    stop("A complete passing comparison is required.")
+  if (!identical(verdict$status,state$status) || !identical(verdict,state$attempt$verdict))
+    stop("A matching comparison is required.")
   candidate
+}
+
+patch_certify <- function(dir,pin,state) {
+  if (!identical(state$status,"passed")) stop("Only the current checked version can be approved.")
+  patch_verify(dir,pin,state)
 }
 
 # Resolve the caller's version before taking the lock. An R caller can read
@@ -139,6 +147,7 @@ patch_change <- function(dir,op,revision,fields=list()) patch_lock(dir,revision,
       s$status <- switch(op,approve="approved",decline="declined",repair="repair")
       s$decision <- list(actor="human",action=s$status,created=stamp(),reason=message,
                          attempt=s$attempt$id,revision=s$revision,tree=s$candidate$tree,hash=s$candidate$hash)
+      if (op=="repair") s$decision$child <- short_id()
       s$revision <- short_id()
       patch_save(dir,s)
     } else stop("Unknown review action.")
@@ -179,17 +188,30 @@ patch_view <- function(dir) project_lock(dir,{
         message="Evidence for this approval changed. Download blocked. Restore the original records or register a new task.",
         rows=list())
     }
-  } else if (s$status=="passed") {
-    valid <- tryCatch({patch_certify(dir,p,s);TRUE},error=function(e) FALSE)
+  } else if (s$status %in% c("passed","blocked")) {
+    valid <- tryCatch({patch_verify(dir,p,s);TRUE},error=function(e) FALSE)
     if (!valid) {
       s$status <- "incomplete"
       s$attempt$verdict <- list(status="incomplete",message="The check evidence changed. Run the checks again.",rows=list())
       patch_save(dir,s)
     }
   }
+  # Keep the journal intact. Withhold unconfirmed historical results from
+  # the display, including a removed receipt for a previously failed run.
+  history <- s$history
+  for (i in seq_along(history)) {
+    entry <- s$history[[i]]
+    if (length(entry$verdict$rows) &&
+        is.null(tryCatch(map_patch_check(dir,p,s,i),error=function(e) NULL))) {
+      entry$verdict <- list(status="incomplete",message="Missing or changed check evidence.",rows=list())
+      if (identical(s$attempt$id,entry$id)) s$attempt$verdict <- entry$verdict
+      history[[i]] <- entry
+    }
+  }
   list(id=s$id,revision=s$revision,status=s$status,created=p$created,repository=p$repository,example=p$example,
        base=p$base,head=p$head,dirty=p$dirty,baseTree=p$tree,hunks=p$hunks,contract=p$contract,
        title=p$manifest$title,cases=p$manifest$cases,engine=patch_engine(),
        candidate=s$candidate[c("selected","tree","patch","hash")],
-       attempt=s$attempt,history=s$history,decision=s$decision)
+       attempt=s$attempt,history=history,decision=s$decision,parent=p$parent,run=p$run,
+       repair=patch_repair_options(dir,p,s))
 })
