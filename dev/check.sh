@@ -80,6 +80,13 @@ Rscript --vanilla dev/check-registration.R 2>&1 | tee "$out/registration.log"
 Rscript --vanilla dev/record-replay.R --check 2>&1 | tee "$out/replay.log"
 Rscript --vanilla dev/check-study.R "$out/plan" 2>&1 | tee "$out/study.log"
 Rscript --vanilla dev/measure-import.R "$out/library" 2>&1 | tee "$out/import.log"
+if [ "${REVIEWR_WAIT_BROWSER:-}" = 1 ]; then
+  echo "Waiting for the other browser check to finish"
+  IFS= read -r turn <&3
+  test "$turn" = browser
+  exec 3<&-
+  unset REVIEWR_WAIT_BROWSER
+fi
 QA_OUTPUT="$out" node dev/check-pages.mjs 2>&1 | tee "$out/pages.log"
 QA_PLAN="$out/plan" QA_LIBRARY="$out/library" QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"
 manifest >"$out/after.sha256"

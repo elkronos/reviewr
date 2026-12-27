@@ -8,7 +8,8 @@ import {closeSync,copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,openSync,
 import {basename,dirname,join,resolve,sep} from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {digest,read,successful,files,manifest,preserves,review} from "./release-evidence.mjs";
+import {digest,read,files,manifest,preserves,review} from "./release-evidence.mjs";
+import {runCheck} from "./paired-check.mjs";
 
 process.umask(0o077);
 const root=realpathSync(fileURLToPath(new URL("../",import.meta.url)));
@@ -88,7 +89,7 @@ function inspect(expectedZip) {
   return receipt;
 }
 
-async function check(index,work,library,zip) {
+async function check(index,work,library,zip,after) {
   const role=roles[index],cwd=join(work,role),dest=join(out,role);
   mkdirSync(dest);
   exec("git",["clone","--quiet","--no-hardlinks",root,cwd]);
@@ -102,12 +103,7 @@ async function check(index,work,library,zip) {
       {cwd,env:selected}).trim();
     assert.equal(chosen,realpathSync(join(library,"harnessr"))+"\n"+engines[index],
       "Incorrect library for "+role);
-    const child=spawn("bash",["dev/check.sh","--release",artifact,zip],
-      {cwd,env:selected,stdio:["ignore",fd,fd]});
-    await new Promise((ok,fail)=>{
-      child.on("error",fail);
-      child.on("close",(code,signal)=>{try {successful(code,signal);ok();}catch(e){fail(e);}});
-    });
+    await runCheck(["dev/check.sh","--release",artifact,zip],cwd,selected,fd,after);
   } finally {closeSync(fd);}
   const line=readFileSync(log,"utf8").split("\n")[0];
   assert(line.startsWith("Check records in "));
@@ -161,7 +157,8 @@ async function run() {
     for(const f of [filename,filename+".sha256","build.log"]) copyFileSync(join(build,f),join(out,f));
     const zip=digest(read(out,filename));
     console.log("Testing",commit,"ZIP",zip);
-    const results=await Promise.allSettled(libraries.map((library,i)=>check(i,work,library,zip)));
+    const first=check(0,work,libraries[0],zip);
+    const results=await Promise.allSettled([first,check(1,work,libraries[1],zip,first)]);
     for(const [i,result] of results.entries())if(result.status!=="fulfilled")
       console.error(roles[i],"did not complete. Check its run.log.",result.reason.message);
     assert(results.every(x=>x.status==="fulfilled"),"Incomplete checks. No release receipt.");

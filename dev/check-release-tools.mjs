@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFileSync} from "node:fs";
+import {existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
+import {setTimeout as wait} from "node:timers/promises";
+import {runCheck} from "./paired-check.mjs";
 import {manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
 import {diagnose,eventBase,packageLogs,verifyEngines} from "./ci/evidence.mjs";
 
@@ -33,6 +35,24 @@ function refuse(file,changed) {
   write(file,data[file]);
 }
 try {
+  const shell={PATH:process.env.PATH};
+  const gate=readFileSync("dev/check.sh","utf8").match(/^if .*REVIEWR_WAIT_BROWSER.*\n[^]*?^fi$/m)[0];
+  for(const outcome of ["pass","fail"]) {
+    let finish;
+    const first=new Promise((resolve,reject)=>{finish=outcome==="pass"?resolve:reject;});
+    const started=join(dir,"started-"+outcome),done=join(dir,"done-"+outcome);
+    const second=runCheck(["-euc",'echo started >"$1"\n'+gate+'\necho done >"$2"',
+      "fixture",started,done],dir,shell,"ignore",first);
+    try {
+      for(let i=0;i<100 && !existsSync(started);i++) await wait(20);
+      assert(existsSync(started) && !existsSync(done),"Browser checks overlapped");
+    } finally {finish();}
+    await second;
+    assert(existsSync(done),"The second check never ran");
+  }
+  await assert.rejects(runCheck(["-c","exit 1"],dir,shell,"ignore",Promise.resolve()));
+  await assert.rejects(runCheck(["-euc",gate],dir,{...shell,REVIEWR_WAIT_BROWSER:"1"},"ignore"));
+  console.log("PASS  browser ordering, failed peer, failed child and missing browser signal");
   const event={GITHUB_ACTIONS:"true",GITHUB_SHA:ctx.commit,CI_BASE:"c".repeat(40)};
   for(const trigger of ["pull_request","merge_group","push"]) {
     const job={...event,GITHUB_EVENT_NAME:trigger};
@@ -93,6 +113,7 @@ try {
   refuse("install.log",data["install.log"].replace("private offline installer","installation skipped"));
   for(const delta of [{extraWindows:1},{passes:timings.passes.slice(1)},
     {passes:[{...pass,stale:["old"]},...timings.passes.slice(1)]},
+    {cold:{...page,feedback:144,elapsed:1081},maxFeedback:144},
     {warmP95:90},{warm:Array(20).fill({...page,elapsed:900}),warmP95:900}])
     refuse("acceptance.json",JSON.stringify({...timings,...delta}));
   write("required.txt",cases);

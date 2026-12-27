@@ -6,7 +6,7 @@
 
 The job checks the event revision. Pull requests and merge queues must supply a comparison commit. A push uses the previous tip when one exists. Manual runs and new branches still have the fixed baseline. The job gets public sources and R binaries during setup. It checks that every required third-party package resolves inside the staged library. Both [pinned harnessr revisions](../dev/ci/engines.txt) build from Git objects into fresh libraries. The application tests use scripted replies, disposable homes, loopback servers and fictional projects. No provider credentials are needed.
 
-The job builds one archive. Both installations must finish the [offline suite](../dev/check.sh). A failure in one leaves the other running. There is no automatic cancellation, allowed failure or partial success.
+The job builds one archive. Both installations must finish the [offline suite](../dev/check.sh). The two package checks can run together. Each browser walkthrough runs separately so the two timing tests never compete for the same Mac. A failure in the first configuration still lets the second finish. Both must pass.
 
 - Install into a fresh folder, reject changed files, recover an interrupted migration, restore backups and reopen work.
 - Require a clean R package check, zero failures, warnings and skips, and every [registered case](../dev/required-cases.txt) with its required assertions.

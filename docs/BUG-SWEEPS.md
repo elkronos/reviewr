@@ -459,3 +459,9 @@ The [installed server check](https://github.com/elkronos/reviewr/actions/runs/52
 ## 27 December 2026 · Narrow windows with scrollbars
 
 Both R checks passed on [26d70c4](https://github.com/elkronos/reviewr/actions/runs/52170831757). The browser check failed at the 320-pixel home screen. Reserving a 15-pixel scrollbar locally reproduced the failure. The document occupied all 305 available pixels, while the old test required exactly 320. [The layout check](../dev/check-layout.mjs) now compares content width with the usable viewport. It also adds one pixel of overflow and requires the check to catch it. All seven viewport sizes passed locally with both scrollbar arrangements.
+
+## 27 December 2026 · Browser timing
+
+On [f20fb03](https://github.com/elkronos/reviewr/actions/runs/52177392992) both functional suites passed. The slowest measured feedback on the stable configuration took 144 ms, above the 100 ms limit. Both browsers ran their benchmarks on one shared Mac. The log could not attribute the delay to a particular process.
+
+The [paired runner](../dev/paired-check.mjs) now allows the two package checks to overlap and runs the browser walkthroughs one at a time. The [fixtures](../dev/check-release-tools.mjs) require the second browser to wait, let it proceed even after a failed first check and reject missing signals and failed children. The verifier must still reject a single 144 ms response. The number of measurements, latency limits and job deadline are unchanged.
