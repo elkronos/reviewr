@@ -33,6 +33,7 @@ for file in inst/app/*.js; do node --check "$file"; done
 release=$(awk '/^Version: / {print $2}' DESCRIPTION)
 grep -Fq "data-reviewr-build=\"$release\"" inst/app/workspace.html
 for file in dev/*.mjs; do node --check "$file"; done
+node dev/check-chrome.mjs
 (
   cd "$out"
   R CMD build --no-manual "$repo" >build.log 2>&1

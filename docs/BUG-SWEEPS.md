@@ -260,3 +260,11 @@ A separate macOS WebKit check opened the same coded example with a saved paragra
 In all four windows, the highlighted passage retained 15 rectangles and closing the source returned focus to the original citation. Back to draft stayed in reach at Notes in all four new layouts and none of the old layouts. At 360 pixels wide, Save review still requires a short scroll. The placeholder on white measures 5.08 to 1 and the green link on its light background measures 5.99 to 1 under the [W3C text contrast calculation](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
 
 RV153 adds five assertions to the previous 152 cases. The required suite now covers 153 cases and 1,426 assertions. These are local browser and package checks. A session with new users, physical touch devices and screen reader testing remains open.
+
+## 26 December 2026 · Pages checks · Cold browser startup
+
+The [first check on 8ce46db](https://github.com/elkronos/reviewr/actions/runs/52049182422/attempts/1) expired before Chrome opened the first tab. The same commit passed on a second runner. The log did not establish why the first runner was slow.
+
+Delaying Chrome by ten seconds reproduced the original failure locally. The [shared browser connection](../dev/chrome-pipe.mjs) now waits for Chrome to identify itself, create a blank tab and attach to it within a single 60-second startup window. Ordinary commands keep their eight-second deadline. A dead process or closed pipe fails the check immediately. The runner never repeats an action.
+
+With the same delay, all four Pages layouts passed. The [offline checks](../dev/check-chrome.mjs) also cover a stalled launch, a missing process, a closed pipe, a late response and a switch between two tabs. They run in the Pages workflow and in the local package checks.

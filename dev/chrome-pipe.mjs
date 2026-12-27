@@ -1,0 +1,59 @@
+// The first connection includes a cold browser launch and renderer startup.
+// Bound them separately from ordinary commands. Never replay a test action.
+export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {
+  let ticket=0,buffer="",failure;
+  const pending=new Map(),errors=[];
+  const input=chrome.stdio[3],output=chrome.stdio[4];
+  function stop(reason) {
+    if(failure) return;
+    failure=reason;
+    for(const task of pending.values())task.reject(reason);
+    pending.clear();
+  }
+  chrome.once("error",stop);
+  chrome.once("exit",(code,signal)=>stop(new Error("Chrome stopped with "+(signal||"exit code "+code))));
+  input.on("error",stop);
+  output.on("error",stop);
+  output.once("end",()=>stop(new Error("Chrome closed its response pipe")));
+  output.setEncoding("utf8").on("data",chunk=>{
+    const parts=(buffer+chunk).split("\0");
+    buffer=parts.pop();
+    for(const item of parts) {
+      const v=JSON.parse(item);
+      if(v.method==="Runtime.exceptionThrown") {
+        errors.push(v.params.exceptionDetails.exception||v.params.exceptionDetails.text);
+        console.error(JSON.stringify(v.params.exceptionDetails).slice(0,600));
+      }
+      const task=pending.get(v.id);
+      if(!task)continue;
+      pending.delete(v.id);
+      if(v.error)task.reject(new Error(v.error.message));
+      else task.resolve(v.result);
+    }
+  });
+  function call(method,params={},limit=commandMs) {
+    if(failure)return Promise.reject(failure);
+    return new Promise((resolve,reject)=>{
+      const id=++ticket;
+      const timer=setTimeout(()=>{
+        pending.delete(id);
+        reject(new Error(method+" did not respond within "+limit+" ms"));
+      },limit);
+      pending.set(id,{
+        resolve:value=>{clearTimeout(timer);resolve(value);},
+        reject:reason=>{clearTimeout(timer);reject(reason);}
+      });
+      input.write(JSON.stringify({id,sessionId:session(),method,params})+"\0");
+    });
+  }
+  async function connect() {
+    const start=performance.now();
+    const remaining=()=>Math.max(1,Math.ceil(startupMs-(performance.now()-start)));
+    const {product}=await call("Browser.getVersion",{},remaining());
+    const {targetId}=await call("Target.createTarget",{url:"about:blank"},remaining());
+    const {sessionId}=await call("Target.attachToTarget",{targetId,flatten:true},remaining());
+    console.log(product,"connected in",Math.round(performance.now()-start),"ms");
+    return sessionId;
+  }
+  return {call,connect,errors};
+}

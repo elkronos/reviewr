@@ -2,6 +2,7 @@
 // Run from the repository root with Node 20 or later.
 import {spawn} from "node:child_process";
 import {mkdtempSync, writeFileSync, rmSync} from "node:fs";
+import {chromePipe} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
@@ -13,26 +14,8 @@ const chrome=spawn(process.env.CHROME || "/Applications/Google Chrome.app/Conten
   ["--headless","--host-resolver-rules=MAP * ~NOTFOUND","--disable-sync","--disable-gpu","--disable-background-networking","--no-first-run",
    "--no-default-browser-check","--disable-extensions","--remote-debugging-pipe","--user-data-dir="+join(tmp,"browser")],
   {env,stdio:["ignore","ignore","ignore","pipe","pipe"]});
-let ticket=0, buffer="", sessionId;
-const pending=new Map(),errors=[];
-chrome.stdio[4].setEncoding("utf8").on("data",chunk=>{
-  buffer+=chunk;
-  const parts=buffer.split("\0");
-  buffer=parts.pop();
-  for(const item of parts) {
-    const v=JSON.parse(item);
-    if(v.method==="Runtime.exceptionThrown"){errors.push(v.params.exceptionDetails.exception || v.params.exceptionDetails.text);console.error(JSON.stringify(v.params.exceptionDetails).slice(0,600));}
-    if(pending.has(v.id)){pending.get(v.id)(v);pending.delete(v.id);}
-  }
-});
-function call(method,params={}) {
-  return new Promise((resolve,reject)=>{
-    const id=++ticket;
-    const timer=setTimeout(()=>reject(new Error("Timeout "+method)),8000);
-    pending.set(id,v=>{clearTimeout(timer);v.error?reject(new Error(v.error.message)):resolve(v.result);});
-    chrome.stdio[3].write(JSON.stringify({id,sessionId,method,params})+"\0");
-  });
-}
+let sessionId;
+const {call,connect,errors}=chromePipe(chrome,()=>sessionId);
 async function js(expression) {
   const got=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
   if(got.exceptionDetails)throw new Error(got.exceptionDetails.exception.description);
@@ -55,8 +38,7 @@ async function resize(width){
 
 import {pathToFileURL} from 'node:url';
 try {
- const t=await call("Target.createTarget",{url:"about:blank"});
- sessionId=(await call("Target.attachToTarget",{targetId:t.targetId,flatten:true})).sessionId;
+ sessionId=await connect();
  await call("Runtime.enable");await call("Page.enable");await call("Network.enable");
  await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  const url=pathToFileURL(join(process.cwd(),"site","index.html")).href;

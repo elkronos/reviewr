@@ -6,6 +6,8 @@ on:
     paths:
       - 'site/**'
       - 'dev/check-pages.mjs'
+      - 'dev/chrome-pipe.mjs'
+      - 'dev/check-chrome.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -36,6 +38,7 @@ jobs:
           test -f site/index.html
           test -s site/Harbor.pdf
           node --check site/example.js
+          node dev/check-chrome.mjs
           CHROME="$(command -v google-chrome)" node dev/check-pages.mjs
       - name: Package only the static site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
