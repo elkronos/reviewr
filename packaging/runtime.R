@@ -202,7 +202,7 @@ main <- function() {
   reviewr::run_reviewr(port=port,launch.browser=!identical(args[3],"--no-browser"))
 }
 # Keep diagnostic output independent of user data or dependency error text.
-if (action=="open") main() else tryCatch(suppressWarnings(suppressMessages(main())),error=function(e) {
+if (action %in% c("open","workspace")) main() else tryCatch(suppressWarnings(suppressMessages(main())),error=function(e) {
   cat("Operation could not finish. See RELEASE.md for recovery instructions.\n")
   quit(save="no",status=1L)
 })

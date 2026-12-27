@@ -36,6 +36,7 @@ export async function recoveredWindow(url,folder,output) {
     await call("Page.navigate",{url});
     await until('document.querySelector("#open-claim-1") && window.Shiny?.shinyapp?.isConnected()');
     assert.equal(await inspect("document.title"),"Recovered copy | reviewr");
+    assert.match(await inspect('document.querySelector("#recovered").innerText'),/Recovered copy.*\d\d:\d\d:\d\d/);
     assert.equal(await inspect('document.querySelector("meta[name=reviewr-recovery]").content'),copy);
     assert.equal(await inspect('document.querySelector("#recovered")?.offsetHeight>0 && document.documentElement.scrollWidth<=innerWidth'),true);
     writeFileSync(join(output,"recovered.png"),Buffer.from((await call("Page.captureScreenshot",{format:"png"})).data,"base64"));

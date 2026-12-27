@@ -238,6 +238,7 @@ reviewr_server <- function(root, workers) {
 reviewr_app <- function(root) {
   root <- private_dir(root)
   recovery <- workspace_recovery(root)
+  folder <- basename(dirname(root))
   if (!nzchar(Sys.which("sqlite3"))) stop("Install the SQLite command line shell first.")
   workers <- new.env(parent = emptyenv())
   ui <- shiny::tagList(
@@ -257,8 +258,10 @@ reviewr_app <- function(root) {
       shiny::includeCSS(assets("app", "library.css")),
       shiny::includeCSS(assets("app", "patch.css"))
     ),
-    if (!is.null(recovery)) shiny::tags$aside(id="recovered",
-      shiny::tags$strong("Recovered copy")," Changes stay in this copy. Your usual workspace is separate."),
+    if (!is.null(recovery)) shiny::tags$div(id="recovered",role="note",
+      shiny::tags$strong("Recovered copy",
+        if (grepl(workspace_pattern(),folder)) paste("\u00b7",workspace_date(folder))),
+      shiny::tags$div("Changes stay in this copy.")),
     shiny::includeHTML(assets("app", "workspace.html")),
     shiny::tags$div(style = "display:none",
       shiny::downloadLink("exportDownload","Download ZIP"),

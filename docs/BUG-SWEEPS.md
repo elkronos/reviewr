@@ -383,3 +383,16 @@ The sweep revisited RV13 through RV16, RV176 through RV184, the reader's concurr
 | Separate builds could produce different archives for each engine. A stale result could be mistaken for a new pass. | Build once, compare the tested ZIP and source package, verify the selected harnessr code, and write the final report only after both independent runs finish. Recheck the saved results against that revision and the archive. |
 
 The private copy still depends on system software on the Mac where it was prepared. Hosted application CI, clean systems, signing, human acceptance and an independent harnessr release decision remain open.
+
+## 27 December 2026 · Gate 17 · Whole-workspace recovery
+
+The starting point is `9b2ca83` with 185 cases and 1,700 assertions per harnessr installation. The [workspace tests](../tests/testthat/test-workspace-recovery.R) add RV186 through RV192 with 71 assertions. The first candidate was `4f62d45`. The sweep reviewed the previous release and workflow checks, the older reader's eight storage tests and the local defect register. E01, E19, E32, E39, E54, E61 and E75 cover identity, changed files, interruptions and competing writers. The sweep stayed offline.
+
+| Failure or risk | Permanent check |
+| --- | --- |
+| Restoring one review omits the original workflow family. A note or simulated cost could later reach the wrong copy. | RV186 restores a parent and revision with a shared pending reservation, corrected citation, manuscript, decision, draft, staged paper, template and code task. Settle the cost and edit a note only in the recovered copy. Compare both originals. |
+| A lock file made an empty import tray look like a complete backup. Four RV191 assertions failed on the first candidate. | Exclude transient launch locks, keep actual database files and require saved work. Check the remaining import and its source after recovery. |
+| The first installed recovery server answered on loopback but suppressed the address in Terminal. | Show the startup address. The [installer exercise](../dev/check-workspace.sh) opens the actual menu, checks the installed browser window and edits a note. Verify reload, separate browser position, date label, original files and a second backup. |
+| A missing, extra or replaced file could pass a check of names, sizes or times alone. A running job, interrupted copy or existing destination could leave a partial restore. | RV187 through RV190 and RV192 compare contents and paths, reject active work, exercise interrupted staging and refuse links, nested targets and existing folders. Test a replacement with the same size and modification time. |
+
+The [paired release check](RELEASE.md#build-and-verify-the-bundle) must account for all 192 cases and 1,771 assertions per configuration, including the installed recovery exercise. Keep the exact revision, archive, result logs, browser captures and comparison outside Git. These checks use fictional data on a prepared Mac. The backup checks file integrity. They cannot repair pre-existing damage. Clean systems, representative data and observed user sessions remain open.

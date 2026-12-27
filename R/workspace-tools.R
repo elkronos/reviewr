@@ -10,8 +10,16 @@ workspace_label <- function() {
   paste0(format(Sys.time(),"%Y-%m-%d_%H-%M-%S"),"_",substr(short_id(),1L,8L))
 }
 
+workspace_pattern <- function() {
+  "^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[a-f0-9]{8}(_from-copy)?$"
+}
+
+workspace_date <- function(label) {
+  paste(substr(label,1L,10L),chartr("-",":",substr(label,12L,19L)))
+}
+
 workspace_list <- function(home) {
-  names <- list.files(home,pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[a-f0-9]{8}$")
+  names <- list.files(home,pattern=workspace_pattern())
   paths <- file.path(home,names)
   rev(sort(paths[dir.exists(paths) & Sys.readlink(paths)==""],method="radix"))
 }
@@ -48,11 +56,15 @@ workspace_menu <- function(ask) {
   }
   files <- workspace_list(if (op>=4L) copies else backups)
   cat(if (op>=4L) "\nRecovered copies, newest first\n" else "\nBackups, newest first\n")
-  i <- workspace_choose(sub("_","  ",basename(files),fixed=TRUE),ask)
+  labels <- basename(files)
+  suffix <- ifelse(endsWith(labels,"_from-copy"),"  (from a recovered copy)","")
+  choices <- if (length(files)) paste0(workspace_date(labels),"  ",substr(labels,21L,28L),suffix)
+  i <- workspace_choose(choices,ask)
   if (is.null(i)) return(NULL)
   if (op==2L) return(c("check",files[i]))
   if (op==4L) return(c("open",files[i]))
-  if (op==5L) return(c("backup",workspace_copy_root(files[i]),file.path(private_dir(backups),workspace_label())))
+  if (op==5L) return(c("backup",workspace_copy_root(files[i]),
+                        file.path(private_dir(backups),paste0(workspace_label(),"_from-copy"))))
   c("restore",files[i],file.path(private_dir(copies),workspace_label()))
 }
 
@@ -82,14 +94,14 @@ workspace_command <- function(args) {
     return(run_reviewr(root,port=port,launch.browser=is.null(port)))
   }
   if (action=="backup" && length(args)==3L) {
-    cat("\nCopying the closed workspace and checking its files…\n")
+    cat("\nCopying the closed workspace and checking its files...\n")
     result <- workspace_backup(args[2],args[3])
     cat("Backup saved and checked.\n")
   } else if (action=="check" && length(args)==2L) {
     result <- workspace_verify(args[2])$meta
     cat("\nAll files match the backup record.\n")
   } else if (action=="restore" && length(args)==3L) {
-    cat("\nChecking the backup and making a separate copy…\n")
+    cat("\nChecking the backup and making a separate copy...\n")
     result <- workspace_restore(args[2],args[3])
     cat("Recovered copy ready. Choose Open a recovered copy to work in it.\n")
   } else stop("Use backup PROJECTS NEW_FOLDER, check BACKUP, restore BACKUP NEW_FOLDER or open RECOVERED.")

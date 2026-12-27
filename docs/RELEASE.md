@@ -41,7 +41,7 @@ If a file check fails, keep the project folder and restore a trusted copy of the
 
 In Finder, choose **Go → Go to Folder** and enter `~/Library/Application Support/reviewr`. The **Backups** and **Recovered** folders use local dates. Keep each dated folder intact. Copy a backup to separate private storage for protection against drive failure. It contains unencrypted research data, including private notes, saved code and earlier exports. Repositories outside the projects folder and browser preferences stay separate.
 
-The check compares file contents, file names and folders. It skips Finder metadata and the server reservation. It refuses symbolic links, special files, changes during copying and existing destinations. It preserves saved files as they are, including any earlier damage. Only open copies from a trusted source.
+The check compares file contents, file names and folders. It skips Finder metadata and temporary server and launch locks. It refuses symbolic links, special files, changes during copying and existing destinations. It preserves saved files as they are, including any earlier damage. Only open copies from a trusted source.
 
 For a different location, use Terminal in the installed folder. Choose new destinations under existing parent folders. Replace the sample paths. From a checkout, use `dev/workspace.R` in place of `runtime.R workspace`.
 

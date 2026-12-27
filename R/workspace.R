@@ -42,10 +42,11 @@ workspace_inventory <- function(root) {
     files <- c(files,paths[!dir.exists(paths)])
   }
   relative <- function(x) sort(substring(x,nchar(root)+2L),method="radix")
-  # Finder metadata and the temporary SQLite server reservation have no
-  # project data. Keep real database journals, hidden files and empty folders.
+  # Finder metadata and temporary server and launch locks have no project
+  # data. Keep actual database journals, hidden files and empty folders.
   rel <- relative(files[basename(files)!=".DS_Store"])
   rel <- setdiff(rel,c(".server.sqlite3",paste0(".server.sqlite3",c("-journal","-wal","-shm"))))
+  rel <- rel[!grepl("^[.]launch[.]sqlite3(-journal|-shm|-wal)?$",basename(rel))]
   bytes <- file.size(file.path(root,rel))
   if (!length(rel) || anyNA(bytes)) stop("There are no readable workspace files to copy.")
   hashes <- vapply(file.path(root,rel),file_hash,"",USE.NAMES=FALSE)
@@ -125,16 +126,20 @@ workspace_stage <- function(source,dest,write) {
   result
 }
 
+workspace_sections <- function(names) {
+  grepl("^([0-9a-f]{20}|Imports|Code reviews|Backups|Reader archives|Workflow templates|Exports|Manuscripts)$",names)
+}
+
 workspace_backup <- function(root,dest) {
   root <- workspace_dir(root)
   workspace_regular(root)
-  if (!any(grepl("^([0-9a-f]{20}|Imports|Code reviews|Backups|Reader archives|Workflow templates|Exports|Manuscripts)$",
-                 list.files(root)))) stop("Choose a reviewr projects folder with saved work.")
-  if (file.exists(file.path(dirname(root),"workspace.json")))
-    stop("Choose a working projects folder, not a backup.")
+  if (!any(workspace_sections(list.files(root)))) stop("Choose a reviewr projects folder with saved work.")
+  workspace_recovery(root)
   project_lock(root,workspace_stage(root,dest,function(stage) {
     workspace_idle(root)
     index <- workspace_inventory(root)
+    if (!any(workspace_sections(sub("/.*$","",index$files)) & grepl("/",index$files,fixed=TRUE)))
+      stop("Choose a reviewr projects folder with saved work.")
     workspace_copy(root,file.path(stage,"projects"),index)
     workspace_idle(root)
     meta <- list(format=1L,id=short_id(),created=stamp(),contents=workspace_summary(index))

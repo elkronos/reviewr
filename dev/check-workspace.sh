@@ -30,6 +30,8 @@ backup=$(cd "$meta/Backups/"* && pwd)
 node "$repo/dev/check-installed.mjs" "$app" "$copy" "$out"
 menu 5 1 >"$home/resave.log"
 test "$(ls "$meta/Backups" | wc -l | tr -d ' ')" = 2
+menu 2 "" >"$home/choices.log"
+grep -q 'from a recovered copy' "$home/choices.log"
 Rscript --vanilla - "$original" "$backup" "$copy" <<'RS'
 .libPaths("library",include.site=FALSE)
 pkg <- asNamespace("reviewr")
