@@ -3,12 +3,15 @@ writing_numbers <- function(text) {
   value <- chartr("\u2212\u00b7\u22c5","-..",text)
   # Keep a separated sign with its number. Do not turn a range into a minus.
   value <- gsub("(?<=[0-9])-(?=[0-9])"," ",value,perl=TRUE)
-  pattern <- paste0("(*UCP)(?:[+-]\\s*)?[0-9]+(?:[.,][0-9]+|[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))*",
-    "(?:[eE][+-]?[0-9]+)?(?:\\s*(?:%|",
-    "(?:percentage[[:space:]]+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|",
-    "kg|ms|mg|km|mm|cm|mL|ml|g|s|m|L|hr|hrs|min)(?:\u00b2|\u00b3)?\\b))?")
+  # Keep this unit list aligned with the browser's tracked-change tokenizer.
+  unit <- paste0("(?:percentage\\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|",
+    "kg|ms|mg|km|mm|cm|mL|ml|dL|dl|g|s|m|L|hr|hrs|min)(?:\u00b2|\u00b3)?\\b")
+  number <- "(?:[0-9]+(?:[.,][0-9]+|[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))*|\\.[0-9]+)"
+  pattern <- paste0("(*UCP)(?:[+-]\\s*)?",number,"(?:[eE][+-]?[0-9]+)?",
+    "(?:\\s*(?:%|",unit,"(?:\\s*/\\s*",unit,")*))?")
   hits <- regmatches(value,gregexpr(pattern,value,perl=TRUE))[[1L]]
-  unique(gsub("(*UCP)\\s+","",hits,perl=TRUE))
+  hits <- gsub("(*UCP)\\s+","",hits,perl=TRUE)
+  unique(sub("^[+-]?\\K\\.","0.",hits,perl=TRUE))
 }
 
 # Separate excerpts cannot form one thousands group or supply each other's unit.
@@ -40,17 +43,18 @@ writing_checks <- function(dir,row) {
       extra <- Filter(function(l) identical(l$target,link$target),support)
       if (valid) {
         writing_source(dir,link)
-        quotes <- c(quotes,item$quote)
+        linked_quotes <- item$quote
         for (l in extra) {
-          if (l$current) quotes <- c(quotes,l$quote)
+          if (l$current) linked_quotes <- c(linked_quotes,l$quote)
           else flag("Source","A linked passage or result has changed. Recheck its source.")
         }
+        quotes <- c(quotes,linked_quotes)
         if (item$verdict!="verified" || item$pending)
           flag("Review",paste(item$label,gsub("_"," ",item$verdict),if (item$pending) "with draft" else ""))
       } else flag("Source","A cited source or excerpt is unavailable or changed.")
       if (valid && link$to>link$from) {
         span <- writing_span(b$text,link)
-        for (issue in passage_checks(span$before,link$quote)) {
+        for (issue in passage_checks(span$before,linked_quotes)) {
           flag(paste("Citation",issue$type),paste0(item$label,", p. ",link$page,". ",issue$message))
         }
       }
@@ -73,11 +77,17 @@ writing_markdown <- function(doc,checks) {
   ids <- vapply(labels,function(x) x$id,"")
   lines <- vapply(doc$blocks,function(b) {
     text <- b$text
-    positions <- vapply(b$links,function(x) x$to,numeric(1))
+    # A range excludes the quotation marks. Keep the footnote outside
+    # the closing mark without changing the stored Unicode offsets.
+    positions <- vapply(b$links,function(x) {
+      if (x$from==0L || x$to<=x$from) return(x$to)
+      marks <- paste0(substr(text,x$from,x$from),substr(text,x$to+1L,x$to+1L))
+      x$to+as.integer(marks %in% c("\u201c\u201d","\"\"","\u00ab\u00bb","\u2018\u2019"))
+    },numeric(1))
     for (i in rev(order(positions))) {
       link <- b$links[[i]]
       n <- match(link$id,ids)
-      text <- paste0(substr(text,1L,link$to),"[^",n,"]",substring(text,link$to+1L))
+      text <- paste0(substr(text,1L,positions[i]),"[^",n,"]",substring(text,positions[i]+1L))
     }
     switch(b$style,heading=paste("#",text),subheading=paste("##",text),
            quotation=paste0("> ",gsub("\n","\n> ",text,fixed=TRUE)),text)
@@ -104,9 +114,10 @@ writing_export <- function(dir,revision) project_lock(dir,{
   files <- c("manuscript.md","manuscript.json","changes.jsonl","checks.json")
   replace_text(file.path(tmp,files[1]),writing_markdown(row$doc,checks))
   write_json(file.path(tmp,files[2]),row)
-  history <- sqlite(dir,"SELECT body FROM writing ORDER BY revision;",TRUE)
+  history <- sqlite(dir,paste0("SELECT ",writing_record_sql(dir)," FROM writing ORDER BY revision;"),TRUE)
   lines <- strsplit(history,"\n",fixed=TRUE)[[1L]]
-  if (length(lines)!=row$revision) stop("The manuscript history is incomplete.")
+  if (length(lines)!=row$revision || any(lines=="incomplete"))
+    stop("The manuscript history is incomplete. Restore a verified backup.")
   replace_text(file.path(tmp,files[3]),lines)
   write_json(file.path(tmp,files[4]),checks)
   meta <- list(schema_version=1L,id=short_id(),project=basename(dir),created=stamp(),

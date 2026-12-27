@@ -192,3 +192,19 @@ The public baseline at `984cce2` and the earlier baseline at `1cc550f` each pass
 A project and backup created on `984cce2` retained a private note, an earlier suggestion, the manuscript and its citation. Repeated the older migration and interrupted mock checks. The paired harnessr build at `0e674df8` passed 1,553 assertions across 127 selected cases. Local check records identify the exact build and dependency versions.
 
 **Limits.** The exercises use fictional papers on macOS. Local rules can quote a passage and flag a mismatch. They cannot establish support or replace a reader’s judgment. Gate 13 remains blocked. Live writing, a mapping to harnessr synthesis revisions, first-time user testing and release approval remain open.
+
+## 26 December 2026 · Gate 14 follow-up · Decision recovery and measurements
+
+I ran [RV136 through RV146](../tests/testthat/test-followup-sweep.R) against `ef276c8` with disposable copies of the fictional projects. Of 72 new assertions, 53 failed on that build. The [browser test](../dev/smoke.mjs) also offered a change of sign separately from the rest of a measurement.
+
+| Earlier risk | What the new tests cover |
+|---|---|
+| Misplaced or lost decisions, RV25, RV28, RV30 and E01 | RV136 and RV138 delete the last verdict or move a finding’s note into a claim. Check the independent insert count, project, target and revision before showing the decision or updating the local agent’s file. Restore a good copy and confirm the latest verdict. |
+| Conflicting copies, RV37, RV58, RV59, E71 and E75 | RV142 to RV144 and RV146 exercise upgrades, a delayed publisher, a missing counter and a valid older database. Keep a verified pre-upgrade copy. Serialize saves and compare the previous snapshot before replacing it. |
+| Interrupted or mixed drafts, RV49 to RV51, E19 and E32 | RV137 and RV145 remove a middle revision or change its project or number. Check the sequence on read and save. Check each exported draft before publishing the history. |
+| Wrong evidence, RV101, RV102, RV107, RV116 and E54 | RV140 and RV141 renew a citation on full replacement, put its footnote outside the quotation and check figures against current links on the same item. Removing the relevant result brings back the warning. |
+| Measurements, RV126 to RV135 and E86 to E88 | RV139 distinguishes `-.5` from `.5` and `mg/kg` from `mg/mL`. The browser checks a full signed decimal, a dose and a time period as separate examples. Each must appear as a single decision. |
+
+The follow-up adds 11 cases to the 135 earlier ones. The required suite now accounts for 1,386 assertions. The upgrade checks cover projects and backups from earlier builds, including `984cce2` and `ef276c8`.
+
+**Limits.** An earlier loss can leave no trace if both the old database and its snapshot lack the decision. Keep full backups. The measurement checks recognize a limited set of units. They cannot determine whether a claim is true. These local tests use fictional papers and make no provider requests.

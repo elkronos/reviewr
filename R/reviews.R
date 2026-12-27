@@ -39,17 +39,82 @@ check_decisions <- function(dir, rows, plan=check_plan(dir)) {
   invisible(TRUE)
 }
 
+# The insert and its count share one SQLite transaction, including inserts
+# from an older open window. A missing last row cannot revive a prior verdict.
+decision_count_sql <- function() {
+  paste0("(SELECT n FROM decision_head WHERE id=1) IS (SELECT count(*) FROM history)",
+         " AND EXISTS (SELECT 1 FROM sqlite_schema WHERE type='trigger'",
+         " AND name='count_decision' AND tbl_name='history')")
+}
+
+# Read the count, project and requested records from a single snapshot.
+# Keep IDs and revisions bound to their SQL keys during a live session too.
+decision_rows <- function(dir,id=NULL,history=FALSE) {
+  where <- if (!is.null(id)) paste0(" WHERE target=",sql_text(id)) else ""
+  source <- if (history) "history" else "latest"
+  order <- if (history) "revision DESC" else "target"
+  text <- sqlite(dir,paste0("BEGIN; SELECT CASE WHEN ",decision_count_sql(),
+    " AND (SELECT project FROM project_info WHERE id=1) IS ",sql_text(basename(dir)),
+    " THEN 'ok' ELSE 'incomplete' END;
+    SELECT CASE WHEN json_extract(body,'$.item_id') IS target
+      AND json_extract(body,'$.revision') IS revision
+      THEN body ELSE 'incomplete' END FROM ",source,where," ORDER BY ",order,"; COMMIT;"),TRUE)
+  lines <- strsplit(text,"\n",fixed=TRUE)[[1L]]
+  if (!length(lines) || lines[1L]!="ok" || any(lines=="incomplete"))
+    stop("Incomplete review history or wrong project. Restore a verified backup.")
+  rows <- lapply(lines[-1L],jsonlite::fromJSON,simplifyVector=FALSE)
+  if (length(rows)) check_decisions(dir,rows)
+  rows
+}
+
+# Even a valid older copy of the database can be missing a newer decision.
+# The local snapshot may lag the database, never lead it or disagree at
+# the same revision. Compare human verdicts, not derived source warnings.
+check_previous_snapshot <- function(dir,current) {
+  file <- file.path(dir,"reviews.jsonl")
+  if (!file.exists(file)) return(invisible(TRUE))
+  previous <- tryCatch(lapply(readLines(file,encoding="UTF-8",warn=FALSE),
+                              jsonlite::parse_json,simplifyVector=FALSE),
+    error=function(e) stop("Cannot check review history. Set aside the damaged reviews.jsonl and reopen."))
+  if (!length(previous)) return(invisible(TRUE))
+  check_decisions(dir,previous)
+  names(current) <- vapply(current,function(row) row$item_id,"")
+  for (row in previous) {
+    saved <- current[[row$item_id]]
+    if (is.null(saved) || !isTRUE(saved$revision>=row$revision))
+      stop("The snapshot contains newer review history. Restore a verified backup.")
+    if (saved$revision==row$revision && (!identical(saved$notes,row$notes) ||
+        (!is.null(row$saved_status) && !identical(saved$status,row$saved_status))))
+      stop("The snapshot disagrees with review history. Compare the copies before continuing.")
+  }
+  invisible(TRUE)
+}
+
 init_reviews <- function(dir) {
   if (!file.exists(file.path(dir, "reviews.sqlite3")) &&
       file.exists(file.path(dir, "reviews.jsonl")))
     stop("Review history is missing. Restore the database before continuing.")
-  if (file.exists(file.path(dir,"reviews.sqlite3"))) verify_database(dir,basename(dir))
+  if (file.exists(file.path(dir,"reviews.sqlite3"))) {
+    verify_database(dir,basename(dir))
+    if (!"decision_head" %in% review_tables(dir)) {
+      check_previous_snapshot(dir,review_rows(sqlite(dir,"SELECT body FROM latest;",TRUE)))
+      preserve_reviews(dir,check_plan(dir),"before-decisions.sqlite3")
+    }
+  }
   sqlite(dir, paste0("CREATE TABLE IF NOT EXISTS project_info (
     id INTEGER PRIMARY KEY CHECK(id=1), project TEXT NOT NULL);
     INSERT OR IGNORE INTO project_info VALUES(1,",sql_text(basename(dir)),");
     CREATE TABLE IF NOT EXISTS history (
     target TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
     PRIMARY KEY(target, revision));
+    BEGIN IMMEDIATE;
+    CREATE TABLE IF NOT EXISTS decision_head (
+      id INTEGER PRIMARY KEY CHECK(id=1), n INTEGER NOT NULL CHECK(n>=0));
+    INSERT OR IGNORE INTO decision_head SELECT 1,count(*) FROM history;
+    CREATE TRIGGER IF NOT EXISTS count_decision AFTER INSERT ON history BEGIN
+      UPDATE decision_head SET n=n+1 WHERE id=1;
+    END;
+    COMMIT;
     CREATE TABLE IF NOT EXISTS writing_head (
       id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL);
     INSERT OR IGNORE INTO writing_head VALUES(1,0);
@@ -79,33 +144,38 @@ init_reviews <- function(dir) {
   publish_reviews(dir)
 }
 
+# Only these two append-only histories contribute to reviews.jsonl.
+decision_version <- function(dir) {
+  sqlite(dir,"SELECT (SELECT count(*) FROM history),(SELECT count(*) FROM library_history);",TRUE)
+}
+
 publish_reviews <- function(dir) {
-  text <- sqlite(dir, "SELECT body FROM latest ORDER BY target;")
-  rows <- if (nzchar(text)) strsplit(text, "\n", fixed = TRUE)[[1]] else character()
-  if (length(rows)) {
+  version <- decision_version(dir)
+  saved <- decision_rows(dir)
+  check_previous_snapshot(dir,saved)
+  rows <- character()
+  if (length(saved)) {
     plan <- check_plan(dir)
-    check_decisions(dir,review_rows(text),plan)
     intact <- vapply(plan$papers, function(p) original_unchanged(dir, p), logical(1))
     links <- library_checked_links(dir,library_state(library_events(dir))$links,plan)
-    hashes <- vapply(plan$papers[intact], function(p) p$hash, "")
-    rows <- vapply(rows, function(line) {
-      row <- jsonlite::fromJSON(line, simplifyVector = FALSE)
-      row$source_current <- row$source_version %in% hashes
+    rows <- vapply(saved, function(row) {
+      index <- as.integer(sub("^[^-]+-","",row$item_id))
+      row$source_current <- intact[[index]]
       row$saved_status <- row$status
       if (!row$source_current || library_recheck(links,row$item_id,row)) row$status <- "needs_investigation"
       as_json(row)
     }, "", USE.NAMES = FALSE)
   }
+  if (!identical(version,decision_version(dir)))
+    stop("The review changed while publishing. Reopen the project to refresh the snapshot.")
   replace_text(file.path(dir, "reviews.jsonl"), rows)
   invisible(TRUE)
 }
 
 get_review <- function(dir, id) {
-  x <- sqlite(dir, paste0("SELECT body FROM latest WHERE target=", sql_text(id), ";"))
-  if (!nzchar(x)) return(list(revision = 0L, status = "unreviewed", notes = ""))
-  row <- jsonlite::fromJSON(x, simplifyVector = FALSE)
-  check_decisions(dir,list(row))
-  row
+  rows <- decision_rows(dir,id)
+  if (!length(rows)) return(list(revision = 0L, status = "unreviewed", notes = ""))
+  rows[[1L]]
 }
 
 validate_review <- function(claim, status, notes, revision, result_page) {
@@ -179,6 +249,7 @@ save_review <- function(dir, claim, status, notes, revision, result_page = NULL,
   result <- sqlite(dir, paste0("BEGIN IMMEDIATE; INSERT INTO history SELECT ", key,
     ",", next_rev, ",", sql_text(as_json(row)), " WHERE (SELECT COALESCE(MAX(revision),0)
      FROM history WHERE target=", key, ")=", old$revision,
+    " AND ",decision_count_sql(),
     " AND (SELECT count(*) FROM library_history)=",length(events),"; SELECT changes(); ",
     if (nzchar(cleanup)) sub(";$", " AND changes()=1;", cleanup) else "", " COMMIT;"))
   if (trimws(result) != "1") stop("Another window saved first. Reopen and compare your note.")

@@ -570,6 +570,18 @@ try{
   await until('document.querySelector(".writing-block:last-child .linked-source")');
   assert.equal(await js('document.querySelector("#reviewChanges").textContent'),"Review changes (0)");
   console.log("PASS  writing, linked PDF, cursor return, partial acceptance, overlap, moves, undo, history and Markdown");
+  // A sign, a leading decimal point and a dose denominator must stay
+  // together. Partial acceptance must never create a third measurement.
+  for(const [was,now] of [["-.5 kg","+.7 kg"],["5 mg/kg","7 mg/mL"],["3 hours","4 days"]]){
+    await typeIn(".manuscript-input","The result was "+was+".");await savedWriting();
+    await click("#writeSuggest");await typeIn("#suggestText","The result was "+now+".");
+    await click("#writePropose");
+    await until('document.querySelector("#writeDialog[open] #writeAccept")');
+    assert.deepEqual(await js('["del","ins"].map(k=>document.querySelector("#writeBody "+k)?.textContent)'),[was,now]);
+    assert.equal(await js('document.getElementById("writeHeading").textContent'),"Change 1 of 1");
+    await click("#writeReject");await savedWriting();
+    await until('!document.getElementById("writeDialog").open');
+  }
   // A signed decimal is one decision, even if both its whole and fractional parts change.
   await typeIn(".manuscript-input","The estimated change was -12.5%.");
   await savedWriting();

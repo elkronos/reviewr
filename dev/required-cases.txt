@@ -133,3 +133,14 @@ RV132 test-assist-sweep.R 9
 RV133 test-assist-sweep.R 5
 RV134 test-assist-sweep.R 10
 RV135 test-assist-sweep.R 7
+RV136 test-followup-sweep.R 14
+RV137 test-followup-sweep.R 5
+RV138 test-followup-sweep.R 6
+RV139 test-followup-sweep.R 10
+RV140 test-followup-sweep.R 7
+RV141 test-followup-sweep.R 4
+RV142 test-followup-sweep.R 6
+RV143 test-followup-sweep.R 5
+RV144 test-followup-sweep.R 3
+RV145 test-followup-sweep.R 6
+RV146 test-followup-sweep.R 6

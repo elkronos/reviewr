@@ -201,7 +201,13 @@ window.reviewrWriting = options => {
   // Word-level changes separated by unchanged words can be judged independently.
   // Use a single replacement for very long selections to bound memory.
   function differences(original,revised) {
-    const parts=s=>s.match(/(?:[+−-]\s*)?\d+(?:[.,·⋅]\d+|[ \u202f\u00a0\u2009]\d{3}(?!\d))*(?:[eE][+-]?\d+)?(?:\s*(?:%|(?:kg|ms|mg|km|mm|cm|ml|g|s|m)\b))?|\s+|[\p{L}\p{M}\p{N}]+|[^\s]/gu)||[];
+    // Match writing_numbers in R. Keep signed decimals and compound units
+    // in one decision so a partial acceptance cannot manufacture a value.
+    const unit=/(?:percentage\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|kg|ms|mg|km|mm|cm|mL|ml|dL|dl|g|s|m|L|hr|hrs|min)[²³]?(?![\p{L}\p{M}\p{N}_])/u.source;
+    const number=/(?:[+−-]\s*)?(?:\d+(?:[.,·⋅]\d+|[ \u202f\u00a0\u2009]\d{3}(?!\d))*|[.·⋅]\d+)(?:[eE][+-]?\d+)?/u.source;
+    const tokens=new RegExp(number+String.raw`(?:\s*(?:%|`+unit+String.raw`(?:\s*\/\s*`+unit+
+      String.raw`)*))?|\s+|[\p{L}\p{M}\p{N}]+|[^\s]`,"gu");
+    const parts=s=>s.match(tokens)||[];
     const a=parts(original), b=parts(revised);
     if(original===revised) return [];
     if((a.length+1)*(b.length+1)>250000 || !a.length || !b.length)

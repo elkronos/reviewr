@@ -42,6 +42,15 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
   if ("project_info" %in% tables &&
       !identical(trimws(sqlite(dir,"SELECT project FROM project_info;",TRUE,db)),project))
     stop("Review database belongs to a different project.")
+  # A legacy database has neither the counter nor the insert trigger.
+  # Never seed a missing counter from a damaged, already upgraded history.
+  counted <- "decision_head" %in% tables
+  valid <- if (counted) decision_count_sql() else
+    "NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name='count_decision')"
+  if (trimws(sqlite(dir,paste0("SELECT ",valid,
+      " AND NOT EXISTS (SELECT 1 FROM history GROUP BY target
+       HAVING min(revision)!=1 OR max(revision)!=count(*));"),TRUE,db))!="1")
+    stop("Incomplete review history. Restore a verified backup.")
   if (any(c("writing","writing_head") %in% tables)) {
     if (!all(c("writing","writing_head") %in% tables) ||
         trimws(sqlite(dir,"SELECT revision=(SELECT count(*) FROM writing)
@@ -144,8 +153,8 @@ list_backups <- function(root) {
 
 # Keep a pre-upgrade database even when a project cannot provide a complete
 # backup. A database-only copy never appears in the restorable project list.
-preserve_reviews <- function(dir,plan) {
-  dest <- file.path(dir,"before-controls.sqlite3")
+preserve_reviews <- function(dir,plan,name="before-controls.sqlite3") {
+  dest <- file.path(dir,name)
   if (file.exists(dest)) {
     verify_database(dir,plan$id,db=dest)
     return(invisible(TRUE))

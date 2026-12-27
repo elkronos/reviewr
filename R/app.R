@@ -164,20 +164,22 @@ reviewr_server <- function(root, workers) {
           } else if (x$op == "history") {
             claim <- resolve_claim(dir,x$id)
             dispatch("history",list(project=current(),id=claim$id,rows=history_for(dir,claim$id)))
-          } else if (x$op == "restoreDecision") {
-            claim <- resolve_claim(dir,x$id)
-            row <- restore_decision(dir,claim,x$revision,x$prior)
-            exported <- tryCatch(publish_reviews(dir),error=function(e) FALSE)
-            dispatch("saved",list(project=current(),id=claim$id,review=row,exported=exported,
-                                  backups=draft_list(dir,claim)))
-          } else if (x$op == "save") {
-            claim <- resolve_claim(dir, x$id)
-            row <- if (isTRUE(x$editLink)) {
-              save_review(dir, claim, x$status, x$notes, x$revision, x$resultPage, slot, x$recovered,expected_links=x[["links"]])
-            } else save_review(dir, claim, x$status, x$notes, x$revision,expected_links=x[["links"]])
-            exported <- tryCatch(publish_reviews(dir), error = function(e) FALSE)
-            dispatch("saved", list(project = current(), id = x$id, review = row,
-                                    exported = exported, backups = draft_list(dir, claim)))
+          } else if (x$op %in% c("save","restoreDecision")) {
+            # Library changes and review publication share this lock. Never
+            # let a slower window publish its older decision after a newer one.
+            result <- project_lock(dir,{
+              claim <- resolve_claim(dir,x$id)
+              row <- if (x$op=="restoreDecision") {
+                restore_decision(dir,claim,x$revision,x$prior)
+              } else if (isTRUE(x$editLink)) {
+                save_review(dir,claim,x$status,x$notes,x$revision,x$resultPage,
+                            slot,x$recovered,expected_links=x[["links"]])
+              } else save_review(dir,claim,x$status,x$notes,x$revision,expected_links=x[["links"]])
+              exported <- tryCatch(publish_reviews(dir),error=function(e) FALSE)
+              list(project=current(),id=claim$id,review=row,exported=exported,
+                   backups=draft_list(dir,claim))
+            })
+            dispatch("saved",result)
           }
         }
       }, error = function(e) {

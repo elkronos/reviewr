@@ -99,7 +99,7 @@ library_view <- function(dir) {
   state <- library_state(events)
   sources <- library_sources(dir,plan,state$groups)
   links <- library_checked_links(dir,state$links,plan)
-  saved <- review_rows(sqlite(dir,"SELECT body FROM latest;",TRUE))
+  saved <- decision_rows(dir)
   names(saved) <- vapply(saved,function(x) x$item_id,"")
   targets <- list()
   for (c in checked_draft(dir)$claims) for (kind in c("claim","finding")) {

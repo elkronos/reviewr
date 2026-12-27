@@ -9,21 +9,29 @@ writing_origin <- function(dir) {
        doc=list(blocks=list(writing_block("opening")),pending=list()))
 }
 
+# Check every exported revision, including intermediate drafts that are
+# invisible when reading the latest manuscript.
+writing_record_sql <- function(dir) {
+  paste0("CASE WHEN json_extract(body,'$.revision') IS revision",
+    " AND json_extract(body,'$.project') IS ",sql_text(basename(dir)),
+    " AND json_array_length(body,'$.doc.blocks')>0 THEN body ELSE 'incomplete' END")
+}
+
 writing_read <- function(dir,revision=NULL) {
   if (identical(revision,0L)) return(writing_origin(dir))
   where <- if (is.null(revision)) "" else paste0(" WHERE revision=",writing_int(revision))
   row <- sqlite(dir,paste0("SELECT CASE WHEN (SELECT revision FROM writing_head WHERE id=1)
     IS (SELECT COALESCE(MAX(revision),0) FROM writing)
-    THEN COALESCE((SELECT body FROM writing",where," ORDER BY revision DESC LIMIT 1),'')
+    AND (SELECT count(*) FROM writing)=(SELECT COALESCE(MAX(revision),0) FROM writing)
+    THEN COALESCE((SELECT ",writing_record_sql(dir)," FROM writing",where,
+      " ORDER BY revision DESC LIMIT 1),'')
     ELSE 'incomplete' END;"),TRUE)
   if (trimws(row)=="incomplete") stop("Incomplete manuscript history. Restore a verified backup.")
   if (!nzchar(trimws(row))) {
     if (!is.null(revision)) stop("That writing revision is unavailable.")
     return(writing_origin(dir))
   }
-  x <- jsonlite::fromJSON(row,simplifyVector=FALSE)
-  if (!identical(x$project,basename(dir))) stop("Manuscript belongs to another review.")
-  x
+  jsonlite::fromJSON(row,simplifyVector=FALSE)
 }
 
 writing_int <- function(x,limit=.Machine$integer.max) {
@@ -141,9 +149,20 @@ writing_change <- function(dir,old,x) {
         evidence <- r$evidence[[writing_index(r$evidence,attach$id)]]
         span <- writing_span(doc$blocks[[i]]$text,list(from=r$from+attach$from,to=r$from+attach$to))
         if (!identical(span$before,evidence$quote)) stop("The proposed citation changed. Ask again.")
-        linked <- writing_link(dir,evidence$target,span)
-        doc$blocks[[i]]$links <- append(doc$blocks[[i]]$links,list(linked))
-        detail$added <- append(detail$added,list(linked))
+        # Replacing an entire cited range from its own source renews that
+        # link. Preserve distinct citations and any partially covered ranges.
+        at <- which(vapply(block$links,function(l) identical(l$id,evidence$id) &&
+          identical(l$target,evidence$target) && identical(l$from,r$from) &&
+          identical(l$to,r$to) && r$to>r$from,logical(1)))
+        if (length(at)==1L) {
+          linked <- writing_link(dir,evidence$target,span,evidence$id)
+          doc$blocks[[i]]$links[[at]] <- linked
+          detail$renewed <- append(detail$renewed,list(linked))
+        } else {
+          linked <- writing_link(dir,evidence$target,span)
+          doc$blocks[[i]]$links <- append(doc$blocks[[i]]$links,list(linked))
+          detail$added <- append(detail$added,list(linked))
+        }
       }
     }
   } else {
@@ -250,6 +269,7 @@ writing_save <- function(dir,x) project_lock(dir,{
   inserted <- sqlite(dir,paste0("BEGIN IMMEDIATE; INSERT INTO writing SELECT ",
     next_row$revision,",",sql_text(as_json(next_row)),
     " WHERE (SELECT COALESCE(MAX(revision),0) FROM writing)=",old$revision,
+    " AND (SELECT count(*) FROM writing)=",old$revision,
     "; SELECT changes(); UPDATE writing_head SET revision=",next_row$revision,
     " WHERE id=1 AND changes()=1; COMMIT;"))
   if (trimws(inserted)!="1") stop("Another window changed this manuscript.")

@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9015
+
+* Keep the last decision snapshot if the database loses a verdict, belongs to another project or disagrees with a note at the same revision. Preserve a database copy when upgrading.
+* Stop an older window from replacing a newer decision. Check intermediate manuscript versions before exporting change history.
+* Review signed decimals, time periods and measurements such as 5 mg/kg as a single edit. Check figures against current passages linked to the same claim or finding.
+* Reuse the citation when a quotation replaces its entire cited range. Place the footnote after the closing quotation mark.
+
 # reviewr 0.0.1.9014
 
 * Start with a blank paragraph or select a few words. Ask for questions, an outline, two possible theses or a draft using the excerpts you choose. All prompts use local rules.
