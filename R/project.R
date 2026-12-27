@@ -82,11 +82,21 @@ new_plan <- function(root, question, files, id=short_id()) {
   id
 }
 
+# Opening a project directly and listing it must agree on its identity.
+valid_plan_summary <- function(x,id) {
+  text <- function(value) is.character(value) && length(value)==1L &&
+    !is.na(value) && nzchar(trimws(value))
+  is.list(x) && valid_id(id) && identical(id,x[["id"]]) &&
+    text(x[["question"]]) && text(x[["created"]])
+}
+
 recent_plans <- function(root) {
   ids <- list.files(root, pattern = "^[0-9a-f]{20}$")
   plans <- lapply(ids, function(id) {
     tryCatch({
       x <- read_json(file.path(root, id, "plan.json"))
+      # A partial summary must not make sorting every other project fail.
+      if (!valid_plan_summary(x,id)) return(NULL)
       list(id = id, question = x$question, created = x$created, linked = !is.null(x[["lineage"]]), restored = !is.null(x$restored_from))
     }, error = function(e) NULL)
   })
@@ -96,7 +106,11 @@ recent_plans <- function(root) {
 
 original_unchanged <- function(dir, doc) {
   path <- file.path(dir, doc$file)
-  file.exists(path) && identical(file_hash(path), doc$hash)
+  # Keep the rest of the review usable if one original disappears,
+  # becomes unreadable or is replaced while the project is open.
+  tryCatch(isTRUE(utils::file_test("-f",path)) && identical(Sys.readlink(path),"") &&
+           file.access(path,4L)==0L && identical(file_hash(path),doc$hash),
+           error=function(e) FALSE)
 }
 
 # Only forward the process settings needed by local tools. Do not forward provider keys.

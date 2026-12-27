@@ -70,7 +70,7 @@ reviewr_server <- function(root, workers) {
   function(input, output, session) {
     current <- shiny::reactiveVal(NULL)
     render_page <- page_cache()
-    slot <- short_id()
+    slot <- NULL
     map_server(input,session,root,current)
     project_tools(input,output,session,root,current,render_page)
     writing_server(input,output,session,root,current)
@@ -82,12 +82,21 @@ reviewr_server <- function(root, workers) {
       dir <- job_path(root, id)
       if (!file.exists(file.path(dir, "plan.json"))) stop("That review is unavailable.")
       open_project(dir)
+      # Prepare the destination before replacing the active project. Each
+      # visit owns a new draft slot until the reader selects a saved draft.
+      view <- catalogue(dir)
+      entries <- thread_summary(read_thread(dir))
       replace_text(file.path(root, "last"), id)
+      slot <<- short_id()
       current(id)
-      dispatch("job", catalogue(dir))
-      dispatch("thread", list(project = id, entries = thread_summary(read_thread(dir))))
+      dispatch("opened", view)
+      dispatch("thread", list(project = id, entries = entries))
     }
-    home <- function() dispatch("home",intake_summary(intake_state(root)))
+    home <- function() {
+      summary <- intake_summary(intake_state(root))
+      current(NULL)
+      dispatch("home",summary)
+    }
     session$onFlushed(function() {
       tryCatch({
         recent()
@@ -95,11 +104,24 @@ reviewr_server <- function(root, workers) {
         if (valid_id(requested)) return(open(requested))
         last <- file.path(root, "last")
         pending <- file.path(intake_dir(root),"pending.json")
-        resume <- file.exists(pending) && length(intake_state(root)$items)>0L &&
-          (!file.exists(last) || file.mtime(pending)>=file.mtime(last))
+        resume <- file.exists(pending) && (!file.exists(last) || file.mtime(pending)>=file.mtime(last)) &&
+          tryCatch(length(intake_state(root)$items)>0L,error=function(e) {
+            if (!file.exists(last)) stop(e)
+            message_user(conditionMessage(e))
+            FALSE
+          })
         if (file.exists(last) && !resume) open(readLines(last, n = 1L, warn = FALSE))
         else home()
-      }, error = function(e) message_user(conditionMessage(e)))
+      }, error = function(e) {
+        # A missing project must not leave the new review form uninitialized.
+        tryCatch(home(),error=function(problem) {
+          # Offer Recent reviews and a retry without replacing the damaged list.
+          summary <- intake_summary(empty_intake())
+          summary$problem <- conditionMessage(problem)
+          dispatch("home",summary)
+        })
+        message_user(conditionMessage(e))
+      })
     }, once = TRUE)
     update_intake <- function(x,upload=NULL) {
       tryCatch({
@@ -116,7 +138,6 @@ reviewr_server <- function(root, workers) {
       x <- input$command
       tryCatch({
         if (x$op == "new") {
-          current(NULL)
           home()
         } else if (x$op == "recent") {
           recent()

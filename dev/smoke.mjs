@@ -3,6 +3,7 @@
 import {spawn, execFileSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync} from "node:fs";
 import {createServer} from "node:net";
+import {checkNavigation} from "./check-navigation.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
@@ -1023,6 +1024,7 @@ try{
   assert(!await js('JSON.stringify(localStorage).includes("rv-test-") || JSON.stringify(sessionStorage).includes("rv-test-")'));
   await click("#toolsDone");
   console.log("PASS  local provider, exact text, denial, price change, retry, timeout, shared balance, restart and revocation");
+  await checkNavigation({root,js,click,until,reload});
   assert.deepEqual(errors,[]);
   console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");

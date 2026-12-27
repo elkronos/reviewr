@@ -19,14 +19,30 @@ intake_path <- function(home, item) {
   paste0(job_path(home,item$id),".",item$ext)
 }
 
+empty_intake <- function() list(id=NULL,revision="empty",question="",items=list())
+
 intake_state <- function(root,locked=FALSE) {
   home <- intake_dir(root)
   file <- file.path(home,"pending.json")
-  empty <- list(id=NULL,revision="empty",question="",items=list())
+  empty <- empty_intake()
   if (!file.exists(file)) return(empty)
-  state <- read_json(file)
-  if (!valid_id(state$id) || !valid_id(state$revision) || !is.list(state$items))
-    stop("The saved import is incomplete.")
+  state <- tryCatch(read_json(file),error=function(e) NULL)
+  text <- function(x) is.character(x) && length(x)==1L && !is.na(x)
+  valid <- function(r) is.list(r) && valid_id(r[["id"]]) &&
+    text(r[["name"]]) && identical(basename(r$name),r$name) &&
+    isTRUE(r[["ext"]] %in% c("pdf","txt")) &&
+    identical(tolower(tools::file_ext(r$name)),r$ext) &&
+    text(r[["hash"]]) && grepl("^[a-f0-9]{64}$",r$hash) &&
+    is.numeric(r[["size"]]) && length(r$size)==1L && is.finite(r$size) && r$size>0
+  # Check the manifest before any operation that can unlink a staged file.
+  # A missing paper can still be removed from an otherwise healthy list.
+  if (!is.list(state) || !valid_id(state[["id"]]) || !valid_id(state[["revision"]]) ||
+      !text(state[["question"]]) || nchar(state$question)>600L ||
+      !is.list(state[["items"]]) || !length(state$items) ||
+      !all(vapply(state$items,valid,logical(1))) ||
+      anyDuplicated(vapply(state$items,function(r) r$id,"")) ||
+      anyDuplicated(vapply(state$items,function(r) r$hash,"")))
+    stop("The saved import is incomplete. Keep the Imports folder and restore a valid paper list.")
   published <- job_path(root,state$id)
   if (!file.exists(file.path(published,"plan.json"))) return(state)
   # A crash between publication and cleanup can leave the only good copy in
@@ -34,14 +50,16 @@ intake_state <- function(root,locked=FALSE) {
   if (!locked) return(project_lock(home,intake_state(root,locked=TRUE)))
   paths <- vapply(state$items,function(r) intake_path(home,r),"")
   complete <- tryCatch({
-    papers <- check_plan(published)$papers
-    length(papers)==length(paths) && all(vapply(seq_along(paths),function(i) {
-      row <- state$items[[i]]
-      p <- papers[[i]]
-      identical(row$hash,p$hash) && identical(row$name,p$name) &&
-        original_unchanged(published,p) &&
-        (!file.exists(paths[i]) || identical(file_hash(paths[i]),row$hash))
-    },logical(1)))
+    plan <- check_plan(published)
+    papers <- plan$papers
+    identical(plan$question,trimws(state$question)) &&
+      length(papers)==length(paths) && all(vapply(seq_along(paths),function(i) {
+        row <- state$items[[i]]
+        p <- papers[[i]]
+        identical(row$hash,p$hash) && identical(row$name,p$name) &&
+          original_unchanged(published,p) &&
+          (!file.exists(paths[i]) || identical(file_hash(paths[i]),row$hash))
+      },logical(1)))
   },error=function(e) FALSE)
   if (complete) {
     if (unlink(paths)!=0L || unlink(file)!=0L)

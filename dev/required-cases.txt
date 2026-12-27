@@ -144,3 +144,9 @@ RV143 test-followup-sweep.R 5
 RV144 test-followup-sweep.R 3
 RV145 test-followup-sweep.R 6
 RV146 test-followup-sweep.R 6
+RV147 test-navigation-sweep.R 4
+RV148 test-navigation-sweep.R 6
+RV149 test-navigation-sweep.R 10
+RV150 test-navigation-sweep.R 5
+RV151 test-navigation-sweep.R 4
+RV152 test-navigation-sweep.R 6

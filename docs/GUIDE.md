@@ -10,7 +10,7 @@ On macOS, double-click **Open reviewr.command**. Leave the Terminal window runni
 Rscript --vanilla run.R
 ```
 
-Close the tab to leave a review. To stop the server, press Control-C in its terminal. A running worker is separate, so use **Stop** inside the review to request a stop as well. Reopening loads the last project. **Recent reviews** lets you switch projects. The same browser profile and local address remember your place in each completed review.
+Close the tab to leave a review. To stop the server, press Control-C in its terminal. A running worker is separate, so use **Stop** inside the review to request a stop as well. Reopening loads the last project. **Recent reviews** lets you switch projects. The same browser profile and local address remember your place in each completed review. If another project fails to open, the current one stays on screen. When you return, a saved draft remains available until you restore or discard it. Starting a new note leaves the earlier draft alone.
 
 The app uses R 4.1 or later, an installed harnessr package, the other packages in [DESCRIPTION](../DESCRIPTION) and the SQLite command line shell. This checkout was tested with R 4.6.1 and harnessr 0.9.0 on macOS. Run from the checkout without an API key.
 
@@ -110,6 +110,8 @@ Choose **New review**, type a question, then **Add papers**. Select PDF and UTF-
 
 Reviewr keeps one unfinished import per local projects folder. The papers marked **Saved locally** stay under `Imports` across restarts. Reopen **New review** if the list is not already showing. Select any unfinished files again. Only copies are removed when you clear this list. **Preview plan** copies the accepted files into a new project. **Start review** runs the workflow in a separate process. Stop and resume reuse completed stages.
 
+If **New review** reports a damaged import, you can still open other projects under **Recent reviews**. Close reviewr before working on the files. Keep the whole `Imports` folder. Restore a known good copy of that folder, or move it aside and start again from your original papers. Reopen reviewr and select **Reload saved list** if the notice is still visible. Reviewr leaves the damaged list and its staged papers in place.
+
 The current limits are **100 files, 50 MB each, 512 MB combined**, 500 pages per PDF and 16 million extracted characters per file. The count and byte limits apply to the whole list across batches. A valid PDF may still exceed the text limit during extraction. Allow extra disk space for working copies, extracted text and backups. The [offline measurement](../dev/measure-import.R) uses 100 synthetic papers including a 180-page PDF and an 11 MB text file. Full-size real libraries and the maximum combined size remain unmeasured.
 
 The worker selects at most one passage per paper by matching words from the question. It uses harnessr screening and extraction with scripted clients, checks the passage against its page, and assembles a draft of quotations. Read the context yourself. Keyword matching can miss evidence and cannot establish that a conclusion is true.
@@ -158,7 +160,7 @@ To recover the original identity from trusted local storage into a clean project
 Rscript --vanilla dev/restore.R "/path/to/backup-folder" "/path/to/new-projects"
 ```
 
-Close previous versions of the app before editing an upgraded project. When you upgrade to 0.0.1.9015, reviewr checks the existing decisions against `reviews.jsonl` and saves a verified copy of the database in `before-decisions.sqlite3`. It then starts counting saved decisions to detect missing revisions.
+Close previous versions of the app before editing an upgraded project. When a build from 0.0.1.9015 onward opens a project from before that version, reviewr checks the existing decisions against `reviews.jsonl` and saves a verified copy of the database in `before-decisions.sqlite3`. It then starts counting saved decisions to detect missing revisions.
 
 For the earlier project format and the upgrade from 0.0.1.9002, the app creates a full rollback backup for an intact, idle project. An active job or unavailable source can limit the 0.0.1.9002 upgrade to a database copy in `before-controls.sqlite3`. Neither database copy can restore the whole project. Keep a full backup. The copies include private notes in plain text.
 

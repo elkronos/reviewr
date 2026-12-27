@@ -208,3 +208,19 @@ I ran [RV136 through RV146](../tests/testthat/test-followup-sweep.R) against `ef
 The follow-up adds 11 cases to the 135 earlier ones. The required suite now accounts for 1,386 assertions. The upgrade checks cover projects and backups from earlier builds, including `984cce2` and `ef276c8`.
 
 **Limits.** An earlier loss can leave no trace if both the old database and its snapshot lack the decision. Keep full backups. The measurement checks recognize a limited set of units. They cannot determine whether a claim is true. These local tests use fictional papers and make no provider requests.
+
+## 26 December 2026 · Gate 14 follow-up · Switching projects and recovering imports
+
+[RV147 to RV152](../tests/testthat/test-navigation-sweep.R) produced 14 failed assertions and three test errors on `8b11026`. RV151 already passed and protects both cases of import recovery. The [browser scenarios](../dev/check-navigation.mjs) run on a disposable copy of the sample papers. The checks revisit project isolation in RV25, interrupted imports in RV31 to RV37, changed files in RV26 and RV123, and concurrent updates in E71 and E75.
+
+| What went wrong | What changed and how to check it |
+|---|---|
+| A bad entry could hide every recent review. Opening a damaged project cleared the current source. | RV147 and RV152 check the question, identity and date fields. Keep the current view until the server has prepared the new project. The browser opens a broken review from a PDF, returns to the draft and follows the citation again. |
+| A later visit in the same tab could overwrite a private draft. | Give each visit a separate draft slot. Leave an unfinished note, return, save a different note and reload. The first note stays available for recovery. Only the saved decision appears in `reviews.jsonl`. |
+| A failed page jump could show page 2 with a page 1 label. One unavailable original could stop the whole review. | Update the number when the new page arrives. Move the paper away and retry after restoring it. RV149 also substitutes a directory and a symbolic link on macOS. The other paper stays readable. |
+| Removing a duplicate import ID could delete the wrong staged copy. A damaged list could block startup. | RV148 checks the file type and ID before removal or publication. The browser checks that a broken list stays untouched, an existing review remains available and a repaired list can be reloaded. |
+| An interrupted import could discard a different question about the same files. | RV150 and RV151 compare the trimmed question, paper names and file contents before clearing temporary copies. Keep a different question under a fresh project ID. |
+
+The six cases add 35 assertions. The required suite now contains 152 cases and 1,421 assertions. A first focused run lacked the installed package used by the two R processes in RV37. The repeat installed the current build in a temporary library and kept the original RV37 checks.
+
+**Limits.** The recovery checks use local copies on macOS. Reviewr can isolate an incomplete import. Reconstructing a missing paper or a damaged list still requires a good copy.

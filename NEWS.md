@@ -1,3 +1,9 @@
+# reviewr 0.0.1.9016
+
+* Keep your current review open when another project fails to load. If you reopen a project and start a new note, an earlier unfinished note stays available until you restore or discard it.
+* Show the number of the page still on screen during a page change. If a source goes missing, you can keep checking the other papers.
+* Check saved import entries before removing files. Preserve a pending question that differs from the published one. Isolate damaged lists so you can still open other projects.
+
 # reviewr 0.0.1.9015
 
 * Keep the last decision snapshot if the database loses a verdict, belongs to another project or disagrees with a note at the same revision. Preserve a database copy when upgrading.

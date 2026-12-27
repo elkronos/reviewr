@@ -87,20 +87,33 @@
     $("companion").replaceChildren();
     document.querySelector(".citation[aria-current],.linked-source[aria-current]")?.removeAttribute("aria-current");
   }
+  // Keep the mounted document, editor and source until the server has
+  // checked the destination. A failed switch leaves the reader in place.
+  let switching=false;
+  function switchingToProject(value) {
+    switching=value;
+    for (const node of document.querySelectorAll("header,main")) node.inert=value;
+    if (value) tell("Opening review…");
+  }
   function leaveProject() {
-    if (busy || intake.active()) return false;
+    if (switching || busy || intake.active()) return false;
     if (needsBackup()) {
       $("warning").textContent="Your draft is still saving. Wait for confirmation before leaving.";
       $("warning").hidden=false;
       return false;
     }
     remember();
+    switchingToProject(true);
+    return true;
+  }
+  function finishSwitch() {
+    switchingToProject(false);
     reading.detach();
     place=null;
+    restoring=false;
     writer.reset();
     drafts.clear();
     resetPanel();
-    return true;
   }
   function alignCitation() {
     if (target && writer.inEditor()) return writer.locate();
@@ -207,14 +220,17 @@
     if (!e.target.closest("#history,#recent")) hideHistory();
   });
   document.addEventListener("keydown", e => {
-    if ($("utility").open || $("writeDialog").open) return;
+    if (switching || $("utility").open || $("writeDialog").open) return;
     if ($("contextDialog").open || e.key !== "Escape" || e.isComposing || e.target.closest("textarea,input,select,[contenteditable]")) return;
     if (!$("history").hidden) { hideHistory(); $("recent").focus(); }
     else if (selected) returnToWork();
     else if (target || incoming) closeSource();
     else if (place?.expanded) $("expand").click();
   });
-  Shiny.addCustomMessageHandler("home", data => home(data));
+  Shiny.addCustomMessageHandler("home",data=>{
+    finishSwitch();
+    home(data);
+  });
   Shiny.addCustomMessageHandler("recent", data => {
     const box = $("history");
     box.replaceChildren(el("p","Recent reviews","eyebrow"));
@@ -229,8 +245,14 @@
   });
   const intake=window.reviewrIntake({el,button,send});
   Shiny.addCustomMessageHandler("problem", data => {
+    const failedSwitch=["new","open","trial"].includes(data.op);
+    if (failedSwitch) {
+      switchingToProject(false);
+      tell(data.message);
+    }
     if (data.op==="source") {
       if (data.request!==request || data.project!==job?.id) return;
+      if (form) form.number.value=form.current;
       incoming=null;
       restoring=false;
       if (!target) place.source=null;
@@ -254,7 +276,7 @@
       button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
     $("warning").hidden = false;
     if (data.op==="plan") intake.retry();
-    if (job && !target && data.op!=="source") render();
+    if (!failedSwitch && job && !target && data.op!=="source") render();
   });
   function heading(text) {
     const h = el("h2", text);
@@ -531,7 +553,15 @@
     else displayPapers(box,i);
     if (i<=job.completed && (i!==5 || done)) showThread(box,i);
   }
-  Shiny.addCustomMessageHandler("job", data => {
+  Shiny.addCustomMessageHandler("opened",data=>{
+    finishSwitch();
+    showJob(data);
+  });
+  Shiny.addCustomMessageHandler("job",data=>{
+    // Progress messages are never confirmation of a project switch.
+    if (job?.id===data.id) showJob(data);
+  });
+  function showJob(data) {
     intake.close();
     if (!Array.isArray(data.claims)) data.claims=[];
     if (!Array.isArray(data.findings)) data.findings=[];
@@ -559,7 +589,7 @@
       else if (entering && keyReady()) reading.restoreDraft();
       else if (entering) window.scrollTo(0,0);
     }
-  });
+  }
 
   function fillThread(focus=false) {
     const history=$("conversation");
@@ -883,8 +913,12 @@
     },"quiet");
     link.id="linkResult";
     number.onchange=()=>{
-      if(number.value && number.checkValidity() && Number(number.value)!==form.current) load(Number(number.value));
-      else number.value=form.current;
+      const requested=number.valueAsNumber;
+      const valid=number.checkValidity() && Number.isInteger(requested);
+      // The label always describes the mounted page, including during a
+      // pending load or when navigation is paused while saving a review.
+      number.value=form.current;
+      if (valid && requested!==form.current) load(requested);
     };
     number.onkeydown=e=>{if(e.key==="Enter") number.blur();};
     const nav=el("div",null,"bar page-nav");

@@ -19,7 +19,7 @@ window.reviewrIntake=options=>{
     choose.disabled=busy || stale || !state || state.items.length>=state.limits.files;
     choose.textContent=state?.items.length?"+ Add more papers":"+ Add papers";
     for (const id of ["example","new","recent","tools"]) $(id).disabled=blocked();
-    question.disabled=planning;
+    question.disabled=planning || !!state?.problem;
   }
   function render() {
     if (!state) return;
@@ -151,6 +151,10 @@ window.reviewrIntake=options=>{
   function open(data) {
     close();
     state=data;
+    if (state.problem) {
+      stale=true;
+      errors=[state.problem];
+    }
     const lim=state.limits;
     $("capacity").textContent="Up to "+lim.files+" PDF or TXT files · "+lim.fileMB+" MB each · "+lim.totalMB+" MB total";
     $("sourceRules").textContent="Use PDFs with selectable text (up to "+lim.pages+" pages) or UTF-8 text files. Up to "+
