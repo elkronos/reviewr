@@ -2,6 +2,7 @@
 
 * Prepare a private Mac installer with local copies of the 42 required R packages. Use it to reinstall offline without changing shared libraries. See the [installation guide](docs/RELEASE.md).
 * Check the complete file list and the contents of copied packages. Reject incomplete archives and changes to installed application files. Keep library names with spaces and brackets intact when starting workers.
+* Test one ZIP against both harnessr versions with `node dev/release.mjs`. Verify the saved results and the private installer using `--verify`.
 
 # reviewr 0.0.1.9025
 

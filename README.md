@@ -38,7 +38,7 @@ The browser demo resets on reload. The local app saves your work between session
 
 ## Run reviewr
 
-If you already have the Mac development bundle, follow the [offline installation and recovery guide](docs/RELEASE.md). The installer uses the R packages already on your Mac and keeps each version in a separate folder.
+If you have the Mac development bundle, follow the [offline installation and recovery guide](docs/RELEASE.md). The small ZIP uses packages already installed on your Mac. You can also prepare a private copy that includes the required packages for later reinstalls.
 
 ### Run from a checkout
 

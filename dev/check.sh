@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--release" ]; }; then
-  echo "Usage: bash dev/check.sh [--release]"
+if [ "$#" -ne 0 ] && { [ "$1" != "--release" ] || { [ "$#" -ne 1 ] && [ "$#" -ne 3 ]; }; }; then
+  echo "Usage: bash dev/check.sh [--release [ZIP SHA256]]"
   exit 1
 fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/reviewr-check.XXXXXXXX")
@@ -30,6 +30,9 @@ fi
   for (p in c("harnessr","shiny","processx","ps","pdftools","png","jsonlite","digest","zip","testthat"))
     cat(p,as.character(packageVersion(p)),"\n")'
 } >"$out/versions.txt"
+if [ "${1:-}" = --release ]; then
+  Rscript --vanilla -e 'cat(unname(tools::sha256sum(system.file("R","harnessr.rdb",package="harnessr",mustWork=TRUE))),"\n",sep="")' >"$out/engine.sha256"
+fi
 
 for file in *.command packaging/*.command dev/*.sh; do bash -n "$file"; done
 bash dev/check-launcher.sh
@@ -38,9 +41,24 @@ release=$(awk '/^Version: / {print $2}' DESCRIPTION)
 grep -Fq "data-reviewr-build=\"$release\"" inst/app/workspace.html
 for file in dev/*.mjs; do node --check "$file"; done
 node dev/check-chrome.mjs
+node dev/check-release-tools.mjs
 if [ "${1:-}" = --release ]; then
-  bash dev/build-offline.sh "$out/bundle"
-  cp "$out/bundle/build.log" "$out/build.log"
+  if [ "$#" -eq 1 ]; then
+    bash dev/build-offline.sh "$out/bundle"
+    cp "$out/bundle/build.log" "$out/build.log"
+  else
+    # A paired release run supplies its one trusted, locally built archive.
+    test -z "$(git status --porcelain)"
+    mkdir "$out/bundle"
+    filename="reviewr-$release-macOS-arm64.zip"
+    cp "$2" "$out/bundle/$filename"
+    (
+      cd "$out/bundle"
+      shasum -a 256 "$filename" >"$filename.sha256"
+      test "$(cut -d' ' -f1 "$filename.sha256")" = "$3"
+      /usr/bin/unzip -q "$filename"
+    )
+  fi
   cp "$out/bundle"/reviewr-*-arm64/reviewr_*.tar.gz "$out/"
   bash dev/check-offline.sh "$out" 2>&1 | tee "$out/install.log"
 else
@@ -65,4 +83,10 @@ QA_OUTPUT="$out" node dev/check-pages.mjs 2>&1 | tee "$out/pages.log"
 QA_PLAN="$out/plan" QA_LIBRARY="$out/library" QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"
 manifest >"$out/after.sha256"
 cmp "$out/source.sha256" "$out/after.sha256"
+if [ "${1:-}" = --release ]; then
+  test -z "$(git status --porcelain)"
+  test "$(cat "$out/base.txt")" = "$(git rev-parse HEAD)"
+  (cd "$out"/bundle/reviewr-*-arm64 && shasum -a 256 --status -c SHA256SUMS)
+  cmp "$out"/bundle/reviewr-*-arm64/reviewr_*.tar.gz "$out"/reviewr_*.tar.gz
+fi
 printf 'PASS  source files match the tested version\n'

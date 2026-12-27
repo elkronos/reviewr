@@ -56,6 +56,22 @@ Use the maintainer contact in `DESCRIPTION` or [open a public issue](https://git
 
 ## Build and verify the bundle
 
-From a clean, committed checkout, run `bash dev/check.sh --release`. It prints a private records directory. The `bundle` subfolder contains the ZIP, its checksum and the extracted files. The checks use a disposable home, install the extracted package, test recovery in separate processes and run the regular package and browser suite. Repeat in a clean checkout for each dependency set. For packaging alone, use `bash dev/build-offline.sh "$HOME/Desktop/reviewr-build"` with a new output directory outside the checkout. A new build needs its own checks.
+Run from a clean checkout that includes the history back to `6a760b9`. Use Node 20 or later, Chrome, testthat and the system tools listed above. The release checks require the isolated patch runner. Set `CHROME` if you keep Chrome outside Applications.
+
+Keep harnessr 0.9.0 and 0.9.0.9000 in separate R libraries. Each argument below is the library directory that contains the corresponding `harnessr` folder. Replace the two sample paths. Use a new output folder outside Git.
+
+```sh
+out="$HOME/Desktop/reviewr-check-$(git rev-parse --short HEAD)"
+node dev/release.mjs "$out" "/path/to/stable-library" "/path/to/development-library"
+node dev/release.mjs --verify "$out"
+```
+
+The first command builds once. Two fresh local checkouts each unpack the same ZIP, run the installer in a disposable home, check the bundled R source package and exercise the browser. The runner checks the individual results against the previous 184 required cases and the current case list. It checks the harnessr code used by each installation, the navigation targets and the source hashes. All required checks must finish successfully. A missing or failed result leaves the output without a passing report. Read `stable/run.log` and `candidate/run.log` and use a new directory after correcting the problem.
+
+- **release.json** records the exact commit and ZIP, package fingerprints, individual evidence file hashes and navigation results. This file appears only after both configurations pass. A local script can read it without opening project data. It carries no approval to distribute software.
+- **Offline installer** includes the stable R packages. Keep it and the detailed logs private. The logs contain local paths. The small ZIP and its checksum are separate.
+- **--verify** checks the results again against the same clean checkout and the recorded files. It runs the private installation check. It makes no downloads and does not repeat the full test suite. Only use records and installers from a trusted source.
+
+For one local configuration run `bash dev/check.sh --release`. To build without testing, use `bash dev/build-offline.sh "$HOME/Desktop/reviewr-build"` with a new destination. A single run or an untested rebuild cannot replace the paired check.
 
 The offline drills use temporary homes on one configured machine and fictional projects with real project files. Public distribution still needs clean-machine verification, user and accessibility sessions, independent harnessr release checks and a decision on the exact artifact. No live provider is enabled.

@@ -1,0 +1,76 @@
+// Synthetic failures must block the same verifier used on the complete run.
+import assert from "node:assert/strict";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {mkdtempSync,rmSync,writeFileSync,readFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
+import {manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
+
+const dir=mkdtempSync(join(tmpdir(),"reviewr-fixture-"));
+const cases="RV01 test-a.R 3\nRV02 test-b.R 2\n";
+const csv='"id","file","passed"\n"RV01","test-a.R",3\n"RV02","test-b.R",2\n';
+const passed="[ FAIL 0 | WARN 0 | SKIP 0 | PASS 5 ]\n";
+const records=cases.trim().split("\n").map(x=>"REVIEWR_CASE "+x+"\n").join("");
+const ctx={commit:"b".repeat(40),zip:"a".repeat(64),tar:"d".repeat(64),engine:"0.9.0",
+  source:"source\n",expected:manifest(cases)};
+const fingerprint="e".repeat(64);
+const page={feedback:15,elapsed:130};
+const pass={changes:100,requests:3,mounted:1,stale:[],memory:{usedSize:12,server:{heapMiB:35,rssBytes:100}}};
+const timings={system:{browser:"fixture"},passes:Array(24).fill(pass),extraWindows:0,
+  warm:Array(20).fill(page),cold:page,secondPage:page,warmP95:130,maxFeedback:15,libraryOpen:390,withinTargets:true};
+const write=(name,data)=>writeFileSync(join(dir,name),data);
+const data={"check.log":"Status: OK\n","testthat.Rout":passed+records,"cases.csv":csv,
+  "base.txt":ctx.commit,"archive.sha256":ctx.zip,"package.sha256":ctx.tar,
+  "source.sha256":ctx.source,"after.sha256":ctx.source,"run.log":"PASS  source files match the tested version\n",
+  "diagnostics.txt":"harnessr 0.9.0\n","versions.txt":"harnessr 0.9.0\n","private-diagnostics.txt":"harnessr 0.9.0\n",
+  "acceptance.json":JSON.stringify(timings),"engine.sha256":fingerprint,
+  "library.sha256":fingerprint+"  harnessr/R/harnessr.rdb\n"};
+for(const [name,markers] of Object.entries(stages)) data[name]=markers.join("\n");
+function refuse(file,changed) {
+  write(file,changed);
+  assert.throws(()=>review(dir,ctx),Error,"Accepted changed "+file);
+  write(file,data[file]);
+}
+try {
+  for(const file of files) write(file,data[file]||"recorded\n");
+  assert.equal(review(dir,ctx).passed,5);
+  successful(0,null);
+  for(const [code,signal] of [[1,null],[null,null],[null,"SIGTERM"],[124,null],[0,"SIGINT"]])
+    assert.throws(()=>successful(code,signal));
+  assert.throws(()=>preserves(ctx.expected,manifest("RV01 test-a.R 5\n")));
+  assert.throws(()=>manifest(cases+cases));
+  assert.throws(()=>manifest(""));
+  for(const f of ["archive.sha256","engine.sha256","package.sha256","base.txt","after.sha256"])
+    refuse(f,"0".repeat(data[f].length));
+  refuse("versions.txt","harnessr 0.9.0.9000");
+  refuse("check.log","Status: 1 WARNING");
+  refuse("run.log","PASS  package checks only\n");
+  refuse("browser.log","PASS  24 bursts of 100 changes");
+  refuse("install.log",data["install.log"].replace("private offline installer","installation skipped"));
+  for(const delta of [{extraWindows:1},{passes:timings.passes.slice(1)},
+    {passes:[{...pass,stale:["old"]},...timings.passes.slice(1)]},
+    {warmP95:90},{warm:Array(20).fill({...page,elapsed:900}),warmP95:900}])
+    refuse("acceptance.json",JSON.stringify({...timings,...delta}));
+  write("required.txt",cases);
+  for(const log of [records,passed+passed+records,passed.replace("SKIP 0","SKIP 1")+records,
+    passed+records.replace("test-a.R","test-c.R"),passed+records.replace("RV02","RV01"),
+    passed+records.replace(" 3"," 2").replace("b.R 2","b.R 3"),
+    passed+records.replace(" 2"," 3"),passed+records,passed+"REVIEWR_CASE RV01 test-a.R 5\n"]) {
+    write("testthat.Rout",log);
+    const good=log===passed+records;
+    if(!good) assert.throws(()=>review(dir,ctx));
+    const output=join(dir,"actual.csv");
+    rmSync(output,{force:true});
+    const result=spawnSync("Rscript",["--vanilla","dev/check-cases.R",join(dir,"required.txt"),
+      join(dir,"testthat.Rout"),output],{encoding:"utf8"});
+    assert.equal(result.signal,null);
+    if(good) {
+      assert.equal(result.status,0,result.stderr);
+      assert.equal(readFileSync(output,"utf8"),csv);
+    } else {
+      assert.equal(result.status,1);
+      assert.throws(()=>readFileSync(output),{code:"ENOENT"});
+    }
+  }
+  console.log("PASS  incomplete jobs, inconsistent counts, changed inputs, skipped cases and stale navigation blocked");
+} finally {rmSync(dir,{recursive:true,force:true});}

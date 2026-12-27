@@ -368,3 +368,18 @@ Repeat the full sweep on 0.0.1.9025. Keep the earlier results separate. In addit
 ### Gate 17 follow-up · Guide links in the Mac bundle
 
 The release notes in the ZIP built from `f5bd6b1` used paths relative to the checkout. The installation guide sat next to the notes and the first-time study instructions require a checkout. Point to the local guide and link the moderator to the repository. Check every local file link in the three Markdown files after extraction and again after installation. This changes packaging only. Repeat the release checks on the new archive.
+
+## 27 December 2026 · Gate 17 · Offline release infrastructure
+
+The baseline is `6a760b9` with 184 cases and 1,698 assertions on each harnessr version. Retain all of them. RV185 brings the list to 185 cases and 1,700 assertions. Run the [paired release check](RELEASE.md#build-and-verify-the-bundle) from the committed tree. Preserve its ZIP, checksum, `release.json`, case tables, installation logs and browser observations outside Git. Verify the evidence again before using it. A failed or incomplete run keeps the release open.
+
+The sweep revisited RV13 through RV16, RV176 through RV184, the reader's concurrent saves, the harnessr literal deletion test and E14, E19, E21, E32, E54, E61, E75 and E89 in the local error register. Online issues were outside this offline check.
+
+| Reproduction or risk | Permanent check |
+| --- | --- |
+| Removing the NEWS entry from the checksum list and changing the file still allowed installation. An edited installed workspace still passed diagnostics. | Require every bundle file and verify the installed files against their recorded contents. Test both changes and a changed dependency with the same version. |
+| A library named with brackets could silently select the similarly named library next door. On the baseline both assertions in RV185 failed. | Escape literal library paths for the worker. Use the private installer with user and site libraries hidden and run the document and patch workers from an installation path with brackets. |
+| Raising one case count without changing the printed total passed the former case checker. | Require one complete matching summary. Refuse a shortened, moved, missing or duplicate case, a skipped case, a substituted count and an incomplete process. |
+| Separate builds could produce different archives for each engine. A stale result could be mistaken for a new pass. | Build once, compare the tested ZIP and source package, verify the selected harnessr code, and write the final report only after both independent runs finish. Recheck the saved results against that revision and the archive. |
+
+The private copy still depends on system software on the Mac where it was prepared. Hosted application CI, clean systems, signing, human acceptance and an independent harnessr release decision remain open.

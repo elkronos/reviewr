@@ -17,3 +17,5 @@ node_modules/
 
 __pycache__/
 *.pyc
+local-packages/
+Offline installer/
