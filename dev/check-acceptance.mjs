@@ -64,7 +64,7 @@ async function access({js,call,until,resize,reload,click,screenshot}) {
   }
   await tap("open-claim-1");await until(page(2));
   assert.equal(await js('document.querySelector("#note").value'),"Count entries, not people.");
-  assert(await js("document.documentElement.scrollWidth<=innerWidth"));
+  assert(await js("document.documentElement.scrollWidth<=document.documentElement.clientWidth"));
   await screenshot("reflow-2x");
   await resize(375,750);await tap("prevPage");await until(page(1));
   await tap("backToDraft");await until('document.activeElement.id==="open-claim-1"');

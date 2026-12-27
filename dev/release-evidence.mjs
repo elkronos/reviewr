@@ -69,9 +69,11 @@ export function navigation(data) {
   const feedback=Math.max(...samples.map(x=>x.feedback));
   assert.equal(warm,data.warmP95);
   assert.equal(feedback,data.maxFeedback);
+  const ms=value=>positive(value)?Math.ceil(value):"invalid";
   assert(positive(data.libraryOpen) && data.libraryOpen>0 && data.libraryOpen<=2000 &&
     data.cold.elapsed<=2000 && warm<=500 && feedback<=100 && data.withinTargets===true,
-    "Inspect navigation measurements before accepting this build");
+    "Navigation targets missed (ms). Library "+ms(data.libraryOpen)+", first PDF "+ms(data.cold.elapsed)+
+    ", warm p95 "+ms(warm)+", feedback "+ms(feedback));
   return {libraryMs:data.libraryOpen,firstPdfMs:data.cold.elapsed,warmP95Ms:warm,
     feedbackMs:feedback,changes:2400,extraWindows:0,stale:0,browser:data.system.browser};
 }
@@ -85,7 +87,8 @@ export const stages={
   "study.log":["PASS  disposable session"],
   "import.log":["PASS  large mixed review"],
   "pages.log":["PASS direct links to all five examples"],
-  "browser.log":["PASS  inspect an incompatible plan","PASS  R and CSV checks","PASS  keyboard page turns",
+  "browser.log":["PASS  inspect an incompatible plan","PASS  R and CSV checks","PASS  scrollbar gutter",
+    "PASS  workspace shortcuts","PASS  keyboard page turns",
     "PASS  stopped job","PASS  24 bursts of 100 changes","PASS  scripted conversation","PASS  passage comparison",
     "PASS  find in papers","PASS  local search through all 100 papers"]
 };

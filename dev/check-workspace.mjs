@@ -35,7 +35,7 @@ export async function recoveredWindow(url,folder,output) {
     assert.equal(await inspect("document.title"),"Recovered copy | reviewr");
     assert.match(await inspect('document.querySelector("#recovered").innerText'),/Recovered copy.*\d\d:\d\d:\d\d/);
     assert.equal(await inspect('document.querySelector("meta[name=reviewr-recovery]").content'),copy);
-    assert.equal(await inspect('document.querySelector("#recovered")?.offsetHeight>0 && document.documentElement.scrollWidth<=innerWidth'),true);
+    assert.equal(await inspect('document.querySelector("#recovered")?.offsetHeight>0 && document.documentElement.scrollWidth<=document.documentElement.clientWidth'),true);
     writeFileSync(join(output,"recovered.png"),Buffer.from((await call("Page.captureScreenshot",{format:"png"})).data,"base64"));
     await inspect('document.querySelector("#open-claim-1").click()');
     await until('document.querySelector("#note")?.value==="Preserve my decision"');

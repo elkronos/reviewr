@@ -455,3 +455,7 @@ In a separate local reproduction, Chrome connected but waited for macOS Keychain
 The [installed server check](https://github.com/elkronos/reviewr/actions/runs/52169392001) caught a second process exiting without reporting the workspace conflict. With macOS SQLite, two of 60 attempts to start a competing writer entered the protected code. A separate probe caught SQLite printing `ready` and a lock error together. The old command put the request and its acknowledgment on the same line.
 
 [The lock helper](../R/jobs.R) now sends the acknowledgment on a separate line, checks both output streams and requires the process to be alive. [RV207](../tests/testthat/test-release.R) exercises conflicting signals, a dead process, silence, duplicate replies, contention and release. The corrected build blocked 100 competing writers with system SQLite 3.54.0 and another 100 with 3.55.0. The paired checks require 207 cases and 1,932 assertions per harnessr version.
+
+## 27 December 2026 · Narrow windows with scrollbars
+
+Both R checks passed on [26d70c4](https://github.com/elkronos/reviewr/actions/runs/52170831757). The browser check failed at the 320-pixel home screen. Reserving a 15-pixel scrollbar locally reproduced the failure. The document occupied all 305 available pixels, while the old test required exactly 320. [The layout check](../dev/check-layout.mjs) now compares content width with the usable viewport. It also adds one pixel of overflow and requires the check to catch it. All seven viewport sizes passed locally with both scrollbar arrangements.

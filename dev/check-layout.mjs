@@ -10,7 +10,29 @@ export async function checkLayout({js,click,until,call,screenshot,closeVisible})
     await wait(110);
     await fits();
   };
-  const fits=async()=>assert.equal(await js("document.documentElement.scrollWidth-innerWidth"),0,"Page must reflow");
+  // innerWidth includes a classic scrollbar. Compare content with the space
+  // it can use, including when the operating system reserves a gutter.
+  const overflow="document.documentElement.scrollWidth-document.documentElement.clientWidth";
+  const fits=async()=>assert.equal(await js(overflow),0,"Page must reflow");
+  async function checkScrollbar() {
+    await js('(()=>{const style=document.createElement("style");style.id="qa-scrollbar";'+
+      'style.textContent="html{overflow-y:scroll}html::-webkit-scrollbar{width:15px}";'+
+      'document.head.append(style)})()');
+    try {
+      await until("document.documentElement.clientWidth<innerWidth");
+      await fits();
+      await js('(()=>{const wide=document.createElement("div");wide.id="qa-overflow";'+
+        'wide.style.cssText="position:absolute;left:0;top:0;height:1px;width:"+'+
+        '(document.documentElement.clientWidth+1)+"px";document.body.append(wide)})()');
+      assert.equal(await js(overflow),1);
+      await assert.rejects(fits(),/Page must reflow/);
+    } finally {
+      await js('document.getElementById("qa-overflow")?.remove();document.getElementById("qa-scrollbar").remove()');
+    }
+    await js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+    await fits();
+    console.log("PASS  scrollbar gutter and one-pixel overflow detection");
+  }
   const use=async s=>{await until(visible(s));await click(s);};
   const keyboard=async(key,windowsVirtualKeyCode)=>{
     for(const type of ["keyDown","keyUp"])
@@ -23,6 +45,7 @@ export async function checkLayout({js,click,until,call,screenshot,closeVisible})
   await until(visible("#question")+' && !document.querySelector("main").inert');
   await page(320,640);
   await screenshot("home-phone");
+  await checkScrollbar();
   await js('document.getElementById("question").value="My unfinished question";document.getElementById("startCode").focus()');
   await keyboard("Enter",13);
   await until(visible("#startPatch"));

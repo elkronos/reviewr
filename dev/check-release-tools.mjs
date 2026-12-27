@@ -89,6 +89,7 @@ try {
   refuse("check.log","Status: 1 WARNING");
   refuse("run.log","PASS  package checks only\n");
   refuse("browser.log","PASS  24 bursts of 100 changes");
+  refuse("browser.log",data["browser.log"].replace("PASS  scrollbar gutter",""));
   refuse("install.log",data["install.log"].replace("private offline installer","installation skipped"));
   for(const delta of [{extraWindows:1},{passes:timings.passes.slice(1)},
     {passes:[{...pass,stale:["old"]},...timings.passes.slice(1)]},

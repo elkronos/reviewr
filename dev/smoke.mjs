@@ -60,7 +60,7 @@ async function screenshot(label){
 async function resize(width,height=920){
   await call("Emulation.setDeviceMetricsOverride",{width,height,mobile:false,deviceScaleFactor:1});
   await wait(110);
-  assert.equal(await js("document.documentElement.scrollWidth <= innerWidth"),true);
+  assert.equal(await js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),true);
 }
 try{
   const url="http://127.0.0.1:"+port;
