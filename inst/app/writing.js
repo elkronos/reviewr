@@ -373,6 +373,18 @@ window.reviewrWriting = options => {
     kind.onchange=query.oninput=filter;
     filter();query.focus();
   }
+  function selectCitation(b,l) {
+    modal.close();
+    const t=area(b.id),chars=Array.from(b.text);
+    t.focus();
+    t.setSelectionRange(chars.slice(0,l.from).join("").length,chars.slice(0,l.to).join("").length);
+    t.scrollIntoView({block:"center"});
+    caret(b);
+  }
+  function compare(b,l) {
+    if(!options.compare({revision:revision(),block:b.id,link:l.id},()=>selectCitation(b,l)))
+      message("Wait for the source reader to finish loading, then compare again.");
+  }
   function manage(b,l) {
     show("Citation details");
     const t=source(l.target);
@@ -384,14 +396,8 @@ window.reviewrWriting = options => {
       modal.close();draw();
     },"primary");
     move.disabled=!t.available;
-    const find=action("Select text","findCitation",()=>{
-      modal.close();
-      const t=area(b.id);
-      const chars=Array.from(b.text);
-      t.focus();
-      t.setSelectionRange(chars.slice(0,l.from).join("").length,chars.slice(0,l.to).join("").length);
-      caret(b);
-    });
+    const find=action("Select text","findCitation",()=>selectCitation(b,l));
+    content.append(action("Compare passages","compareCitation",()=>compare(b,l)));
     content.append(bar(find,move,action("Remove link","unlinkCitation",()=>mutate("unlink",{source:b.id,link:l.id,block:b.id}),"quiet")));
   }
   function links(b) {
@@ -438,6 +444,24 @@ window.reviewrWriting = options => {
     send("check",{},data=>{
       show("Check & export");
       content.append(el("p","Local checks compare each paragraph with the linked excerpts. "+data.unchecked,"muted"));
+      if(data.links.length) {
+        const list=el("div");
+        for(const ref of data.links) {
+          const b=block(ref.block),l=b.links.find(x=>x.id===ref.id);
+          const name="¶ "+(doc().blocks.indexOf(b)+1)+" · "+ref.label+" · p. "+ref.page;
+          const btn=action("Compare passages",null,()=>compare(b,l),"check-link compare-link");
+          const words=Array.from(b.text).slice(l.from,l.to).join("");
+          btn.append(el("small",name+" · "+ref.comparison.passages.length+" "+
+            (ref.comparison.passages.length===1?"passage":"passages")),
+            el("span",words.length>88?words.slice(0,85)+"…":words||"Linked at the cursor"));
+          list.append(btn);
+        }
+        if(data.links.length>2) {
+          const group=el("details");
+          group.append(el("summary","Compare passages by citation ("+data.links.length+")"),list);
+          content.append(group);
+        } else content.append(list);
+      }
       if(!data.flags.length) content.append(el("p","No issues found by the available checks."));
       for(const f of data.flags) {
         content.append(action("¶ "+f.position+" · "+f.type+" · "+f.message,null,()=>{

@@ -2,7 +2,7 @@
 window.reviewrLibrary=options=>{
   "use strict";
   const {el,action,row,show,request,content,notice,current,ready,dialog}=options;
-  let data,selected,target,term,filter,back,reader,restore;
+  let data,selected,target,term,filter,back,reader,restore,selectCitation;
   const $=id=>document.getElementById(id);
   const labels={title:"Title",authors:"Authors",year:"Year",edition:"Edition",doi:"DOI"};
   const names={edit:"Correct metadata",group:"Group sources",split:"Separate sources",
@@ -290,18 +290,68 @@ window.reviewrLibrary=options=>{
       box.append(choice,action("Inspect match","libInspect"+i,()=>read({...m,source,occurrence:i+1},m.spans[0].page),"quiet"));
     }
   }
+  function compare(selection,select) {
+    selectCitation=select;
+    show("library","Compare passages",null);
+    request("libraryCompare",null,selection);
+  }
+  function libraryCompare(result) {
+    if(result.project!==current()?.id) return;
+    const {view,text,token}=result;
+    const grid=el("div",null,"compare-grid"),left=el("section"),right=el("section");
+    left.append(el("small","Your text · ¶ "+result.position+" · v"+result.revision));
+    if(view.selected) left.append(el("p",text,"compare-words"));
+    else left.append(el("p","Linked at the cursor. Move this citation to a selection to check the wording."));
+    if(view.recheck) left.append(el("p","The cited text changed. Check the selection.","writing-warning"));
+    if(view.split) left.append(el("p","The numbers appear in separate passages. Check what each one measures.","writing-warning"));
+    left.append(action(view.selected?"Select in manuscript":"Go to cursor","compareSelect",()=>{
+      dialog.close();selectCitation();
+    }),hint("Read the surrounding text before deciding what the evidence supports."));
+    for(const [i,p] of view.passages.entries()) {
+      const box=el("section",null,"compare-passage");
+      const kind={original:"Original",passage:"Passage",result:"Result"}[p.kind];
+      box.append(el("small",kind+" · "+p.label+" · p. "+p.page));
+      if(p.file!==p.label) box.append(el("small",p.file));
+      if(!p.current) box.append(el("p","Source changed or missing. Restore the original to compare.","writing-warning"));
+      else {
+        box.append(el("p",p.quote,"compare-words"));
+        if(p.checked) {
+          if(p.found.length) box.append(el("p","Found here · "+p.found.join(", "),"lib-value"));
+          if(p.missing.length) box.append(el("p","Absent here · "+p.missing.join(", "),"compare-missing"));
+          for(const issue of p.issues) {
+            if(["Number","Causality"].includes(issue.type)) continue;
+            box.append(hint(issue.type==="Quote"?"Check the quotation against this passage.":
+              issue.type==="Possible contradiction"?issue.message:issue.type+" · "+issue.message));
+          }
+        }
+        const open=action("View page "+p.page,"comparePage"+i,()=>{
+          open.focus({preventScroll:true});
+          reader={returnTo:capture(),token,index:i+1,file:p.file,link:{spans:p.pages.map(page=>({page}))}};
+          loadPage(p.page);
+        });
+        open.setAttribute("aria-label","View page "+p.page+" of "+p.file+" · "+kind);
+        box.append(open);
+      }
+      right.append(box);
+    }
+    grid.append(left,right);
+    content.append(grid);
+  }
   function read(l,page) {
     const collecting=!!$("libQuote") && !l.spans;
     reader={returnTo:capture(),link:l,large:false,text:collecting,collecting};
     loadPage(page);
   }
   function loadPage(page) {
+    if(reader.token) return request("libraryComparePage",null,{token:reader.token,index:reader.index,page});
     const l=reader.link;
     request("libraryPage",null,{page,source:l.source,link:l.id,occurrence:l.occurrence});
   }
   function libraryPage(p) {
     const l=reader.link;
-    show("library",source(p.source).file,reader.returnTo);
+    const file=reader.file || source(p.source).file;
+    show("library",file,reader.returnTo);
+    if(p.ambiguous) content.append(hint("The wording repeats on this page. Check each occurrence. No match was selected."));
     // Keep the number in sync with the visible page until the new page arrives.
     function go(page) {
       number.value=p.page;
@@ -340,7 +390,7 @@ window.reviewrLibrary=options=>{
     viewport.tabIndex=0;
     if(p.image) {
       const art=el("div",null,"page-art"),img=el("img");
-      img.alt=source(p.source).file+" · Page "+p.page;
+      img.alt=file+" · Page "+p.page;
       img.src="data:image/png;base64,"+p.image.png;
       art.append(img);
       for(const b of p.image.boxes) {
@@ -384,5 +434,5 @@ window.reviewrLibrary=options=>{
     }
     content.append(done);
   }
-  return {open,views:{library,libraryPreview,libraryMatches,libraryPage,libraryUpload}};
+  return {open,compare,views:{library,libraryCompare,libraryPreview,libraryMatches,libraryPage,libraryUpload}};
 };

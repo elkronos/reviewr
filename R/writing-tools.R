@@ -55,8 +55,11 @@ writing_checks <- function(dir,row,offers=FALSE) {
         if (item$verdict!="verified" || item$pending)
           flag("Review",paste(item$label,gsub("_"," ",item$verdict),if (item$pending) "with draft" else ""))
       } else flag("Source","A cited source or excerpt is unavailable or changed.")
+      span <- writing_span(b$text,link)
+      comparison <- passage_comparison(span$before,link,valid,extra)
+      if (comparison$split)
+        flag("Split figures",paste0(item$label,". The numbers appear in separate passages. Compare their context."))
       if (valid && link$to>link$from) {
-        span <- writing_span(b$text,link)
         available <- offers
         for (issue in passage_checks(span$before,linked_quotes)) {
           offer <- NULL
@@ -73,7 +76,7 @@ writing_checks <- function(dir,row,offers=FALSE) {
       if (isTRUE(link$recheck)) flag("Anchor","The cited wording changed. Check its location.")
       refs[[link$id]] <- list(id=link$id,target=link$target,block=b$id,
         label=if (is.null(item)) link$target else item$label,page=link$page,
-        source_version=link$source_version,current=valid,verdict=item$verdict)
+        source_version=link$source_version,current=valid,verdict=item$verdict,comparison=comparison)
       if (length(extra)) refs[[link$id]]$support <- lapply(extra,function(l)
         list(id=l$id,label=labels[[l$source]]$label,source_version=l$source_version,
              current=l$current,pages=lapply(l$spans,function(s) s$page)))

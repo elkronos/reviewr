@@ -190,3 +190,7 @@ RV189 test-workspace-recovery.R 15
 RV190 test-workspace-recovery.R 7
 RV191 test-workspace-recovery.R 5
 RV192 test-workspace-recovery.R 4
+RV193 test-passage-comparison.R 16
+RV194 test-passage-comparison.R 14
+RV195 test-passage-comparison.R 11
+RV196 test-passage-comparison.R 8

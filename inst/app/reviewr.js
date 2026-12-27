@@ -30,6 +30,7 @@
   const context=window.reviewrContext({el,button,current:()=>job,queue:(id,choice)=>writer.fromDiscussion(id,choice),viewSource:c=>citation(c)});
   const writer=window.reviewrWriting({el,button,current:()=>job,place:()=>place,render,
     askParagraph:context.askParagraph,
+    compare:(selection,select)=>projectTools.compare(selection,select),
     openSource:citation,canSwitch:within=>!busy && !selected && (within || (!incoming && !target))});
   function remember() {
     if (!job || !place || restoring || !keyReady()) return;

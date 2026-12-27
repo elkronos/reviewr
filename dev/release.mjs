@@ -13,7 +13,7 @@ import {digest,read,successful,files,manifest,preserves,review} from "./release-
 process.umask(0o077);
 const root=realpathSync(fileURLToPath(new URL("../",import.meta.url)));
 process.chdir(root);
-const baseline="9b2ca83c432f4b6dedc776498d2fd4ffa95862b3";
+const baseline="551e6495439f480601450725d2cb5df2b78f7efa";
 const keys=["HOME","PATH","USER","LOGNAME","LANG","LC_ALL","TZ","TMPDIR","CHROME"];
 const env=Object.fromEntries(keys.filter(k=>k in process.env).map(k=>[k,process.env[k]]));
 Object.assign(env,{R_PROFILE_USER:"/dev/null",R_ENVIRON_USER:"/dev/null",GIT_NO_LAZY_FETCH:"1",
@@ -112,7 +112,7 @@ async function check(index,work,library,zip) {
       file==="library.sha256"?join(prepared,file):file;
     copyFileSync(join(d,src),join(dest,file));
   }
-  for(const name of ["version-mismatch","large-project","confirmed-stop","source-320","recovered"])
+  for(const name of ["version-mismatch","large-project","confirmed-stop","source-320","recovered","compare-passages","compare-phone"])
     copyFileSync(join(d,name+".png"),join(dest,name+".png"));
   if(role==="stable") cpSync(join(d,prepared),join(out,prepared),{recursive:true,errorOnExist:true,force:false});
   console.log("Completed",role,"checks.");

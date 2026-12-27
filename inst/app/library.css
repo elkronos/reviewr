@@ -18,3 +18,13 @@
 #libMatches:empty{display:none}
 #toolsContent .lib-bar .hint{margin:0}
 @media(max-width:480px){.lib-bar button{min-height:44px}#librarySearch{flex-basis:100%}}
+.compare-link small,.compare-passage small,.compare-grid>section>small{display:block;color:var(--sub);line-height:1.5}
+#utility:has(.compare-grid){width:min(930px,94vw)}
+.compare-grid{display:grid;gap:20px;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:start}
+.compare-grid>section:first-child{border-radius:10px;padding:16px;background:var(--soft)}
+.compare-passage{padding:4px 0 18px}
+.compare-passage+.compare-passage{border-top:1px solid var(--edge);padding-top:18px}
+.compare-words{margin:8px 0 14px;white-space:pre-wrap;font:19px/1.5 Georgia,serif}
+.compare-missing{margin:6px 0;color:var(--rust)}
+.compare-passage button{margin-top:8px}
+@media(max-width:700px){.compare-grid{grid-template-columns:minmax(0,1fr)}.compare-grid button{min-height:44px}}

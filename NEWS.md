@@ -1,3 +1,8 @@
+# reviewr 0.0.1.9028
+
+* In **Write**, choose **Compare passages** to see the cited words alongside each source page. Follow a page link, return to the comparison or select the words in your manuscript.
+* **Check & export** flags numbers spread across passages. The checks file records matches, missing figures and warnings for each passage. Read the surrounding text to judge the claim.
+
 # reviewr 0.0.1.9027
 
 * Open **Manage backups.command** to back up or check an entire closed workspace. Keep linked reviews, shared allowances, unfinished imports, manuscripts and code reviews together. [Restore a separate copy](docs/RELEASE.md#back-up-all-reviews) without replacing the original.

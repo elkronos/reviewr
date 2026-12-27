@@ -101,6 +101,16 @@ In a completed review, choose **Write** above the evidence. The project has one 
 4. **Check & export** compares the paragraph with linked excerpts and flags possible problems. Checks include current source wording from additional passages and results. A typed extraction value alone cannot substantiate a number. Additional page references appear in Markdown footnotes. Check quotations, figures and units yourself. Figures may be on a different page or may require calculation. The app can flag words such as “rose” and “fell”. Read the full page to decide whether the statements conflict.
 5. **Create local export** writes to `Manuscripts/<export ID>` under the projects folder. Download the ZIP or read the folder directly. `manuscript.md` contains current text and citation footnotes. `manuscript.json` holds structured blocks and pending edits. `changes.jsonl` records each revision, including rejected text and reasons. `checks.json` contains links and review warnings. `manifest.json` identifies the project, revision and file digests. Ranges use zero-based Unicode character positions with the end excluded. Review notes and PDFs stay outside this export. Treat the writing and history as private.
 
+### Compare passages
+
+Open **Check & export** and choose **Compare passages** for a citation. You can also open **…** beside a citation under a paragraph. The comparison shows the current selection and each linked passage or result, one page at a time. A citation placed at the cursor has no selected text. Use **Move citation** to attach it to a phrase.
+
+Suppose you write “Harbor reported 523 and Maple reported 320.” Harbor counted entries per weekend. Maple reported a weekly figure. You can find both numbers in the sources and still have good reason to qualify the comparison. **Found here** and **Absent here** refer to the displayed passage. Check the units, time period and population on the page.
+
+Use **View page** to read the original and **Return** to resume the comparison. **Select in manuscript** takes you back to the words you cited. Moving between views leaves your verdict, notes and draft unchanged.
+
+For automated review, read `links[].comparison` in `checks.json`. Each passage has a link ID, kind, page, source status and a `checked` flag. Only checked passages have `found`, `missing` and `issues` lists. The `split` flag means the linked passages contain all the selected numbers between them, but no single passage contains them all. The comparison adds no review notes or excerpt text to this file.
+
 ### Review a number against the source
 
 1. In the citation trial, open **Write**. In a blank paragraph type “Weekend visits rose from 450 to 999.” Leave out the quotation marks.
@@ -108,7 +118,7 @@ In a completed review, choose **Write** above the evidence. The project has one 
 3. Open **Check & export**. Beside the warning about 999, choose **Suggest exact quotation**. Compare your sentence with the passage reporting 523 visits. Close the dialog to leave the proposal pending. You can reopen it under **Review changes**.
 4. **Reject** keeps your sentence. **Accept** replaces it with the quoted passage and keeps the citation. Click the citation to read the page. Neither choice changes a verdict or note. Use **History** to undo a decision.
 
-This offline check works on one complete sentence linked to one passage. For partial selections, overlapping citations or additional supporting passages, compare the sources manually. A quotation may be accurate and still leave your argument unsupported. If the paragraph or evidence changes, reject the old suggestion and check the current text again.
+An exact quotation suggestion requires one complete sentence linked to one passage. For partial selections, overlapping citations or additional supporting passages, use **Compare passages**. A quotation may be accurate and still leave your argument unsupported. If the paragraph or evidence changes, reject the old suggestion and check the current text again.
 
 The export records the harnessr version, check method, external call count and cost in the suggestion's `editorial` field. With harnessr 0.9.0, reviewr uses `gr_recheck()`. Builds that support `gr_accept_repairs()` also check the selected repair and record its proposal and revision IDs. Both paths run locally with fixed replies.
 

@@ -8,6 +8,7 @@ import {checkAcceptance} from "./check-acceptance.mjs";
 import {checkNavigation} from "./check-navigation.mjs";
 import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
+import {checkComparison} from "./check-comparison.mjs";
 import {chromePipe} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -1016,6 +1017,7 @@ try{
   assert.equal(await js('document.querySelector("#libText mark").textContent'),"320 per week");
   await click("#toolsDone");
   console.log("PASS  source library, repeated wording, cross-page PDF, results, grouped edits, undo, reopen and return");
+  await checkComparison({js,click,until,typeIn,choose,savedWriting,resize,screenshot,closeVisible});
   // Rechecking a link updates the open review. A restored paper re-enables
   // its button in place, without requiring the reviewer to reload the app.
   await choose("verdict","verified");await typeIn("#note","Private reminder");await click("#save");

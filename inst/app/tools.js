@@ -308,6 +308,12 @@ window.reviewrTools = options => {
     shortcut=op;
     show(op,op==="patches"?"Review a patch":"Coding replay");
     request(op);
+  },compare(selection,select) {
+    if(pending || dialog.open) return false;
+    shortcut="";
+    dialog.showModal();
+    library.compare(selection,select);
+    return true;
   },evidence(id) {
     if (pending) return;
     shortcut=id==null?"library":"";
