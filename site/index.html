@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Check a claim against a highlighted passage, review a tracked edit and inspect a workflow in reviewr. Try the fictional Harbor Library study.">
+<link rel="icon" href="data:,">
+<title>reviewr · A workspace for literature reviews</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="example.js"></script>
+</head>
+<body>
+<a href="#example" class="skip">Skip to example</a>
+<header>
+  <a class="brand" href="./" aria-label="reviewr home">
+    <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7q7-3 15 2 7-5 15-2v21q-7-3-15 2-8-5-15-2Z"/><path d="M18 9v21M7 17l3 3 5-7M22 14h7m-7 5h5"/></svg>
+    reviewr
+  </a>
+  <nav><a href="#run">Run locally</a><a href="https://github.com/elkronos/reviewr">GitHub <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main>
+  <section class="intro">
+    <h1>Read the paper beside your draft.</h1>
+    <p>In reviewr, you can follow a citation to the exact wording and return to the sentence you were editing. Try it with a fictional library study.</p>
+  </section>
+  <section id="example" aria-label="Interactive examples">
+    <div class="tabs" role="group" aria-label="Choose an example">
+      <button aria-pressed="true" data-section="evidence"><span>01</span> Check a claim</button>
+      <button aria-pressed="false" data-section="edits"><span>02</span> Review an edit</button>
+      <button aria-pressed="false" data-section="workflow"><span>03</span> Inspect a run</button>
+    </div>
+    <div class="workbench">
+      <div id="evidence">
+        <div class="eyebrow">Claim in a draft</div>
+        <p class="statement">Harbor Library attracted 73 more unique visitors per weekend after extending its hours.</p>
+        <button class="cite" data-cite>Harbor.pdf · p. 2 <span aria-hidden="true">↗</span></button>
+        <hr>
+        <h2>Does the passage support the claim?</h2>
+        <p>Check the unit on page 2. Read what the staff counted.</p>
+        <div class="choices" role="group" aria-label="Your decision">
+          <button data-verdict="verified" aria-pressed="false">Verified</button>
+          <button data-verdict="incorrect" aria-pressed="false">Incorrect</button>
+          <button data-verdict="unsure" aria-pressed="false">Needs investigation</button>
+        </div>
+        <p id="answer" role="status"></p>
+      </div>
+      <div id="edits" hidden>
+        <div class="eyebrow">Manuscript · One suggestion</div>
+        <p class="statement" id="revision">Harbor Library <del>attracted 73 more unique visitors</del> <ins>recorded 73 more entries</ins> per weekend after extending its hours.</p>
+        <button class="cite" data-cite>Harbor.pdf · p. 2 <span aria-hidden="true">↗</span></button>
+        <hr>
+        <h2>Keep the unit the staff measured.</h2>
+        <p>One visitor could enter more than once. The staff counted 523 entries per weekend during the pilot and 450 before it.</p>
+        <div class="choices">
+          <button id="accept" class="solid">Accept edit</button>
+          <button id="reject">Reject edit</button>
+          <button id="undo" hidden>Undo decision</button>
+        </div>
+        <p role="status" id="decision"></p>
+      </div>
+      <div id="workflow" hidden>
+        <div class="eyebrow">Weekend hours · Sample run</div>
+        <h2>Follow the evidence through the review.</h2>
+        <p>Select a step to inspect the result.</p>
+        <div class="steps" role="group" aria-label="Workflow steps">
+          <button data-step="0" aria-pressed="false">Plan <small>1 question</small></button>
+          <button data-step="1" aria-pressed="false">Gather <small>3 papers</small></button>
+          <button data-step="2" aria-pressed="true">Screen <small>2 matches</small></button>
+          <button data-step="3" aria-pressed="false">Extract <small>2 passages</small></button>
+          <button data-step="4" aria-pressed="false">Draft <small>2 claims</small></button>
+        </div>
+      </div>
+      <aside id="reader" tabindex="-1" aria-label="Harbor Library report">
+        <div class="toolbar">
+          <strong>Harbor.pdf</strong>
+          <div><button id="previous" aria-label="Previous page">‹</button> <span id="page">2 of 2</span> <button id="next" aria-label="Next page" disabled>›</button></div>
+        </div>
+        <article id="page1" hidden>
+          <div class="eyebrow">Harbor Library · Pilot report</div>
+          <h3>Opening hours pilot</h3>
+          <p>Harbor Library added two hours on Saturdays. The team wanted to see whether the extra time changed the number of people coming through the door.</p>
+          <h4>Observation period</h4>
+          <p>Eight weeks before the change. Eight weeks after the change.</p>
+          <h4>Counting method</h4>
+          <p>Staff counted entries on Saturdays and Sundays. They used the same counter and included all entries through the main door in both periods.</p>
+        </article>
+        <article id="page2">
+          <div class="eyebrow">Harbor Library · Pilot report</div>
+          <h3>What changed?</h3>
+          <p>The counter recorded more entries during the pilot.</p>
+          <p><mark>Average weekend visits rose from 450 to 523 after the library extended its Saturday hours.</mark></p>
+          <figure>
+            <figcaption>Mean entries per weekend</figcaption>
+            <div>Before <i></i> <strong>450</strong></div>
+            <div>After <i></i> <strong>523</strong></div>
+          </figure>
+          <h4>What the count misses</h4>
+          <p>Staff counted entrances, so the same person could appear several times. The team did not track unique visitors or compare the branch with another site.</p>
+        </article>
+        <div class="toolbar"><a id="original" href="Harbor.pdf#page=2">Read the original PDF</a><button id="back">Back to draft</button></div>
+      </aside>
+      <aside id="inspector" hidden aria-live="polite">
+        <div class="eyebrow">Step details</div>
+        <h3 id="stepName">Screen</h3>
+        <p id="stepText">Harbor and Maple report weekend visits. Orchard describes a renovation. Set it aside for manual review.</p>
+        <button id="return" class="cite">Check the Harbor claim</button>
+      </aside>
+    </div>
+    <div class="under"><small>Practice example. Reload to clear your choices. In the local app you can save decisions and notes.</small><button id="reset">Reset example</button></div>
+  </section>
+  <section id="run">
+    <div><div class="eyebrow">The local app</div>
+      <h2>Try your own review.</h2>
+      <p>Run reviewr on your computer with R and Shiny. Start with the sample papers, or import your own PDFs and text files.</p>
+      <p>You can save a separate decision for each claim and finding. Reopen the review to see your notes, or export the records for analysis.</p>
+      <a class="solid button" href="https://github.com/elkronos/reviewr#run-reviewr">Installation and first review</a>
+    </div>
+    <a href="workspace.png"><img src="workspace.png" alt="Manuscript beside the highlighted Harbor Library source in the local Shiny app."></a>
+  </section>
+</main>
+<footer><span>reviewr</span><a href="https://github.com/elkronos/reviewr/blob/main/docs/GUIDE.md">User guide</a><a href="https://github.com/elkronos/harnessr">harnessr</a></footer>
+</body>
+</html>
