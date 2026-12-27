@@ -19,6 +19,7 @@ catalogue <- function(dir) {
   complete <- vapply(2:5, function(i) file.exists(file.path(dir, paste0("stage-", i, ".json"))),
                      logical(1))
   list(id = p$id, question = p$question, state = status$state, step = status$step,
+    runBlock = run_block(p),
     attempt = if (status$state=="planned") "planned" else status$attempt,
     lineage = p[["lineage"]][c("first","parent","reason")],
     coded = any(vapply(p$papers,function(x) !is.null(x$coding),logical(1))),
@@ -241,6 +242,9 @@ reviewr_app <- function(root) {
   ui <- shiny::tagList(
     shiny::tags$head(
       shiny::tags$title("reviewr | Evidence workspace"),
+      if (identical(root,normalizePath("~/Documents/reviewr-projects",mustWork=FALSE)))
+        shiny::tags$meta(name="reviewr-workspace",
+          content=paste0("reviewr-default-projects",getOption("reviewr.installation",""))),
       shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
       shiny::includeCSS(assets("app", "reviewr.css")),
       shiny::includeCSS(assets("app", "writing.css")),
@@ -283,6 +287,8 @@ run_reviewr <- function(root = file.path(path.expand("~"), "Documents", "reviewr
                         port = 8776L, launch.browser = TRUE) {
   old <- options(shiny.maxRequestSize = 61 * 1024^2)
   on.exit(options(old))
-  shiny::runApp(reviewr_app(root), port = port, host = "127.0.0.1",
-                launch.browser = launch.browser)
+  root <- private_dir(root)
+  if (!nzchar(Sys.which("sqlite3"))) stop("Install the SQLite command line shell first.")
+  project_lock(root,shiny::runApp(reviewr_app(root),port=port,host="127.0.0.1",
+                                  launch.browser=launch.browser),server=TRUE)
 }

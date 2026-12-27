@@ -580,13 +580,14 @@
     if (selected && i!==(done ? 5 : job.step))
       bar.append(button(writer.inEditor()?"← Back to writing":done?(place.source?"← Back to "+place.kind+" "+(visible().findIndex(c=>c.id===place.source.id)+1):"← Back to draft"):"← Current step",returnToWork,"quiet"));
     if (!done) {
-      bar.append(el("span",planned?"No cost · "+job.papers.length+(job.papers.length===1?" source":" sources"):
+      const blocked=!running && job.runBlock;
+      bar.append(el("span",blocked || (planned?"No cost · "+job.papers.length+(job.papers.length===1?" source":" sources"):
         running?(job.stopping?"Stopping at a safe boundary…":names[job.step-1]+" · Running locally"):
-        job.message || "Inspect the results, then continue.", "muted"),el("span","","spacer"));
+        job.message || "Inspect the results, then continue."), "muted"),el("span","","spacer"));
       const action=button(running?"Stop":planned?(job.lineage?"Run revised steps →":"Start review →"):job.state==="paused"?"Continue →":"Resume review",()=>{
         action.disabled=true;selected=place.step=0;send(running?"stop":"run",{version:job.settings.version,expected:job.attempt});
       },running?"stop":"primary");
-      action.disabled=!!job.stopping;
+      action.disabled=!!job.stopping || !!blocked;
       bar.append(action);
     }
     const box=$("document");

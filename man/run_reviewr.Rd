@@ -10,7 +10,11 @@ run_reviewr(root = file.path(path.expand("~"), "Documents", "reviewr-projects"),
 \item{port}{Local port for the Shiny session.}
 \item{launch.browser}{Whether to open the local URL.}
 }
-\description{Start a loopback-only, scripted literature workflow. The worker uses local documents and mock clients. No provider key is needed.}
+\description{Open a local workspace for checking evidence, editing manuscripts,
+correcting metadata and inspecting workflows and code changes. The server
+listens on the loopback interface and reserves the projects folder until
+it exits. Close an earlier server before switching versions. Workflows use
+local documents and scripted clients. No provider key is needed.}
 \value{The result of \code{shiny::runApp()} when the server exits.}
 \examples{
 if (interactive()) run_reviewr()

@@ -1,20 +1,24 @@
-# The SQLite shell owns this short-lived lock. If the server exits, its input
+# The SQLite shell owns this lock. If the server exits, its input
 # pipe closes and SQLite releases the transaction. No PID or stale lock cleanup.
-project_lock <- function(dir, expr) {
+project_lock <- function(dir, expr, server=FALSE) {
+  name <- if (server) ".server.sqlite3" else ".launch.sqlite3"
   lock <- processx::process$new(Sys.which("sqlite3"),
-    c("-batch", "-bail", "-init", "/dev/null", file.path(dir, ".launch.sqlite3")),
+    c("-batch", "-bail", "-init", "/dev/null", file.path(dir,name)),
     stdin = "|", stdout = "|", stderr = "|", env = local_env())
   on.exit(if (lock$is_alive()) lock$kill())
-  lock$write_input(".timeout 3000\nBEGIN IMMEDIATE; SELECT 'ready';\n")
+  lock$write_input(paste0(".timeout ",if (server) 200 else 3000,"\nBEGIN IMMEDIATE; SELECT 'ready';\n"))
   if (lock$poll_io(4000)[["output"]] != "ready" ||
-      !identical(lock$read_output_lines(), "ready"))
+      !identical(lock$read_output_lines(), "ready")) {
+    if (server) stop("Cannot reserve this projects folder. Close its other reviewr server or check write access.")
     stop("Another window is updating this project. Try again in a moment.")
+  }
   force(expr)
 }
 
 check_plan <- function(dir, plan = read_json(file.path(dir, "plan.json"))) {
   if (!valid_plan_summary(plan,basename(dir)) ||
-      !isTRUE(plan$schema %in% 1:2) || !length(plan$papers) || length(plan$papers) > source_limits()$files)
+      !(identical(plan[["schema"]],1L) || identical(plan[["schema"]],2L)) ||
+      !length(plan$papers) || length(plan$papers) > source_limits()$files)
     stop("This project identity or format is unsupported.")
   for (i in seq_along(plan$papers)) {
     doc <- plan$papers[[i]]
@@ -172,8 +176,16 @@ attempt_history <- function(dir) {
                     decreasing=TRUE)])
 }
 
+run_block <- function(plan) {
+  if (!identical(plan[["engine"]],as.character(utils::packageVersion("harnessr"))))
+    return("This plan needs a different harnessr version. Open the original installation or start a new review.")
+  NULL
+}
+
 start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) project_lock(dir, {
   plan <- check_plan(dir)
+  block <- run_block(plan)
+  if (!is.null(block)) stop(block)
   old <- reconcile_job(dir)
   actual <- if (old$state == "planned") "planned" else old$attempt
   if (!is.null(expected) && !identical(actual,expected))
@@ -198,8 +210,10 @@ start_worker <- function(dir, manual = NULL, expected = NULL, version = NULL) pr
   job <- list(state="dispatching",version=workflow_version(plan),pipeline=pipeline,
               receipts=flow_receipts(dir,last),step=first,first=first,started=stamp(),attempt=attempt)
   record_job(dir,job)
+  # Rscript escapes spaces in its --file argument. Start beside the worker
+  # so its sidecars resolve even in a versioned install with spaces.
   child <- processx::process$new(file.path(R.home("bin"),"Rscript"),
-    c("--vanilla", assets("worker","run.R"),dir,attempt), env=local_env(),
+    c("--vanilla","run.R",normalizePath(dir),attempt),wd=assets("worker"),env=local_env(),
     stdout=file.path(watch,"worker.log"), stderr="2>&1", cleanup=FALSE, supervise=FALSE)
   job$pid <- child$get_pid()
   job$born <- as.numeric(ps::ps_create_time(ps::ps_handle(job$pid)))

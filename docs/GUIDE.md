@@ -4,7 +4,11 @@
 
 ## Open the app
 
-On macOS, double-click **Open reviewr.command**. Leave the Terminal window running while you work. The launcher opens reviewr in your browser and reuses the running version. It tries port 8776 first, then 8777 through 8785 if other builds are open. Your browser remembers a separate reading position at each address. Finish saving in an older version before switching. Use just the current build for edits. To launch from a terminal instead, run the following from this directory.
+For a Mac bundle, follow the [installation and recovery guide](RELEASE.md). Double-click **Open reviewr.command** in the installed folder. Keep the Terminal window open. The launcher looks for the matching workspace on ports 8776 through 8785. Your browser remembers a separate reading position at each address.
+
+Save your work and stop the previous server before switching versions. The current build reserves a projects folder for one server at a time. If a plan needs another version of harnessr, you can inspect it here and return to the original installation to resume.
+
+From a source checkout, use **Open reviewr.command** on macOS or run the following in the repository folder.
 
 ```sh
 Rscript --vanilla run.R
@@ -190,6 +194,8 @@ To recover the original identity from trusted local storage into a clean project
 Rscript --vanilla dev/restore.R "/path/to/backup-folder" "/path/to/new-projects"
 ```
 
+The default restore upgrades older formats. To keep an original-format copy for the earlier version, add `--original` to the command. See [rollback and recovery](RELEASE.md#update-or-go-back) before opening that copy.
+
 Close previous versions of the app before editing an upgraded project. When a build from 0.0.1.9015 onward opens a project from before that version, reviewr checks the existing decisions against `reviews.jsonl` and saves a verified copy of the database in `before-decisions.sqlite3`. It then starts counting saved decisions to detect missing revisions.
 
 For the earlier project format and the upgrade from 0.0.1.9002, the app creates a full rollback backup for an intact, idle project. An active job or unavailable source can limit the 0.0.1.9002 upgrade to a database copy in `before-controls.sqlite3`. Neither database copy can restore the whole project. Keep a full backup. The copies include private notes in plain text.
@@ -277,11 +283,11 @@ Replace `EXPORT_ID` with the displayed ID. Leave off both filters for all eviden
 
 ## Development and scope
 
-The [delivery sequence](PLAN.md#9-delivery-sequence-and-acceptance) records the offline scope of gates 1 to 12 and the offline writing and repository workflows in gates 14 and 15. Gate 13 remains blocked by package prerequisites and separate owner approval. External dispatch stays disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
+The [delivery sequence](PLAN.md#9-delivery-sequence-and-acceptance) covers the offline work through gate 12, writing and repository workflows in gates 14 and 15, automated acceptance checks in gate 16 and installation drills in gate 17. Gate 13 remains blocked by package prerequisites and separate owner approval. External dispatch stays disabled. The live trial, broader writing and coding assistance, first-time usability tests and a release candidate each have their own acceptance criteria.
 
 [Every milestone ends with a bug sweep](PLAN.md#6-regression-protection-for-every-code-change). The [sweep log](BUG-SWEEPS.md) records reproductions, fixes, cases and remaining gaps. The offline check compares installed test results with [required case IDs, files and minimum assertion counts](../dev/required-cases.txt). Record new cases there. Review any proposed change to an existing requirement separately.
 
-Run `bash dev/check.sh` from this checkout for the offline package and browser checks. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The examples run in Chrome with networking disabled. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
+Run `bash dev/check.sh` from this checkout for the offline package and browser checks. Append `--release` on a [prepared Mac](RELEASE.md) to test the exact archive from a clean commit as well. The script needs Git, Node 20 or later and Chrome. Set `CHROME` if Chrome is installed elsewhere. It records file hashes, dependency versions, package results, screenshots and the browser log in a temporary directory. The examples run in Chrome with networking disabled. The replay check runs a disposable coding task with a scripted client in a copy. It verifies that the original source remains unchanged. The browser uses disposable projects and a separate profile. The example PDF is bundled. Only regenerating it with `dev/sample.py` requires Python, ReportLab and pypdf.
 
 | Area | Current scope | Planned work |
 |---|---|---|
@@ -290,4 +296,4 @@ Run `bash dev/check.sh` from this checkout for the offline package and browser c
 | Workflow | Linked revisions, templates, comparisons, selective reruns, stop, resume and restore | Branching diagrams and broader recovery drills |
 | Writing and coding | Autosaved blocks, selected excerpts, cited drafts, tracked suggestions, Markdown, coding replay and R and CSV patch checks with linked repairs | Live conversation with consent and broader execution environments |
 
-This is a single-user development build. The current maintainer contact is a placeholder. Provider selection, paid studies, licensing and release readiness remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.
+This is a single-user development build. The maintainer contact is in DESCRIPTION. The license is MIT. Provider selection, paid studies and public release remain open. The application owns its UI and data. Changes to shared execution belong in the sibling harnessr repository. The plan's audit references assume those two local folders are side by side.

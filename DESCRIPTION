@@ -1,15 +1,20 @@
 Package: reviewr
 Type: Package
 Title: Review Evidence, Track Manuscript Changes and Inspect Workflows
-Version: 0.0.1.9023
-Authors@R: person("Reviewr", "Maintainers", role = c("aut", "cre"),
-    email = "maintainers@example.invalid")
+Version: 0.0.1.9024
+Authors@R:
+    person("Justin", "Chase", email = "jchase.msu@gmail.com",
+           role = c("aut", "cre", "cph"))
+Author: Justin Chase [aut, cre, cph]
+Maintainer: Justin Chase <jchase.msu@gmail.com>
 Description: Check claims and findings against cited passages in PDFs and
     text files, save decisions and notes, and review tracked manuscript
     edits in a local 'shiny' workspace. Inspect offline 'harnessr' workflows,
     compare revisions, correct source metadata, review proposed R and CSV patches
     and export evidence and writing histories.
-License: file LICENSE
+License: MIT + file LICENSE
+URL: https://github.com/elkronos/reviewr
+BugReports: https://github.com/elkronos/reviewr/issues
 Encoding: UTF-8
 Depends: R (>= 4.1)
 Imports: digest, harnessr (>= 0.9.0), jsonlite, pdftools, png, processx, shiny, ps, zip

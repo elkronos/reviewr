@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--release" ]; }; then
+  echo "Usage: bash dev/check.sh [--release]"
+  exit 1
+fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/reviewr-check.XXXXXXXX")
 printf 'Check records in %s\n' "$out"
 export R_PROFILE_USER=/dev/null R_ENVIRON_USER=/dev/null _R_CHECK_CRAN_INCOMING_REMOTE_=false
@@ -27,16 +31,23 @@ fi
     cat(p,as.character(packageVersion(p)),"\n")'
 } >"$out/versions.txt"
 
-bash -n "Open reviewr.command"
+for file in *.command packaging/*.command dev/*.sh; do bash -n "$file"; done
 bash dev/check-launcher.sh
 for file in inst/app/*.js; do node --check "$file"; done
 release=$(awk '/^Version: / {print $2}' DESCRIPTION)
 grep -Fq "data-reviewr-build=\"$release\"" inst/app/workspace.html
 for file in dev/*.mjs; do node --check "$file"; done
 node dev/check-chrome.mjs
+if [ "${1:-}" = --release ]; then
+  bash dev/build-offline.sh "$out/bundle"
+  cp "$out/bundle/build.log" "$out/build.log"
+  cp "$out/bundle"/reviewr-*-arm64/reviewr_*.tar.gz "$out/"
+  bash dev/check-offline.sh "$out" 2>&1 | tee "$out/install.log"
+else
+  (cd "$out" && R CMD build --no-manual "$repo" >build.log 2>&1)
+fi
 (
   cd "$out"
-  R CMD build --no-manual "$repo" >build.log 2>&1
   R CMD check --no-manual --no-vignettes --no-build-vignettes reviewr_*.tar.gz >check.log 2>&1
   grep -F 'Status: OK' check.log
   grep -E 'FAIL 0 .*WARN 0 .*SKIP 0 .*PASS [1-9]' reviewr.Rcheck/tests/testthat.Rout

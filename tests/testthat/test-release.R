@@ -1,0 +1,131 @@
+test_that("RV176 an incompatible plan stays inspectable and cannot dispatch a worker", {
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"Weekend visits?",example_files()))
+  open_project(d)
+  plan <- check_plan(d)
+  plan$engine <- "999.0.0"
+  write_json(file.path(d,"plan.json"),plan)
+  before <- list.files(d)
+  expect_match(catalogue(d)$runBlock,"harnessr")
+  expect_error(start_worker(d,expected="planned"),"harnessr")
+  expect_identical(list.files(d),before)
+  expect_identical(job_status(d)$state,"planned")
+  expect_identical(check_plan(d),plan)
+  plan$schema <- "2"
+  write_json(file.path(d,"plan.json"),plan)
+  expect_error(check_plan(d),"unsupported")
+})
+
+test_that("RV177 backup identity and state are checked before publishing a restore", {
+  d <- flow_fixture()
+  backup <- backup_project(d)
+  meta <- verify_snapshot(backup)
+  root <- private_dir(tempfile())
+  path <- file.path(backup,"manifest.json")
+  for (field in c("state","question","project","format")) {
+    bad <- meta
+    bad[[field]] <- NULL
+    bad[[paste0(field,"_old")]] <- meta[[field]]
+    write_json(path,bad)
+    expect_error(restore_project(backup,root),"[Bb]ackup")
+    expect_false(file.exists(file.path(root,basename(d))))
+    if (dir.exists(file.path(root,basename(d)))) root <- private_dir(tempfile())
+  }
+  write_json(path,meta)
+  expect_identical(verify_snapshot(backup),meta)
+})
+
+legacy_review <- function() {
+  d <- flow_fixture()
+  claim <- resolve_claim(d,"claim-1")
+  save_review(d,claim,"incorrect","Keep both revisions",0L,1L)
+  save_review(d,claim,"verified","Second review",1L,1L)
+  write_draft(d,claim,short_id(),list(id=claim$id,revision=2L,status="verified",notes="Unfinished"))
+  writing_save(d,list(project=basename(d),action="edit",block="opening",
+    from=0L,to=0L,before="",after="Saved text",revision=0L))
+  plan <- check_plan(d)
+  plan$schema <- 1L
+  write_json(file.path(d,"plan.json"),plan)
+  unlink(list.files(d,pattern="^(receipt-|recipe[.])",full.names=TRUE))
+  d
+}
+
+test_that("RV178 an original-format rollback preserves every file and never overwrites", {
+  d <- legacy_review()
+  open_project(d)
+  backup <- file.path(dirname(d),"Backups",check_plan(d)$rollback)
+  meta <- verify_snapshot(backup)
+  root <- private_dir(tempfile())
+  id <- restore_project(backup,root,original=TRUE)
+  restored <- job_path(root,id)
+  expect_identical(id,basename(d))
+  expect_identical(check_plan(restored)$schema,1L)
+  expect_identical(part_hashes(restored,snapshot_paths(restored)),meta$hashes)
+  expect_identical(writing_read(restored),writing_read(d))
+  expect_identical(history_for(restored,"claim-1"),history_for(d,"claim-1"))
+  # Schema 1 lacks modern page receipts. Look up the draft with the same
+  # project and source identity, without upgrading the restored folder.
+  expect_identical(draft_list(restored,resolve_claim(d,"claim-1"))[[1]]$notes,"Unfinished")
+  expect_error(restore_project(backup,root,original=TRUE),"already exists")
+  expect_error(restore_project(backup,tempfile(),TRUE,TRUE),"original")
+  expect_identical(verify_snapshot(backup),meta)
+  open_project(restored)
+  expect_identical(check_plan(restored)$schema,2L)
+  expect_identical(draft_list(restored,resolve_claim(restored,"claim-1"))[[1]]$notes,"Unfinished")
+  expect_identical(verify_snapshot(backup),meta)
+})
+
+test_that("RV179 an interrupted migration reuses its original verified backup", {
+  d <- legacy_review()
+  original <- snapshot_locked(d,"upgrade")
+  marker <- file.path(d,"upgrade-pending.json")
+  write_json(marker,list(backup=basename(original)))
+  verify_steps(d,check_plan(d),legacy=TRUE)
+  open_project(d)
+  expect_identical(check_plan(d)$rollback,basename(original))
+  expect_length(list_backups(dirname(d)),1L)
+  expect_false(file.exists(marker))
+  expect_identical(check_plan(d)$schema,2L)
+  expect_identical(get_review(d,"claim-1")$revision,2L)
+  expect_identical(writing_read(d)$revision,1L)
+  expect_identical(verify_snapshot(original)$revisions,2L)
+  open_project(d)
+  expect_length(list_backups(dirname(d)),1L)
+})
+
+test_that("RV180 a changed backup blocks a pending migration without replacing the original", {
+  d <- legacy_review()
+  original <- snapshot_locked(d,"upgrade")
+  write_json(file.path(d,"upgrade-pending.json"),list(backup=basename(original)))
+  writeLines("damaged",file.path(original,basename(d),"1.pdf"))
+  expect_error(open_project(d),"[Bb]ackup")
+  expect_identical(check_plan(d)$schema,1L)
+  expect_length(list_backups(dirname(d)),1L)
+  expect_false(file.exists(file.path(d,"recipe.json")))
+  expect_identical(get_review(d,"claim-1")$notes,"Second review")
+})
+
+test_that("RV181 changed work during an interrupted upgrade blocks automatic retry", {
+  d <- legacy_review()
+  original <- snapshot_locked(d,"upgrade")
+  marker <- file.path(d,"upgrade-pending.json")
+  write_json(marker,list(backup=basename(original)))
+  sqlite(d,"DELETE FROM drafts;")
+  expect_error(open_project(d),"changed during")
+  expect_identical(check_plan(d)$schema,1L)
+  expect_true(file.exists(marker))
+  expect_identical(verify_snapshot(original)$revisions,2L)
+  expect_length(list_backups(dirname(d)),1L)
+})
+
+test_that("RV182 one server owns a projects folder and releases it even after an error", {
+  root <- private_dir(tempfile())
+  other <- private_dir(tempfile())
+  project_lock(root,{
+    expect_error(project_lock(root,stop("second writer"),server=TRUE),"projects folder")
+    expect_identical(project_lock(other,42L,server=TRUE),42L)
+    expect_identical(project_lock(root,"independent change"),"independent change")
+  },server=TRUE)
+  expect_error(project_lock(root,stop("interrupted server"),server=TRUE),"interrupted server")
+  expect_true(project_lock(root,TRUE,server=TRUE))
+})

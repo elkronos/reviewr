@@ -103,7 +103,7 @@ patch_launch <- function(dir,request) {
   key <- file_hash(file.path(dir,"request.json"))
   log <- file.path(dir,"check.log")
   child <- processx::process$new(file.path(R.home("bin"),"Rscript"),
-    c("--vanilla",assets("worker","check-patch.R"),dir,key),env=local_env(),
+    c("--vanilla","check-patch.R",normalizePath(dir),key),wd=assets("worker"),env=local_env(),
     stdout=log,stderr="2>&1",cleanup=FALSE,supervise=FALSE)
   list(key=key,process=child)
 }

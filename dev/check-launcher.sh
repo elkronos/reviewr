@@ -11,15 +11,21 @@ cat >"$fixture/probe" <<'END'
 #!/bin/bash
 case "${!#}" in
   *:877[6-9]/) echo '<title>reviewr | Evidence workspace</title>data-reviewr-build="old"' ;;
-  *:8780/) test -f existing || exit 1
+  *:8780/) exit 22 ;; # An HTTP error still occupies the port.
+  *:8781/) exit 28 ;; # A slow listener is not free either.
+  *:8782/|*:8783/)
+    if [[ "${!#}" == *:8783/ ]];then
+      test -f existing || exit 7
+      echo 'content="reviewr-default-projects"'
+    fi
     printf '<title>reviewr | Evidence workspace</title>data-reviewr-build="%s"' "$(awk '/^Version: / {print $2}' DESCRIPTION)" ;;
-  *) exit 1 ;;
+  *) exit 7 ;;
 esac
 END
 printf '%s\n' '#!/bin/bash' 'echo "start ${!#}"' >"$fixture/start"
 printf '%s\n' '#!/bin/bash' 'echo "reuse $1"' >"$fixture/reuse"
 chmod +x "$fixture/start" "$fixture/reuse" "$fixture/probe"
-test "$(bash "$fixture/launcher")" = "start 8780"
+test "$(bash "$fixture/launcher")" = "start 8783"
 touch "$fixture/existing"
-test "$(bash "$fixture/launcher")" = "reuse http://127.0.0.1:8780/"
-echo "PASS  launcher finds and reuses the new build alongside older sessions"
+test "$(bash "$fixture/launcher")" = "reuse http://127.0.0.1:8783/"
+echo "PASS  launcher skips busy ports, other projects and old builds, then reuses the default workspace"

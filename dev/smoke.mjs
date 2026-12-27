@@ -427,6 +427,19 @@ try{
   assert.equal(planned.papers[10].file,"11.pdf");
   assert.equal(readdirSync(join(root,"Imports")).filter(x=>!x.startsWith(".")).length,0);
   console.log("PASS  sequential file uploads, duplicate warning, large text, reload, removal and mixed plan");
+  const planPath=join(root,published,"plan.json"),savedPlan=readFileSync(planPath);
+  try {
+    writeFileSync(planPath,JSON.stringify({...planned,engine:"999.0.0"}));
+    await reload();
+    await until('document.querySelector("#controls .primary")?.disabled && document.querySelector("#controls").innerText.includes("different harnessr version")');
+    assert.equal(await js('document.getElementById("project").hidden'),false);
+    await screenshot("version-mismatch");
+  } finally {
+    writeFileSync(planPath,savedPlan);
+  }
+  await reload();
+  await until('document.querySelector("#controls .primary:enabled")');
+  console.log("PASS  inspect an incompatible plan, block dispatch and return to the matching installation");
   const visibleStatement=()=>js('(()=>{const t=document.querySelector(".citation[aria-current]").closest(".claim").querySelector(".claim-text");const r=t.getBoundingClientRect(),d=t.closest("article").getBoundingClientRect();return r.top>=Math.max(0,d.top)&&r.bottom<=Math.min(innerHeight,d.bottom)})()');
   await click("#controls .primary");
   await until('document.querySelector("#open-claim-11")');

@@ -342,3 +342,19 @@ Revisited RV08, rapid navigation from the milestone 4 sweep, the writing and sou
 ### Gate 16 follow-up · Confirming a stop
 
 On `71fabf7`, the practice job's header said “Review stopped” while the unfinished step said “Waiting for this step to finish.” The [browser regression](../dev/check-acceptance.mjs) reproduced that mismatch with the 80-source plan. Version 0.0.1.9023 uses the workflow's step state in the detail pane and announces a pending request separately. Require the header, step, accessible label and resume action to agree both before and after reopening. Repeat the complete sweep on the corrected revision.
+
+## 26 December 2026 · Gate 17 · Offline installation and recovery
+
+Use `14c2122` as the baseline on harnessr 0.9.0 and 0.9.0.9000. Its 175 cases accounted for 1,639 assertions per build. Keep those cases unchanged. [RV176 through RV182](../tests/testthat/test-release.R) add 50 assertions. The release check requires 182 cases and compares each ID, file and assertion count. Keep the final commit, both run records and the comparison alongside the local bundle.
+
+Revisited RV13 through RV18, RV25 through RV28, prior launcher and stop-state failures, and the local harnessr register. E01, E19, E32, E54 and E61 cover changed or misplaced evidence. E75 covers real contention. E14 and E89 cover missing tests and misleading success. This offline sweep did not refresh online issues.
+
+| Failure or risk | Regression protection |
+|---|---|
+| A plan with a different engine started a worker before failing. A text value could pass as a schema number. | RV176 rejects an invalid schema and blocks dispatch before recording an attempt. The browser opens the mismatched plan, checks the disabled action and reopens the compatible plan. |
+| Renamed manifest fields could stand in for required fields, or go unchecked. | RV177 checks exact identity, format, question and state before publishing any restore. |
+| The restore path upgraded old projects even when the previous version needed the original files. A retry could replace the first rollback reference. | RV178 through RV181 cover original-format recovery, repeated opens, damaged backups and intervening edits. The installed check exits between writing the step receipts and publishing the plan. A fresh process verifies both restore paths, saved decisions, draft, citation, suggestion and run history. |
+| The launcher selected a different workspace on port 8782. Older server builds could share the projects folder. | Exercise unrelated projects, HTTP errors and slow ports. RV182 checks server ownership, separate roots and lock release. Start two processes, check that the first still responds, then restart. |
+| In a private install under a path with spaces the document worker lost its limits file and the patch checker returned incomplete. | Start both workers from their own directory. The [installation drill](../dev/check-offline.sh) runs the shipped package with the input libraries hidden, tests a failed install, a damaged archive and a missing dependency, and checks diagnostics for private paths. |
+
+**Still open.** The temporary homes share one Mac and its system tools. The migration fixture contains synthetic data. Clean-system testing, a representative backup, human acceptance, independent package release checks and the release decision remain open.

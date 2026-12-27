@@ -1,3 +1,11 @@
+# reviewr 0.0.1.9024
+
+* Install a versioned copy on a prepared Apple silicon Mac using local R packages. Check dependencies without sending diagnostics. See the [installation and recovery guide](docs/RELEASE.md).
+* Reopen the matching workspace, avoid busy ports and keep a second server from opening the same projects folder. Run document and patch checks from installation paths that contain spaces.
+* Inspect a saved plan without starting a worker under a different harnessr version. Use the original installation to resume it.
+* Verify backup details before restoring. Resume interrupted upgrades using the first backup. Recover the original project format with `--original`.
+* Adopt the harnessr maintainer contact and MIT license.
+
 # reviewr 0.0.1.9023
 
 * Distinguish **Stop requested** from **Review stopped**. The step details now show the same state as the workflow, including after reopening.

@@ -38,6 +38,10 @@ The browser demo resets on reload. The local app saves your work between session
 
 ## Run reviewr
 
+If you already have the Mac development bundle, follow the [offline installation and recovery guide](docs/RELEASE.md). The installer uses the R packages already on your Mac and keeps each version in a separate folder.
+
+### Run from a checkout
+
 You need R 4.1 or later, Git and the `sqlite3` command-line shell. We tested the local app on macOS with R 4.6.1. The optional patch checker requires macOS with `sandbox-exec` and supports [numeric R functions and simple CSV tables](docs/GUIDE.md#supported-checks).
 
 **1. Clone reviewr in a terminal.**
@@ -75,4 +79,4 @@ For analysis, you can give a local script or an assistant access to [`reviews.js
 
 ## Development status
 
-See the [development plan](docs/PLAN.md), [test instructions](docs/GUIDE.md#development-and-scope), [regression log](docs/BUG-SWEEPS.md) and [release notes](NEWS.md). The maintainers have yet to select a [distribution license](LICENSE).
+See the [development plan](docs/PLAN.md), [test instructions](docs/GUIDE.md#development-and-scope), [regression log](docs/BUG-SWEEPS.md) and [release notes](NEWS.md). Like harnessr, reviewr uses the [MIT license](LICENSE).

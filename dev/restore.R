@@ -1,8 +1,10 @@
 # Run from the reviewr checkout against a trusted backup folder.
 args <- commandArgs(TRUE)
-if (length(args)!=2L) stop("Supply the backup directory and destination projects folder.")
+original <- length(args)==3L && identical(args[3],"--original")
+if (length(args)!=2L && !original)
+  stop("Supply the backup directory, destination projects folder and optionally --original.")
 options(reviewr.assets=normalizePath("inst",mustWork=TRUE))
 for (f in list.files("R",pattern="[.]R$",full.names=TRUE)) source(f)
 root <- path.expand(args[[2L]])
-id <- restore_project(normalizePath(args[[1L]],mustWork=TRUE),root)
+id <- restore_project(normalizePath(args[[1L]],mustWork=TRUE),root,original=original)
 cat("Restored project",id,"in",normalizePath(root),"\n")

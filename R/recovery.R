@@ -93,23 +93,25 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
 
 verify_snapshot <- function(backup) {
   meta <- read_json(file.path(backup,"manifest.json"))
-  if (!identical(meta$format,1L) || !valid_id(meta$project) || !valid_id(meta$id))
+  if (!identical(meta[["format"]],1L) || !valid_id(meta[["project"]]) || !valid_id(meta[["id"]]))
     stop("Unsupported backup format.")
   dir <- file.path(backup,meta$project)
   if (!dir.exists(dir) || nzchar(Sys.readlink(dir))) stop("Missing backup folder.")
   files <- snapshot_paths(dir)
   if (!all(c("plan.json","reviews.sqlite3") %in% files) ||
-      !identical(part_hashes(dir,files),meta$hashes)) stop("Backup is incomplete or changed.")
+      !identical(part_hashes(dir,files),meta[["hashes"]])) stop("Backup is incomplete or changed.")
   plan <- check_plan(dir)
   if (!all(vapply(plan$papers,function(p) original_unchanged(dir,p),logical(1))))
     stop("A source is missing or changed.")
   status <- job_status(dir)
+  if (!identical(meta[["question"]],plan$question) ||
+      !identical(meta[["state"]],status$state)) stop("Backup metadata does not match this project.")
   if (status$state %in% c("running","dispatching")) stop("Cannot restore an active worker.")
   if (plan$schema == 2L) {
     last <- verify_steps(dir, plan)
     if (status$state == "complete" && last != 5L) stop("Completed draft is missing.")
   }
-  if (!identical(verify_database(dir,plan$id),meta$revisions)) stop("Review count mismatch.")
+  if (!identical(verify_database(dir,plan$id),meta[["revisions"]])) stop("Review count mismatch.")
   meta
 }
 
@@ -169,18 +171,49 @@ preserve_reviews <- function(dir,plan,name="before-controls.sqlite3") {
   if (!file.rename(tmp,dest)) stop("Unable to preserve the earlier database.")
 }
 
+# Commit the rollback reference before creating any new checkpoint files.
+# On retry, keep the first copy and check the old bytes again. The active
+# database can have a WAL, so compare like-for-like SQLite snapshots.
+upgrade_backup <- function(dir, marker) {
+  if (!file.exists(marker)) {
+    path <- snapshot_locked(dir,"upgrade")
+    write_json(marker,list(backup=basename(path)))
+    return(basename(path))
+  }
+  id <- read_json(marker)[["backup"]]
+  path <- job_path(file.path(dirname(dir),"Backups"),id)
+  meta <- verify_snapshot(path)
+  if (!identical(meta$id,id) || !identical(meta$project,basename(dir)) ||
+      !identical(meta[["reason"]],"upgrade"))
+    stop("The rollback backup does not belong to this upgrade.")
+  db <- tempfile("reviewr-upgrade-")
+  on.exit(unlink(db))
+  sqlite(dir,paste0("VACUUM INTO ",sql_text(db),";"))
+  files <- setdiff(names(meta$hashes),"reviews.sqlite3")
+  if (!identical(meta$hashes[["reviews.sqlite3"]],file_hash(db)) ||
+      !identical(meta$hashes[files],part_hashes(dir,files)))
+    stop("The project changed during the upgrade. Keep both copies and check the backup.")
+  id
+}
+
 open_project <- function(dir) project_lock(dir, {
   plan <- check_plan(dir)
   status <- reconcile_job(dir)
   legacy <- plan$schema == 1L
+  marker <- file.path(dir,"upgrade-pending.json")
   if (legacy && status$state != "running") {
-    if (!file.exists(file.path(dir,"reviews.sqlite3"))) init_reviews(dir)
-    path <- snapshot_locked(dir,"upgrade")
+    if (!file.exists(file.path(dir,"reviews.sqlite3"))) {
+      if (file.exists(marker)) stop("Missing database during upgrade. Restore the original backup.")
+      init_reviews(dir)
+    }
+    backup <- upgrade_backup(dir,marker)
     verify_steps(dir,plan,legacy=TRUE)
     plan$schema <- 2L
-    plan$rollback <- basename(path)
+    plan$rollback <- backup
     write_json(file.path(dir,"plan.json"),plan)
   }
+  if (plan$schema==2L && file.exists(marker) && valid_id(plan[["rollback"]]) &&
+      identical(read_json(marker)[["backup"]],plan$rollback)) unlink(marker)
   if (plan$schema==2L && status$state!="running") {
     last <- verify_steps(dir,plan)
     if (status$state=="complete" && last!=5L) stop("The draft is incomplete. Restore a backup.")
@@ -198,7 +231,8 @@ open_project <- function(dir) project_lock(dir, {
 
 # Restore into an unpublished directory. Retain identity on a clean root.
 # The UI always creates a new project and rewrites only its local project IDs.
-restore_project <- function(backup, root, as_copy=FALSE) {
+restore_project <- function(backup, root, as_copy=FALSE, original=FALSE) {
+  if (original && as_copy) stop("An original backup must keep its project ID.")
   meta <- verify_snapshot(backup)
   root <- private_dir(root)
   id <- if (as_copy) short_id() else meta$project
@@ -211,6 +245,12 @@ restore_project <- function(backup, root, as_copy=FALSE) {
   plan <- read_json(file.path(dir,"plan.json"))
   if (!identical(part_hashes(dir,snapshot_paths(dir,plan)),meta$hashes))
     stop("Backup changed during the restore.")
+  # A rollback is for the previous application. Do not run migrations, detach
+  # shared ledgers, initialize tables, rewrite IDs or regenerate snapshots.
+  if (original) {
+    if (file.exists(dest) || !file.rename(dir,dest)) stop("Restore destination is unavailable.")
+    return(id)
+  }
   # A command line restore into an empty folder also needs to stand alone.
   # Keep its project ID but detach the captured ledger from the absent root.
   link <- flow_link(plan)
