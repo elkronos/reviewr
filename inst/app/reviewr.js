@@ -27,7 +27,7 @@
   const reading=window.reviewrReading, workflow=window.reviewrWorkflow;
   let place, incoming=null, restoring=false;
   const drafts=new Map();
-  const context=window.reviewrContext({el,button,current:()=>job,queue:id=>writer.fromDiscussion(id)});
+  const context=window.reviewrContext({el,button,current:()=>job,queue:(id,choice)=>writer.fromDiscussion(id,choice),viewSource:c=>citation(c)});
   const writer=window.reviewrWriting({el,button,current:()=>job,place:()=>place,render,
     askParagraph:context.askParagraph,
     openSource:citation,canSwitch:within=>!busy && !selected && (within || (!incoming && !target))});

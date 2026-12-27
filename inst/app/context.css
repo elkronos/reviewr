@@ -19,3 +19,13 @@
 #contextBody ins{color:var(--green)}
 #contextBody del{color:#903f24}
 #contextStatus{color:#873e1d;margin:12px 0}
+#contextBody .excerpt-choice{border-top:1px solid var(--edge);padding:8px 0}
+#contextBody .excerpt-choice .check{margin:0}
+.excerpt-choice strong,.excerpt-choice small,.writing-option small{display:block;margin-bottom:4px}
+#contextBody .excerpt-choice button{padding:4px 10px;margin-left:24px;font-size:.88rem}
+#contextBody input[type=search]{width:100%;margin:8px 0}
+.writing-option{background:white;border:1px solid var(--edge);border-radius:10px;padding:14px;margin-top:12px}
+.writing-option .context-text{font:1.07rem/1.5 Georgia,serif}
+.writing-option button{margin-top:8px;max-width:100%}
+#contextBody #writingTask{min-width:0;max-width:100%}
+#contextBody .local-answer button:focus-visible{outline:3px solid var(--rust);outline-offset:2px}

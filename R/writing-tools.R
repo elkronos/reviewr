@@ -37,7 +37,7 @@ writing_checks <- function(dir,row) {
         identical(item$record,link$record)
       extra <- Filter(function(l) identical(l$target,link$target),support)
       if (valid) {
-        checked_pages(dir,resolve_claim(dir,link$target))
+        writing_source(dir,link)
         quotes <- c(quotes,item$quote)
         for (l in extra) {
           if (l$current) quotes <- c(quotes,l$quote)
@@ -46,6 +46,12 @@ writing_checks <- function(dir,row) {
         if (item$verdict!="verified" || item$pending)
           flag("Review",paste(item$label,gsub("_"," ",item$verdict),if (item$pending) "with draft" else ""))
       } else flag("Source","A cited source or excerpt is unavailable or changed.")
+      if (valid && link$to>link$from) {
+        span <- writing_span(b$text,link)
+        for (issue in passage_checks(span$before,link$quote)) {
+          flag(paste("Citation",issue$type),paste0(item$label,", p. ",link$page,". ",issue$message))
+        }
+      }
       if (isTRUE(link$recheck)) flag("Anchor","The cited wording changed. Check its location.")
       refs[[link$id]] <- list(id=link$id,target=link$target,block=b$id,
         label=if (is.null(item)) link$target else item$label,page=link$page,
@@ -55,20 +61,9 @@ writing_checks <- function(dir,row) {
              current=l$current,pages=lapply(l$spans,function(s) s$page)))
     }
     if (!length(quotes)) next
-    for (q in regmatches(b$text,gregexpr("[\"\u201c][^\"\u201d]+[\"\u201d]",b$text,perl=TRUE))[[1L]]) {
-      if (!any(grepl(substr(q,2,nchar(q)-1L),quotes,fixed=TRUE)))
-        flag("Quote","A quotation differs from the linked excerpts.")
-    }
-    nums <- excerpt_numbers(quotes)
-    magnitude <- function(x) sub("[^0-9.,]+$","",sub("^[-+]","",x))
-    for (n in setdiff(writing_numbers(b$text),nums)) {
-      matches <- nums[magnitude(nums)==magnitude(n)]
-      type <- if (!length(matches)) "Number" else
-        if (!any(startsWith(matches,"-")==startsWith(n,"-"))) "Sign" else "Unit or sign"
-      flag(type,paste("Check",n,"against the cited wording."))
-    }
+    for (issue in passage_checks(b$text,quotes)) flag(issue$type,issue$message)
   }
-  list(flags=flags,links=unname(refs),unchecked="Meaning, contradictions and scientific validity require human review.")
+  list(flags=flags,links=unname(refs),unchecked="Possible contradictions use direction words. Check meaning, causality and scientific validity yourself.")
 }
 
 writing_markdown <- function(doc,checks) {

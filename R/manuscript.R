@@ -90,7 +90,7 @@ writing_change <- function(dir,old,x) {
   action <- x[["action"]]
   doc <- old$doc
   local <- identical(action,"fromDiscussion")
-  if (local) x <- discussion_proposal(dir,old,x[["turn"]])
+  if (local) x <- discussion_proposal(dir,old,x[["turn"]],x[["choice"]])
   focus <- x[["block"]]
   detail <- list()
   if (action=="recover") {
@@ -117,14 +117,30 @@ writing_change <- function(dir,old,x) {
       block <- doc$blocks[[i]]
       if (isTRUE(r$conflict) || !identical(writing_span(block$text,r)$before,r$before))
         stop("The text overlaps this suggestion. Rework it against the current text.")
-      for (link in r$evidence) {
-        cite <- resolve_claim(dir,link$target)
-        if (!original_unchanged(dir,cite) || !identical(cite$hash,link$source_version) ||
-            !identical(cite$quote,link$quote) || !identical(cite$page,link$page) ||
-            !identical(cite$record,link$record)) stop("The cited evidence changed. Check the original source.")
-        checked_pages(dir,cite)
+      for (link in r$evidence) writing_source(dir,link)
+      if (!is.null(r$choice)) {
+        # Rebuild the stored option on its original version. The live
+        # insertion point may have moved along with independent edits.
+        turn <- Filter(function(t) identical(t$id,r$turn),read_thread(dir))
+        if (length(turn)!=1L || !identical(turn[[1]]$project,basename(dir)))
+          stop("The original suggestion is unavailable. Ask again.")
+        turn <- turn[[1]]
+        expected <- writing_option(turn$context,turn,r$choice)
+        if (!identical(r$basis,turn$context$revision) || !identical(expected$block,focus) ||
+            !identical(expected$evidence,r$evidence) || !identical(expected$attach,r$attach) ||
+            !identical(expected$changes[[1]]$after,r$after) ||
+            !identical(expected$changes[[1]]$before,r$before) || identical(block$style,"quotation"))
+          stop("This suggestion changed. Ask again.")
       }
       doc <- writing_replace(doc,i,r$from,r$to,r$after)
+      for (attach in r$attach) {
+        evidence <- r$evidence[[writing_index(r$evidence,attach$id)]]
+        span <- writing_span(doc$blocks[[i]]$text,list(from=r$from+attach$from,to=r$from+attach$to))
+        if (!identical(span$before,evidence$quote)) stop("The proposed citation changed. Ask again.")
+        linked <- writing_link(dir,evidence$target,span)
+        doc$blocks[[i]]$links <- append(doc$blocks[[i]]$links,list(linked))
+        detail$added <- append(detail$added,list(linked))
+      }
     }
   } else {
     i <- writing_index(doc$blocks,focus)
@@ -149,6 +165,10 @@ writing_change <- function(dir,old,x) {
       style <- writing_text(x[["style"]])
       if (!style %in% c("paragraph","heading","subheading","quotation")) stop("Unknown style.")
       doc$blocks[[i]]$style <- style
+      if (style!=block$style) doc$pending <- lapply(doc$pending,function(r) {
+        if (r$block==focus && r$author=="local rules") r$conflict <- TRUE
+        r
+      })
     } else if (action=="edit") {
       span <- writing_span(block$text,x)
       value <- writing_text(x[["after"]])
@@ -165,6 +185,7 @@ writing_change <- function(dir,old,x) {
       }
       if (action!="unlink") {
         span <- writing_span(block$text,x)
+        if (action=="relocate") writing_source(dir,link)
         link <- if (action=="cite") writing_link(dir,x[["target"]],span) else
           writing_link(dir,link$target,span,link$id)
         doc$blocks[[i]]$links <- append(doc$blocks[[i]]$links,list(link))
@@ -176,7 +197,10 @@ writing_change <- function(dir,old,x) {
       })
       detail$link <- link
     } else if (action=="propose" || local) {
-      if (local) detail$turn <- x$turn
+      if (local) {
+        detail$turn <- x$turn
+        detail$choice <- x$choice
+      }
       changes <- x[["changes"]]
       if (!is.list(changes) || !length(changes)) stop("Make a change to suggest.")
       reason <- writing_text(x[["reason"]])
@@ -197,6 +221,11 @@ writing_change <- function(dir,old,x) {
         item <- c(span,list(id=short_id(),group=group,block=focus,after=value,
           reason=reason,basis=old$revision,author=if (local) "local rules" else "human",
           conflict=FALSE,evidence=if (local) x$evidence else block$links))
+        if (local && !is.null(x$choice)) {
+          item$turn <- x$turn
+          item$choice <- x$choice
+          item$attach <- x$attach
+        }
         doc$pending <- append(doc$pending,list(item))
       }
       detail$group <- group

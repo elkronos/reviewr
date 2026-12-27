@@ -123,3 +123,7 @@ RV122 test-provider-sweep.R 5
 RV123 test-provider-sweep.R 3
 RV124 test-provider-sweep.R 8
 RV125 test-provider-sweep.R 6
+RV126 test-writing-assist.R 17
+RV127 test-writing-assist.R 22
+RV128 test-writing-assist.R 7
+RV129 test-writing-assist.R 6

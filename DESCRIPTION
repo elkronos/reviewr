@@ -1,12 +1,13 @@
 Package: reviewr
 Type: Package
-Title: Review Local Evidence with a Scripted Workflow
-Version: 0.0.1.9013
+Title: Review Evidence, Track Manuscript Changes and Inspect Workflows
+Version: 0.0.1.9014
 Authors@R: person("Reviewr", "Maintainers", role = c("aut", "cre"),
     email = "maintainers@example.invalid")
-Description: A local workspace for reviewing an extractive draft against
-    supplied documents. Runs an offline harnessr workflow in a separate
-    process and records versioned decisions and notes.
+Description: Check claims and findings against cited passages in PDFs and
+    text files, save decisions and notes, and review tracked manuscript
+    edits in a local 'shiny' workspace. Inspect offline 'harnessr' workflows,
+    compare revisions and export evidence and writing histories.
 License: file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1)

@@ -1,0 +1,163 @@
+# A saved reply is a set of alternatives. The app owns the paragraph, ranges
+# and citations. The offline writer only sees the explicitly selected inputs.
+writing_sources <- function(dir,attached) {
+  linked <- vapply(attached,function(l) l$target,"")
+  rows <- lapply(checked_draft(dir)$claims,function(row) {
+    x <- as_target(row,"finding")
+    if (x$id %in% linked) return(NULL)
+    list(id=paste0("source-",x$id),target=x$id,source_version=x$hash,
+         record=x$record,page=x$page,quote=x$quote)
+  })
+  Filter(Negate(is.null),rows)
+}
+
+writing_source <- function(dir,link) {
+  item <- resolve_claim(dir,link$target)
+  plan <- check_plan(dir)
+  paper <- plan$papers[[item$index]]
+  if (!identical(read_json(file.path(dir,"recipe.json")),workflow_recipe(plan)) ||
+      !identical(item$file,paper$file) || !identical(item$hash,paper$hash) ||
+      !original_unchanged(dir,paper) || !identical(item$hash,link$source_version) ||
+      !identical(item$quote,link$quote) || !identical(item$page,link$page) ||
+      !identical(item$record,link$record))
+    stop("The cited evidence changed. Check the original source.")
+  checked_pages(dir,item)
+  item
+}
+
+# These are cues to inspect the exact passage, never a support verdict.
+writing_direction <- function(x) {
+  patterns <- c(increase="increas(ed|es|ing)|rose|ris(en|ing)|grew|higher",
+                decrease="decreas(ed|es|ing)|fell|fall(en|ing)|declined|lower",
+                stable="unchanged|remained at|stable|no change")
+  if (grepl("\\b(not|never|without|didn't|no (increase|decrease))\\b",x,ignore.case=TRUE))
+    return(NULL)
+  matches <- vapply(patterns,function(p) grepl(paste0("\\b(",p,")\\b"),x,
+                                                  ignore.case=TRUE),logical(1))
+  if (sum(matches)==1L) names(patterns)[matches]
+}
+
+passage_checks <- function(text,quotes) {
+  issues <- list()
+  add <- function(type,msg) issues[[length(issues)+1L]] <<- list(type=type,message=msg)
+  if (!length(quotes) || !nzchar(trimws(text))) return(issues)
+  for (q in regmatches(text,gregexpr("[\"\u201c][^\"\u201d]+[\"\u201d]",text,perl=TRUE))[[1L]]) {
+    if (!any(grepl(substr(q,2,nchar(q)-1L),quotes,fixed=TRUE)))
+      add("Quote","A quotation differs from the linked excerpts.")
+  }
+  nums <- excerpt_numbers(quotes)
+  magnitude <- function(x) sub("[^0-9.,]+$","",sub("^[-+]","",x))
+  for (n in setdiff(writing_numbers(text),nums)) {
+    matches <- nums[magnitude(nums)==magnitude(n)]
+    type <- if (!length(matches)) "Number" else
+      if (!any(startsWith(matches,"-")==startsWith(n,"-"))) "Sign" else "Unit or sign"
+    add(type,paste("Check",n,"against the cited wording."))
+  }
+  direction <- writing_direction(text)
+  for (q in unique(quotes)) {
+    other <- writing_direction(q)
+    if (!is.null(direction) && !is.null(other) && !identical(direction,other)) {
+      add("Possible contradiction",paste("The text suggests",direction,
+        "but an excerpt suggests",paste0(other,"."),"Check the outcome and time period."))
+      break
+    }
+  }
+  if (grepl("\\b(caus(ed|es)|led to|resulted in|proved)\\b",text,ignore.case=TRUE))
+    add("Causality","Check whether the study design supports causal wording.")
+  issues
+}
+
+# Record the precise substring contributed by each selected source. Quoting
+# an excerpt never imports the corresponding claim, judgment or note.
+quoted_draft <- function(links,selection=FALSE) {
+  text <- ""
+  spans <- list()
+  for (link in links) {
+    prefix <- if (selection) "" else if (nzchar(text)) " Another passage states, " else "The source reports, "
+    text <- paste0(text,prefix,"\u201c")
+    first <- nchar(text)
+    text <- paste0(text,link$quote)
+    spans[[length(spans)+1L]] <- list(id=link$id,from=first,to=nchar(text))
+    text <- paste0(text,"\u201d")
+  }
+  list(title=if (selection) "Replace selection with a quotation" else "Draft with citations",
+       text=text,spans=spans,replace=selection)
+}
+
+writing_ideas <- function(context,question) {
+  links <- context$links
+  # Duplicate anchors for the same passage do not count as more evidence.
+  keys <- vapply(links,function(l) provider_digest(list(l$source_version,l$page,l$quote)),"")
+  links <- links[!duplicated(keys)]
+  chosen <- context$selection$before
+  if (is.null(chosen) || !nzchar(trimws(chosen))) chosen <- context$text
+  focus <- if (grepl(":",question,fixed=TRUE)) sub("^[^:]*:","",question) else chosen
+  if (!nzchar(trimws(focus)) && length(links)) focus <- links[[1L]]$quote
+  focus <- trimws(gsub("[[:space:]]+"," ",focus))
+  if (nchar(focus)>100L) focus <- paste0(substr(focus,1L,97L),"...")
+  if (!nzchar(focus)) focus <- "the review question"
+  focus <- sub("[.?!]+$","",focus)
+  prompt <- tolower(sub(":.*","",question))
+  option <- function(title,text) list(title=title,text=text,spans=list(),replace=FALSE)
+  has <- function(p) grepl(p,prompt,perl=TRUE)
+  if (has("\\b(draft|compose|write a passage|insert (a )?quote|replace (the )?selection)\\b")) {
+    if (!length(links)) return(list(answer="Choose at least one excerpt to draft from. No text was proposed."))
+    replace <- has("replace (the )?selection")
+    if (replace && (is.null(context$selection) || length(links)!=1L))
+      return(list(answer="Select text in the paragraph and include exactly one excerpt to replace it."))
+    options <- list(quoted_draft(links,replace))
+    intro <- "Check the exact wording and its context. Accepting adds the text and its citation links together."
+  } else if (has("\\b(thesis|theses|argument)\\b")) {
+    if (!length(links)) return(list(answer="Choose an excerpt for a working thesis, or brainstorm questions first."))
+    # A working thesis is an interpretation to test, never a generated finding.
+    first <- quoted_draft(links)
+    first$title <- "Limits of the evidence"
+    first$text <- paste(first$text,"These observations alone cannot distinguish an effect from other explanations.")
+    second <- first
+    second$title <- "Measurement"
+    second$text <- paste(quoted_draft(links)$text,
+      "The interpretation depends on what was measured and over which period.")
+    options <- list(first,second)
+    intro <- "Two working theses to test. Citations cover the quotations only. The interpretation needs your review."
+  } else if (has("\\b(outline|structure)\\b")) {
+    options <- list(
+      option("Organize by question",paste0("1. State the question behind ",focus,
+        "\n2. Compare the reported findings and how each outcome was measured",
+        "\n3. Explain what the evidence leaves unresolved")),
+      option("Organize by evidence",paste0("1. Define the scope of ",focus,
+        "\n2. Group studies by design, population and time period",
+        "\n3. Reconcile disagreements and identify missing comparisons")))
+    intro <- "Choose a structure to adapt. These are planning prompts, without citations."
+  } else if (has("brainstorm|direction|research gap|topics?\\b")) {
+    options <- list(
+      option("Compare explanations",paste0("What else might explain the observations concerning ",focus,"?")),
+      option("Look for exceptions",paste0("In which populations or settings might the evidence about ",focus," differ?")),
+      option("Find the gap",paste0("Which missing comparison would most change the interpretation of ",focus,"?")))
+    intro <- "Three directions to explore. These are questions, without supporting claims."
+  } else return(NULL)
+  if (identical(context$style,"quotation"))
+    return(list(answer="Keep this quotation intact. Start a paragraph to draft or plan around it."))
+  list(answer=paste(c(intro,vapply(options,function(o) o$text,"")),collapse="\n\n"),
+       intro=intro,options=options)
+}
+
+# The browser sends only a saved turn ID and a choice. Regenerate the
+# complete preview from the pinned inputs before it enters review.
+writing_option <- function(pin,turn,choice) {
+  reply <- writing_ideas(pin,turn$question)
+  if (is.null(reply$options) || !identical(reply$options,turn$options) ||
+      !identical(reply$answer,turn$answer) || !identical(reply$intro,turn$intro))
+    stop("The writing suggestion changed. Ask again.")
+  i <- writing_int(choice,length(reply$options))
+  if (i<1L) stop("Choose a suggestion.")
+  option <- reply$options[[i]]
+  at <- if (option$replace) pin$selection else list(from=nchar(pin$text),to=nchar(pin$text),before="")
+  prefix <- if (option$replace || !nzchar(pin$text)) "" else
+    if (grepl("\n",option$text,fixed=TRUE)) "\n" else if (grepl("[[:space:]]$",pin$text)) "" else " "
+  after <- paste0(prefix,option$text)
+  spans <- lapply(option$spans,function(s) {
+    list(id=s$id,from=s$from+nchar(prefix),to=s$to+nchar(prefix))
+  })
+  list(block=pin$block,changes=list(c(at,list(after=after))),reason=option$title,
+       evidence=pin$links,turn=turn$id,choice=i,attach=spans)
+}

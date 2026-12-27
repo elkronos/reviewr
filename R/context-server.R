@@ -28,7 +28,7 @@ context_server <- function(input,session,root,current) {
         send("job",catalogue(dir))
         reply(info)
       } else if (x$op=="pin") {
-        ctx <- if (x$type=="paragraph") paragraph_context(dir,x$block,x$revision) else
+        ctx <- if (x$type=="paragraph") paragraph_context(dir,x$block,x$revision,x[["selection"]]) else
           step_context(dir,x$step)
         state$pinned <- list(token=short_id(),project=current(),context=ctx)
         reply(c(state$pinned,list(entries=target_history(read_thread(dir),ctx))))

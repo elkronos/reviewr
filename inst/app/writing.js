@@ -268,6 +268,13 @@ window.reviewrWriting = options => {
     content.append(p);
     const refs=r.evidence.map(l=>source(l.target)).filter(Boolean);
     content.append(el("p",refs.length?refs.map(label).join(" · "):"No evidence linked when proposed.","muted"));
+    if(r.attach?.length) content.append(el("small","Accept to link "+r.attach.length+" quoted passage"+(r.attach.length===1?"":"s")+" to this paragraph."));
+    if(r.evidence.length) {
+      const details=el("details");
+      details.append(el("summary","Compare source wording"));
+      for(const l of r.evidence) details.append(el("small",label(source(l.target))),el("p",l.quote,"version"));
+      content.append(details);
+    }
     const decide=op=>mutate(op,{proposal:r.id},()=>{if(doc().pending.length)review(index);});
     const accept=r.conflict?action("Rework","writeRework",()=>suggest(b,r),"primary"):
       action("Accept","writeAccept",()=>decide("accept"),"primary");
@@ -288,7 +295,8 @@ window.reviewrWriting = options => {
       content.append(bar(previous,el("strong","v"+n+" of "+revision()),next),
         el("p",names[row.action]+(row.action==="fromDiscussion"?" · Local rules":" · You")+(row.created?" · "+new Date(row.created).toLocaleString():"")));
       if(row.action==="edit") content.append(mark(row.detail));
-      if(row.detail?.proposal) content.append(mark(row.detail.proposal),el("p",row.detail.proposal.reason));
+      if(row.detail?.proposal) content.append(el("small",row.detail.proposal.author==="local rules"?"Proposed by local rules":"Proposed by you"),
+        mark(row.detail.proposal),el("p",row.detail.proposal.reason));
       if(["propose","fromDiscussion"].includes(row.action)) for(const r of row.doc.pending.filter(r=>r.group===row.detail.group)) content.append(mark(r));
       const body=el("details");
       body.append(el("summary","Text at this version · "+row.doc.pending.length+" pending"));
@@ -434,7 +442,7 @@ window.reviewrWriting = options => {
       const tools=bar(action("+ Paragraph","writeAdd",()=>mutate("add",{block:active().id})),
         action("Cite","writeCite",()=>ready(()=>linkPicker(active()))),
         action("Suggest edits","writeSuggest",()=>ready(()=>suggest(active()))),
-        action("Ask about this paragraph","askParagraph",()=>ready(()=>askParagraph(active().id,revision())),"quiet"),
+        action("Ask about this paragraph","askParagraph",()=>ready(()=>askParagraph(active().id,revision(),range(active()))),"quiet"),
         action("Paragraph options","writeOptions",()=>ready(blockMenu),"quiet"));
       tools.classList.add("write-tools");
       sheet.append(tools);
@@ -516,7 +524,7 @@ window.reviewrWriting = options => {
     if(modal.open)modal.close();
   }
   return {inEditor,showWriter,tabs,backlinks,unsaved,reset,returnHere,locate,
-    fromDiscussion:id=>mutate("fromDiscussion",{turn:id},row=>
+    fromDiscussion:(id,choice)=>mutate("fromDiscussion",{turn:id,choice},row=>
       review(doc().pending.findIndex(r=>r.group===row.detail.group))),
     refresh:()=>{if(inEditor())doc().blocks.forEach(links);}};
 };

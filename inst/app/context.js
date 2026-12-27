@@ -2,7 +2,7 @@
 // invalidates a pending response without moving the underlying workspace.
 window.reviewrContext=options=>{
   "use strict";
-  const {el,button,current,queue}=options;
+  const {el,button,current,queue,viewSource}=options;
   const $=id=>document.getElementById(id);
   const modal=$("contextDialog"), body=$("contextBody"), title=$("contextTitle");
   const drafts=new Map(), stages=["Workflow","Gather","Screen","Extract"];
@@ -134,7 +134,9 @@ window.reviewrContext=options=>{
     send("preview",{version:current().settings.version,patch:{pause}},offer=>preview(offer,()=>settings(1,{patch:{pause},version:offer.proposal.version})));
   }
   function prompts(c) {
-    if(c.type==="paragraph") return ["Check the figures","Suggest concise wording","Sketch an outline"];
+    if(c.type==="paragraph") return ["Brainstorm directions","Suggest two theses","Sketch an outline",
+      "Draft from excerpts",...(c.selection?["Replace selection with a quote"]:[]),
+      "Suggest concise wording","Check the evidence"];
     const choices=["How does this step work?"];
     if(!c.editable) return choices;
     if(c.step===1) choices.push(c.values.pause?"Continue after each step":"Pause after each step");
@@ -152,7 +154,7 @@ window.reviewrContext=options=>{
     show(paragraph?"Ask about this paragraph":"Ask about this step");
     send("pin",target,pin=>{
       const c=pin.context;
-      const key=JSON.stringify([pin.project,c.type,c.block||c.step,c.revision,c.version,c.attempt,c.state,c.done]);
+      const key=JSON.stringify([pin.project,c.type,c.block||c.step,c.revision,c.version,c.attempt,c.state,c.done,c.selection]);
       const matches=t=>t.context?.type===c.type && (paragraph?t.context.block===c.block:t.context.step===c.step);
       const isCurrent=t=>matches(t) && t.context.revision===c.revision && (paragraph ||
         (t.context.version===c.version && t.context.attempt===c.attempt &&
@@ -164,21 +166,49 @@ window.reviewrContext=options=>{
       source.append(el("summary",c.label+" · "+(paragraph?"Document v":"Settings v")+c.revision),
         el("p",paragraph?c.text:c.summary,"context-text"));
       body.append(source);
-      if(c.links.length) {
+      const find=l=>[...current().claims,...current().findings].find(x=>x.id===l.target);
+      const labelFor=l=>(find(l)?.label||l.target)+" · p. "+l.page;
+      if(c.selection) source.append(el("small","Selected text"),el("p",c.selection.before,"context-text"));
+      const pool=[...c.links,...(c.choices||[])];
+      if(pool.length) {
         const links=el("details");
         const label=el("summary");
-        const refresh=()=>{label.textContent="Include excerpts ("+draft.include.length+" of "+c.links.length+")";};
+        const refresh=()=>{label.textContent="Choose evidence · "+draft.include.length+" of "+pool.length+" excerpts";};
         refresh();
         links.append(label);
-        for(const l of c.links) {
+        const search=Object.assign(el("input"),{type:"search",placeholder:"Find a paper or passage"});
+        if(pool.length>5) {
+          search.setAttribute("aria-label",search.placeholder);
+          links.append(search);
+          search.oninput=()=>links.querySelectorAll(".excerpt-choice").forEach(row=>{
+            row.hidden=!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+          });
+        }
+        const addExcerpt=l=>{
           const check=Object.assign(el("input"),{type:"checkbox",checked:draft.include.includes(l.id)});
           check.onchange=()=>{
             draft.include=check.checked?[...draft.include,l.id]:draft.include.filter(id=>id!==l.id);
             remember();refresh();
           };
           const row=el("label",null,"check");
-          row.append(check,el("span",l.target+" · p. "+l.page+" · "+l.quote));
-          links.append(row);
+          check.dataset.source=l.target;
+          const part=el("div",null,"excerpt-choice"),words=el("span");
+          words.append(el("strong",labelFor(l)),el("small",c.links.includes(l)?"Cited here":"From findings"),el("span",l.quote));
+          row.append(check,words);
+          part.append(row);
+          if(find(l)?.available) part.append(button("View page",()=>{remember();dismiss();viewSource(find(l));},"quiet"));
+          links.append(part);
+        };
+        const later=pool.filter(l=>!c.links.includes(l) && !draft.include.includes(l.id));
+        for(const l of pool) if(!later.includes(l)) addExcerpt(l);
+        if(later.length) {
+          const more=action("Add from findings ("+later.length+")","chooseFindings",()=>{
+            more.remove();
+            later.forEach(addExcerpt);
+            search.oninput?.();
+          },"quiet");
+          if(c.links.length || draft.include.length) links.append(more);
+          else later.forEach(addExcerpt);
         }
         body.append(links);
       }
@@ -191,13 +221,27 @@ window.reviewrContext=options=>{
       reply.setAttribute("aria-live","polite");
       function result(turn,latest) {
         const out=el("div",null,"local-answer");
-        out.append(el("strong",turn.question),el("p",turn.answer,"context-text"));
+        out.append(el("strong",turn.question),el("p",turn.intro||turn.answer,"context-text"));
+        if(turn.options?.length) {
+          const list=el("div",null,"writing-options");
+          turn.options.forEach((o,i)=>{
+            const card=el("div",null,"writing-option");
+            const note=o.replace?"Replaces the selected text":"Adds to the end of this paragraph";
+            card.append(el("strong",o.title),el("p",o.text,"context-text"),el("small",note));
+            if(o.spans.length) card.append(el("small",o.spans.map(s=>labelFor(turn.context.links.find(l=>l.id===s.id))).join(" · ")));
+            if(isCurrent(turn)) card.append(action("Send to Review changes",latest?"queueChoice"+i:"choice-"+turn.id+"-"+i,
+              ()=>{dismiss();queue(turn.id,i+1);},turn.options.length===1?"primary":""));
+            list.append(card);
+          });
+          out.append(list);
+        }
         if(paragraph) {
           const used=el("details");
           used.append(el("summary","Saved context · "+turn.context.links.length+(turn.context.links.length===1?" excerpt":" excerpts")),
             el("p",turn.context.text,"context-text"));
+          if(turn.context.selection) used.append(el("small","Selected text"),el("p",turn.context.selection.before,"context-text"));
           for(const l of turn.context.links)
-            used.append(el("p",l.target+" · p. "+l.page+" · "+l.quote));
+            used.append(el("p",labelFor(l)+" · "+l.quote));
           out.append(used);
         }
         if(turn.proposal) out.append(diff(turn.proposal));
@@ -221,9 +265,20 @@ window.reviewrContext=options=>{
         history.replaceChildren(el("summary","Earlier questions ("+same.length+")"));
         for(const t of same.reverse()) history.append(el("small",t.label+" · v"+t.context.revision),result(t,false));
       }
-      const examples=bar(...prompts(c).map(q=>button(q,()=>{input.value=q;input.oninput();input.focus();},"quiet")));
+      const examples=paragraph?select("Writing task","writingTask",[["","Choose a prompt"],...prompts(c).map(q=>[q,q])],""):
+        bar(...prompts(c).map(q=>button(q,()=>{input.value=q;input.oninput();input.focus();},"quiet")));
+      if(paragraph) examples.querySelector("select").onchange=e=>{
+        const q=e.target.value;
+        if(!q) return;
+        input.value=q;input.oninput();e.target.value="";
+        if((q.includes("excerpts")||q.includes("theses")||q.includes("quote")) && !draft.include.length) {
+          const panel=body.querySelector(".excerpt-choice")?.closest("details");
+          if(panel) panel.open=true;
+        }
+        input.focus();
+      };
       examples.classList.add("examples");
-      body.append(el("p","Local rules only. The question and selected context are saved here. Review notes stay private.","muted"),
+      body.append(el("p","Local rules. You can revisit the question and selected text here. Review notes stay private.","muted"),
         examples,input,bar(action("Ask","askSend",()=>{
           send("ask",{token:pin.token,question:input.value,include:draft.include},data=>{
             input.value="";input.oninput();
@@ -237,5 +292,5 @@ window.reviewrContext=options=>{
     });
   }
   function askStep(step) {ask({type:"step",step});}
-  return {quick,askStep,askParagraph:(block,revision)=>ask({type:"paragraph",block,revision})};
+  return {quick,askStep,askParagraph:(block,revision,selection)=>ask({type:"paragraph",block,revision,selection})};
 };

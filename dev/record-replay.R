@@ -30,7 +30,23 @@ example <- list(schema=1L, example=TRUE, engine=as.character(packageVersion("har
                 patch=saved$patch, status=saved$status, applied=FALSE)
 file <- file.path("inst","fixtures","coding.json")
 text <- jsonlite::toJSON(example,auto_unbox=TRUE,pretty=TRUE)
-if ("--check" %in% commandArgs(TRUE)) {
-  stopifnot(identical(as.character(text),paste(readLines(file),collapse="\n")))
-  cat("PASS  recorded two repair attempts with no changes to the source\n")
-} else writeLines(text,file)
+# A replay records its actual package version. Keep the bundled example
+# immutable during checks and never approve a new engine by rewriting it.
+args <- commandArgs(TRUE)
+recorded <- read_json(file)$engine
+if (!identical(example$engine,recorded))
+  file <- file.path("dev","replays",paste0(example$engine,".json"))
+if (identical(args,"--check")) {
+  if (!file.exists(file)) stop("No reviewed replay for harnessr ",example$engine,
+                               ". Record and compare it before adding this version.")
+  if (!identical(as.character(text),paste(readLines(file),collapse="\n")))
+    stop("The recorded repair differs from ",file,". Inspect the rounds and patch.")
+  cat("PASS  matching repair rounds, patch and attribution for harnessr ",example$engine,"\n",sep="")
+} else if (identical(args,"--record")) {
+  if (file.exists(file)) stop("An approved replay already exists. Compare the proposed change separately.")
+  dir.create(dirname(file),recursive=TRUE,showWarnings=FALSE)
+  writeLines(text,file)
+  cat("Review the new replay before committing ",file,"\n",sep="")
+} else if (!length(args)) {
+  cat(as.character(text),"\n")
+} else stop("Use --check or --record.")

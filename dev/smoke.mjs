@@ -629,6 +629,36 @@ try{
   await savedWriting();await resize(1200);
   console.log("PASS  pinned paragraph, excerpt removal, local history and explicit tracked changes");
 
+  // A blank block can use findings before it has citations of its own.
+  await click("#writeAdd");await savedWriting();
+  await until('document.activeElement?.classList.contains("manuscript-input") && document.activeElement.value===""');
+  await click("#askParagraph");await until('document.getElementById("writingTask")');
+  const chooseTask=q=>js("(()=>{const s=document.querySelector('#writingTask');s.value="+JSON.stringify(q)+";s.dispatchEvent(new Event('change'));})()");
+  await chooseTask("Draft from excerpts");
+  await js('document.querySelector("#contextBody [data-source=finding-1]").click()');
+  await click("#askSend");
+  await until('document.getElementById("queueChoice0")');
+  assert(await js('!document.getElementById("localReply").textContent.includes("320")'));
+  await resize(360);await screenshot("writing-assist-mobile");await resize(1200);
+  await screenshot("writing-assist");
+  await click("#queueChoice0");await until('document.querySelector("#writeAccept")');
+  assert(await js('document.querySelector("#writeBody").textContent.includes("link 1 quoted passage")'));
+  await click("#writeAccept");
+  await until('Array.from(document.querySelectorAll(".manuscript-input")).some(x=>x.value.includes("523") && x.value.startsWith("The source reports"))');
+  await savedWriting();await reload();
+  await until('Array.from(document.querySelectorAll(".manuscript-input")).some(x=>x.value.startsWith("The source reports"))');
+  const evidenceBlock='Array.from(document.querySelectorAll(".manuscript-input")).find(x=>x.value.startsWith("The source reports"))';
+  await js(evidenceBlock+'.closest(".writing-block").querySelector(".linked-source").click()');
+  await until('document.querySelector(".pdf-hit") && document.querySelector("#backToDraft")?.textContent.includes("writing")');
+  await click("#backToDraft");await until('document.getElementById("askParagraph")');
+  await js(evidenceBlock+'.focus()');
+  await click("#askParagraph");await until('document.getElementById("writingTask")');
+  await chooseTask("Suggest two theses");await click("#askSend");await until('document.getElementById("queueChoice1")');
+  await click("#queueChoice1");await click("#writeReject");await savedWriting();
+  await click("#writeHistory");await until('document.getElementById("writeBody").textContent.includes("Proposed by local rules")');
+  await click("#writeClose");
+  console.log("PASS  selected findings, tracked draft, cited page, reopen and separate thesis decision");
+
   await click("#new");await until('!document.querySelector("#welcome").hidden');
   await click("#example");await until('document.querySelector("#manual")');
   await click("#workflowSettings");await choose("settingsScope","3");
