@@ -1,70 +1,77 @@
 # reviewr
 
-[Try the interactive examples](https://elkronos.github.io/reviewr/) · [User guide](docs/GUIDE.md) · [Changes](NEWS.md)
+**reviewr is a local app for checking research evidence, writing literature reviews and reviewing R code.** It runs in your browser using R and Shiny.
 
-Harbor Library counted 450 entries per weekend before it extended its hours and 523 afterward. A draft says the library gained 73 new visitors. On page 2, the staff explain that one person could enter several times.
+As a researcher, you can open a citation beside your draft, check the highlighted passage and record whether it supports your claim. As an R developer, you can inspect a workflow step or compare test results before accepting a code change.
 
-In reviewr, you can flag the claim, verify the count and leave a note about the difference. Click a citation to open the highlighted passage. **Back to writing** takes you to the sentence you were editing.
+[**Try the examples without installing R**](https://elkronos.github.io/reviewr/) · [Run reviewr](#run-reviewr) · [User guide](docs/GUIDE.md)
 
-[![The local reviewr app with a draft on the left and the highlighted passage on page 2 of Harbor.pdf on the right](site/workspace.png)](https://elkronos.github.io/reviewr/)
+## How reviewr and harnessr work together
 
-From the start screen, choose **Papers** to read and write, **Metadata** to correct a source, **Code** to inspect a coding run or check a proposed R patch, or **Workflows** to see what happened in a review. If reviewr opens your last project, choose **Project tools** to work there or **New review** to see all four choices.
+[**harnessr**](https://github.com/elkronos/harnessr) is an R package for running document and coding workflows with language models or offline substitutes. It records the steps, requests and results of a run. You can use harnessr from R on its own.
+
+**reviewr** uses harnessr and adds a browser interface for checking results and recording decisions. You can start a literature review without writing R code. The app calls harnessr to screen excerpts and extract findings. Your notes, source corrections and manuscript revisions stay in the reviewr project.
+
+For code review, you can open a harnessr `result.json` without starting a new run. You can also [test a proposed R patch](docs/GUIDE.md#review-a-patch) in a separate workspace.
+
+## What you can do
+
+| Start with | Use it to |
+| --- | --- |
+| [**Papers**](docs/GUIDE.md#review-claims-and-findings) | Check claims and findings against cited pages. Switch to [Write](docs/GUIDE.md#write-from-the-evidence) to cite a passage, accept or reject edits and export a Markdown manuscript. |
+| [**Metadata**](docs/GUIDE.md#review-the-source-library) | Correct a title, author, year, edition or DOI. Group duplicates, preview which citations a correction affects and undo a change. |
+| [**Code**](docs/GUIDE.md#coding-replay) | Replay a repair or compare test results before and after a proposed R change. Approve and download a checked patch. Your repository stays untouched. |
+| [**Workflows**](docs/GUIDE.md#inspect-a-run) | Select a step on the run map to see inputs, outputs, timings and events. Revise a screening threshold, rerun the affected steps and compare results. |
+
+**This single-user development build works offline after installation.** For your own papers, reviewr matches words from your question and selects at most one passage per paper for the initial draft. Screening and writing suggestions use local rules and scripted responses. Live model chat is planned.
+
+[![A manuscript on the left and the cited sentence highlighted on page 2 of Harbor.pdf on the right](site/workspace.png)](site/workspace.png)
+
+## Try a citation check
+
+In the [fictional library study](https://elkronos.github.io/reviewr/), weekend entries rose from 450 to 523. The draft says the library attracted **73 more unique visitors**. On page 2 you learn that staff counted each entrance, including repeat visits by the same person.
+
+In the local app, mark the finding about entries **Verified** and the claim about unique visitors **Incorrect**. Each decision has its own note and history. In **Write**, use “73 more entries” in your sentence and choose **Cite** to link the finding.
+
+The browser demo resets on reload. The local app saves your work between sessions.
 
 ## Run reviewr
 
-You need R 4.1 or later, Git and the `sqlite3` command-line shell. We tested the local Shiny app on macOS with R 4.6.1. The optional R patch checker also requires macOS and `sandbox-exec`.
+You need R 4.1 or later, Git and the `sqlite3` command-line shell. We tested the local app on macOS with R 4.6.1. The optional patch checker requires macOS with `sandbox-exec` and supports a [limited set of R functions](docs/GUIDE.md#register-a-local-proposal).
 
-Clone the repository and open its folder.
+**1. Clone reviewr in a terminal.**
 
 ```sh
 git clone https://github.com/elkronos/reviewr.git
 cd reviewr
 ```
 
-Install the [R dependencies](DESCRIPTION) from an R session. This step needs an internet connection.
+**2. Install harnessr and the other dependencies in R.** This step needs an internet connection.
 
 ```r
 install.packages(c("remotes", "digest", "jsonlite", "pdftools", "png",
-                   "processx", "shiny", "ps", "zip"))
+                   "processx", "ps", "shiny", "zip"))
 remotes::install_github("elkronos/harnessr@v0.9.0", upgrade = "never")
 ```
 
-From the repository folder, run the following command. On macOS you can also double-click **Open reviewr.command**.
+**3. Start reviewr from the repository folder.** On macOS you can also double-click **Open reviewr.command**.
 
 ```sh
 Rscript --vanilla run.R
 ```
 
-Keep the terminal open while you work. You can use the examples and review your own papers offline without an API key.
+Keep the terminal open while you work. You don’t need an API key.
 
-## Check your first claim
+- **To try the library example**, choose **Project tools → Citation trial → Create practice review**, then **Start review**. Open **Harbor.pdf · p. 2** and use **Save review** to record a verdict.
+- **To use your own papers**, choose **New review → Papers**. Enter a question, add PDFs or UTF-8 text files and select **Preview plan**. You can import up to 100 files, 50 MB each and 512 MB combined. Scanned PDFs need a text layer. See [import limits and recovery](docs/GUIDE.md#use-your-own-sources).
+- **To return to a project**, choose **Recent reviews**. Use **Project tools** to inspect that project or **New review** to see all four starting points.
 
-1. Choose **Project tools → Citation trial → Create practice review**. Select **Start review**.
-2. Open **Harbor.pdf · p. 2**. Compare the highlighted passage with the counting method on page 1. Use **Go to quote** to return.
-3. Mark the claim about unique visitors **Incorrect**. Add a note and choose **Save review**. Check the finding about entries on its own.
-4. Switch to **Write**. Select a phrase, choose **Cite** and link the finding. Use **Suggest edits** to compare two wordings before accepting a change.
+## Where your work goes
 
-For your own review, choose **New review** and add PDFs or UTF-8 text files. You can import up to 100 files per review, 50 MB per file and 512 MB in total. Check [import limits and recovery](docs/GUIDE.md#use-your-own-sources) before loading a large collection.
+Keep a backup of `~/Documents/reviewr-projects`. By default, this folder holds your source copies, review decisions, private notes and manuscript history. Anyone with access to the folder can read them.
 
-## Draft from a finding
+For analysis, you can give a local script or an assistant access to [`reviews.jsonl`](docs/GUIDE.md#review-records-and-local-agents). It includes your notes and the quoted evidence. Use a [portable evidence export](docs/GUIDE.md#read-a-portable-export) to share selected records without private notes.
 
-In **Write**, start a new paragraph and choose **Ask about this paragraph**. Select **Draft from excerpts** under **Writing task**. Choose the Harbor passage, then click **Ask**. Compare the quotation with page 2 before you accept it. [Try another wording or check a number](docs/GUIDE.md#draft-and-check-a-passage).
+## Development status
 
-## Follow a result back to its source
-
-| To do this | Open |
-| --- | --- |
-| Compare editions or correct a publication year | [Source library](docs/GUIDE.md#review-the-source-library) |
-| Inspect a screening decision or compare two runs | [Workflow inspector](docs/GUIDE.md#inspect-a-run) |
-| Review suggestions or export a manuscript with citations | [Writing guide](docs/GUIDE.md#write-from-the-evidence) |
-| Check why a proposed R fix breaks another test | [Patch example](docs/GUIDE.md#review-a-patch) |
-
-## Keep control of your notes
-
-By default, you keep source copies, notes and revision history in `~/Documents/reviewr-projects`. Back up that folder. Anyone with read access can see its contents. Use a portable export to share selected records without private notes.
-
-For a local analysis script or an assistant you authorize, see the [JSON Lines examples](docs/GUIDE.md#review-records-and-local-agents). You decide whether to grant access. The current app uses local rules and scripted workflows. You make the support judgments.
-
-## Development
-
-This is a single-user development build. See the [test guide](docs/GUIDE.md#development-and-scope) and [regression log](docs/BUG-SWEEPS.md). The maintainers have yet to select a [distribution license](LICENSE).
+See the [development plan](docs/PLAN.md), [test instructions](docs/GUIDE.md#development-and-scope), [regression log](docs/BUG-SWEEPS.md) and [release notes](NEWS.md). The maintainers have yet to select a [distribution license](LICENSE).
