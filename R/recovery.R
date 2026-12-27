@@ -53,9 +53,7 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
       FROM writing HAVING count(*)>0;",TRUE,db)
     if (nzchar(trimws(valid)) && trimws(valid)!="1") stop("Incomplete manuscript history.")
   }
-  if ("provider_attempts" %in% tables &&
-      trimws(sqlite(dir,"SELECT count(*) FROM provider_attempts;",TRUE,db))!="0")
-    provider_verify(provider_records(dir,db))
+  provider_integrity(dir,db,tables)
   if ("reference_history" %in% tables) check_references(dir,plan,db)
   if (any(c("library_history","library_head") %in% tables)) {
     if (!all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")

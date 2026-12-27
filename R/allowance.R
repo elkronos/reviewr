@@ -8,6 +8,7 @@ whole_cents <- function(x, positive=FALSE) {
 
 allowance_view <- function(dir) {
   dir <- allowance_home(dir)
+  provider_integrity(dir)
   raw <- sqlite(dir,"BEGIN;
     SELECT json_object('cap',cap,'revision',revision) FROM allowance WHERE id=1;
     SELECT json_object('request',request,'purpose',purpose,'amount',amount,'cost',cost,
@@ -27,6 +28,7 @@ allowance_view <- function(dir) {
 
 set_allowance <- function(dir,cents,revision) {
   dir <- allowance_home(dir)
+  provider_integrity(dir)
   cents <- whole_cents(cents)
   revision <- whole_cents(revision)
   success <- sqlite(dir,paste0("BEGIN IMMEDIATE; UPDATE allowance SET cap=",cents,
@@ -39,6 +41,7 @@ set_allowance <- function(dir,cents,revision) {
 
 reserve_cost <- function(dir,request,purpose,cents,revision) {
   dir <- allowance_home(dir)
+  provider_integrity(dir)
   if (!valid_id(request) || !isTRUE(purpose %in% c("review","chat")))
     stop("Choose a valid simulated request.")
   cents <- whole_cents(cents,TRUE)
@@ -57,6 +60,7 @@ reserve_cost <- function(dir,request,purpose,cents,revision) {
 
 settle_cost <- function(dir,request,cents) {
   dir <- allowance_home(dir)
+  provider_integrity(dir)
   if (!valid_id(request)) stop("Select a pending reservation.")
   provider_schema(dir)
   if (nzchar(sqlite(dir,paste0("SELECT request FROM provider_attempts WHERE request=",

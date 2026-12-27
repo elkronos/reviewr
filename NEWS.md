@@ -1,5 +1,6 @@
 # reviewr 0.0.1.9013
 
+* Check source versions and access again at dispatch. Detect incomplete receipts, preserve the selected ranges after a refusal and invalidate consumed approvals.
 * Rehearse review or chat requests locally. Select exact excerpts, inspect redactions, approve one mock attempt, deny it or revoke the test session.
 * Share simulated spending across related reviews, chat and retries. Reserve before attempting a request, stop on changed terms and reconcile a lost receipt after reopening.
 

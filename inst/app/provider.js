@@ -122,6 +122,7 @@ window.reviewrProvider=options=>{
     },"primary"),revoke()));
   }
   function practicePreview(data) {
+    const original=content.querySelector("#practicePurpose")?[...content.childNodes]:null;
     heading("Approve one test request");
     const {price,selection,attempt}=data;
     content.append(el("p",task[data.purpose]+" · Attempt "+attempt+" · "+scenarios[data.scenario],"tool-question"),
@@ -143,9 +144,21 @@ window.reviewrProvider=options=>{
     }
     content.append(raw);
     content.append(hint("Approval expires within "+data.validSeconds+" seconds. One local mock call only. No external connection or changes to the review."));
-    const decide=consent=>request("practiceDecide",data.request,{consent});
-    content.append(bar(action("Approve test","practiceApprove",()=>decide(true),"primary"),
-      action("Deny","practiceDeny",()=>decide(false)),revoke()));
+    const decide=consent=>{
+      approve.disabled=deny.disabled=true;
+      request("practiceDecide",data.request,{consent});
+    };
+    const approve=action("Approve test","practiceApprove",()=>decide(true),"primary");
+    const deny=action("Deny","practiceDeny",()=>decide(false));
+    const actions=bar(approve,deny);
+    if(original)actions.append(action("Edit selection","practiceEdit",()=>{
+      Shiny.setInputValue("closeRehearsal",true,{priority:"event"});
+      show("practice","Choose text",dashboard);
+      content.append(...original);
+      document.getElementById("practiceScenario").focus();
+    }));
+    actions.append(revoke());
+    content.append(actions);
   }
   return {practice,practiceSelect,practicePreview};
 };

@@ -29,6 +29,7 @@ provider_connect <- function(dir,vault) {
 }
 
 provider_check <- function(dir,vault,until=vault$expires) {
+  force(vault)
   now <- as.numeric(Sys.time())
   if (!identical(vault$project,basename(dir)) || is.null(vault$credential) ||
       now<vault$clock || now>=vault$expires || now>=until) {
@@ -125,6 +126,7 @@ provider_decide <- function(dir,vault,id,consent) {
       check()
       scope <- provider_scope(dir,p$purpose,ticket$input$selected)
       if (!identical(scope,p$selection)) stop("Selection changed.")
+      check()
     },error=function(e) {
       provider_receipt(home,id,"cancelled",0L)
       stop("The approval or evidence changed. No request sent.")

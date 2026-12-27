@@ -10,7 +10,7 @@ provider_clean <- function(text) {
   text <- writing_text(text)
   if (length(harnessr::hr_secrets_found(text))) return("[withheld]")
   # Mask whole assignments, including quoted values and authorization headers.
-  text <- gsub("(?im)\\b(?:[a-z0-9_]*_)?(?:api[ _-]?key|token|password|secret|authorization|credentials?)\\b[\"']?\\s*[:=][^\n]*",
+  text <- gsub("(?im)\\b(?:[a-z0-9_]*_)?(?:(?:api|private|access|secret)[ _-]?key|token|passw(?:or)?d|secret|authorization|credentials?)\\b[\"']?\\s*[:=][^\n]*",
                "[redacted]",text,perl=TRUE)
   text <- gsub("(?i)\\b(?:Bearer\\s+[^\\s]+|(?:sk-|gh[pousr]_|github_pat_|rv-test-)[a-z0-9._-]+)",
                "[redacted]",text,perl=TRUE)
@@ -24,6 +24,8 @@ provider_digest <- function(x) digest::digest(as_json(x),algo="sha256",serialize
 provider_choices <- function(dir) {
   if (job_status(dir)$state!="complete") stop("Finish the review before testing a request.")
   plan <- check_plan(dir)
+  if (!identical(read_json(file.path(dir,"recipe.json")),workflow_recipe(plan)))
+    stop("The approved workflow or source versions changed. Reopen the project.")
   rows <- list()
   add <- function(key,label,text,source=NULL,version=NULL) {
     clean <- provider_clean(text)
@@ -55,6 +57,11 @@ provider_choices <- function(dir) {
 provider_source <- function(dir,index) {
   p <- source_paper(dir,index)
   path <- file.path(dir,p$file)
+  files <- file.path(dir,c(p$file,paste0("pages-",index,".json"),"receipt-2.json",
+                            "stage-5.json","receipt-5.json","plan.json","recipe.json"))
+  if (any(!file.exists(files)) || any(nzchar(Sys.readlink(files))) ||
+      any(file.access(files,4L)!=0L) || any(dir.exists(files)))
+    stop("A selected file changed or is unavailable. Reopen the rehearsal.")
   if (!file.exists(path) || !identical(Sys.readlink(path),"") || file.access(path,4L)!=0L ||
       !identical(dirname(normalizePath(path)),normalizePath(dir)) || !original_unchanged(dir,p))
     stop("A selected source changed or is unavailable. Reopen the rehearsal.")
@@ -80,7 +87,12 @@ provider_scope <- function(dir,purpose,selected) {
       if (valid_id(key)) {
         link <- Filter(function(l) identical(l$id,key),library_state(library_events(dir))$links)[[1L]]
         if (!library_checked_links(dir,list(link))[[1L]]$current) stop("Recheck this library link.")
-      } else checked_pages(dir,resolve_claim(dir,key))
+      } else {
+        item <- resolve_claim(dir,key)
+        if (!identical(item$hash,p$hash) || !identical(item$file,p$file))
+          stop("The cited paper changed. Reopen the rehearsal.")
+        checked_pages(dir,item)
+      }
     }
     from <- writing_int(pick[["from"]],nchar(row$text))
     to <- writing_int(pick[["to"]],nchar(row$text))

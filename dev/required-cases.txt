@@ -113,3 +113,13 @@ RV112 test-provider.R 8
 RV113 test-provider.R 16
 RV114 test-provider.R 9
 RV115 test-provider.R 7
+RV116 test-provider-sweep.R 4
+RV117 test-provider-sweep.R 5
+RV118 test-provider-sweep.R 5
+RV119 test-provider-sweep.R 5
+RV120 test-provider-sweep.R 12
+RV121 test-provider-sweep.R 6
+RV122 test-provider-sweep.R 5
+RV123 test-provider-sweep.R 3
+RV124 test-provider-sweep.R 8
+RV125 test-provider-sweep.R 6

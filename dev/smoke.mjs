@@ -929,7 +929,12 @@ try{
   await click("#practiceDeny");await until('document.querySelector("#toolsMsg").textContent.includes("Denied")');
   await click("#practiceSelect");await practiceText("price");await click("#practiceApprove");
   await until('document.getElementById("toolsMsg").textContent.includes("Price changed")');
-  await click("#toolsBack");await click("#practiceSelect");await practiceText("failure","chat");
+  assert.equal(await js('document.getElementById("practiceApprove").disabled'),true);
+  await click("#practiceEdit");
+  assert.equal(await js('document.getElementById("practicePick1").checked'),true);
+  assert.match(await js('document.getElementById("toolsContent").textContent'),/22 characters selected/);
+  await choose("practiceScenario","failure");await choose("practicePurpose","chat");
+  await click("#practicePreview");await until('document.getElementById("practiceApprove")');
   await click("#practiceApprove");await click("#practiceRetry");await until('document.getElementById("practiceApprove")');
   assert.match(await js('document.getElementById("toolsContent").textContent'),/Attempt 2/);
   await click("#practiceApprove");

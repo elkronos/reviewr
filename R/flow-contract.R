@@ -123,6 +123,8 @@ flow_budget_snapshot <- function(dir,dest) {
       INSERT INTO main.reservations SELECT * FROM family.reservations;
       DELETE FROM main.provider_attempts;
       INSERT INTO main.provider_attempts SELECT * FROM family.provider_attempts;
+      DELETE FROM main.provider_receipts;
+      INSERT INTO main.provider_receipts SELECT * FROM family.provider_receipts;
       COMMIT; DETACH DATABASE family;"))
 }
 

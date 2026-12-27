@@ -4,16 +4,43 @@ provider_schema <- function(dir) {
   sqlite(dir,"CREATE TABLE IF NOT EXISTS provider_attempts(
     request TEXT PRIMARY KEY, run TEXT NOT NULL, attempt INTEGER NOT NULL,
     project TEXT NOT NULL, scope TEXT NOT NULL, ceiling INTEGER NOT NULL,
-    tariff TEXT NOT NULL, state TEXT NOT NULL, UNIQUE(run,attempt));")
+    tariff TEXT NOT NULL, state TEXT NOT NULL, UNIQUE(run,attempt));
+    CREATE TABLE IF NOT EXISTS provider_receipts(
+      request TEXT PRIMARY KEY, proof TEXT NOT NULL);")
   invisible(TRUE)
 }
 
 provider_records <- function(home,db=file.path(home,"reviews.sqlite3")) {
-  review_rows(sqlite(home,"SELECT json_object('request',a.request,'run',run,'attempt',attempt,
+  rows <- review_rows(sqlite(home,"SELECT body FROM (
+    SELECT a.rowid AS seq,json_object('request',a.request,'run',run,'attempt',attempt,
     'project',project,'scope',scope,'ceiling',ceiling,'tariff',tariff,'state',state,
-    'purpose',purpose,'amount',amount,'cost',cost,'created',created,'settled',settled)
-    FROM provider_attempts a LEFT JOIN reservations r ON a.request=r.request
-    ORDER BY a.rowid;",TRUE,db))
+    'purpose',purpose,'amount',amount,'cost',cost,'created',created,'settled',settled,'proof',t.proof)
+    AS body FROM provider_attempts a LEFT JOIN reservations r ON a.request=r.request
+    LEFT JOIN provider_receipts t ON a.request=t.request
+    UNION ALL SELECT 0,json_object('missing',1) FROM provider_receipts t
+      WHERE NOT EXISTS(SELECT 1 FROM provider_attempts a WHERE t.request=a.request))
+    ORDER BY seq;",TRUE,db))
+  lapply(rows,function(row) {
+    proof <- row$proof
+    row$proof <- NULL
+    if (!identical(proof,provider_digest(row))) stop("An offline receipt is missing or changed.")
+    row
+  })
+}
+
+# Older databases predate both tables. Never reinterpret a damaged pair
+# as the older, manually settled simulation.
+provider_integrity <- function(dir,db=file.path(dir,"reviews.sqlite3"),tables=review_tables(dir,db)) {
+  required <- c("provider_attempts","provider_receipts")
+  if (!any(required %in% tables)) return(invisible(TRUE))
+  if (!all(required %in% tables)) stop("Incomplete provider receipt history.")
+  if (!"reservations" %in% tables) {
+    if (trimws(sqlite(dir,"SELECT (SELECT count(*) FROM provider_attempts)+
+               (SELECT count(*) FROM provider_receipts);",TRUE,db))!="0")
+      stop("Missing reservations for the recorded receipts.")
+    return(invisible(TRUE))
+  }
+  provider_verify(provider_records(dir,db))
 }
 
 provider_verify <- function(rows) {
@@ -58,9 +85,13 @@ provider_reserve <- function(home,p) {
   key <- sql_text(p$request)
   run <- sql_text(p$run)
   to_pay <- p$price$maximum
+  created <- stamp()
+  proof <- provider_digest(list(request=p$request,run=p$run,attempt=p$attempt,project=p$project,
+    scope=p$scope,ceiling=p$ceiling,tariff=p$price$tariff,state="held",purpose=p$purpose,
+    amount=to_pay,cost=NULL,created=created,settled=NULL))
   result <- sqlite(home,paste0("BEGIN IMMEDIATE;
     INSERT INTO reservations(request,purpose,amount,created)
-    SELECT ",key,",",sql_text(p$purpose),",",to_pay,",",sql_text(stamp()),"
+    SELECT ",key,",",sql_text(p$purpose),",",to_pay,",",sql_text(created),"
     FROM allowance WHERE id=1 AND revision=",p$budget$revision,"
     AND NOT EXISTS(SELECT 1 FROM reservations WHERE cost IS NULL OR request=",key,")
     AND (SELECT count(*) FROM reservations)=",p$budget$requests,"
@@ -70,6 +101,7 @@ provider_reserve <- function(home,p) {
       JOIN provider_attempts a ON r.request=a.request WHERE a.run=",run,");
     INSERT INTO provider_attempts SELECT ",key,",",run,",",p$attempt,",",sql_text(p$project),",",
     sql_text(p$scope),",",p$ceiling,",",sql_text(p$price$tariff),",'held' WHERE changes()=1;
+    INSERT INTO provider_receipts SELECT ",key,",",sql_text(proof)," WHERE changes()=1;
     SELECT changes(); COMMIT;"))
   if (trimws(result)!="1") stop("Reservation blocked. Check pending requests and preview again.")
   invisible(TRUE)
@@ -79,18 +111,28 @@ provider_receipt <- function(home,id,outcome,cents=NULL) {
   if (!valid_id(id)) stop("Choose an existing request.")
   state <- provider_choice(outcome,c("complete","failed","timeout","reconciled","cancelled"))
   key <- sql_text(id)
+  rows <- provider_records(home)
+  record <- Filter(function(r) identical(r$request,id),rows)
+  if (length(record)!=1L || !is.null(record[[1]]$cost))
+    stop("Receipt rejected. Check the request ID and prior settlement.")
+  row <- record[[1]]
+  row$state <- state
   if (state=="timeout") {
     change <- paste0("UPDATE provider_attempts SET state='timeout'
         WHERE request=",key," AND state='held';")
   } else {
     cents <- whole_cents(cents)
+    row$cost <- cents
+    row$settled <- stamp()
     from <- if (state=="reconciled") "('held','timeout')" else "('held')"
-    change <- paste0("UPDATE reservations SET cost=",cents,",settled=",sql_text(stamp()),
+    change <- paste0("UPDATE reservations SET cost=",cents,",settled=",sql_text(row$settled),
       " WHERE request=",key," AND cost IS NULL AND amount>=",cents,
       " AND EXISTS(SELECT 1 FROM provider_attempts WHERE request=",key," AND state IN ",from,");
       UPDATE provider_attempts SET state=",sql_text(state)," WHERE request=",key," AND changes()=1;")
   }
-  result <- sqlite(home,paste0("BEGIN IMMEDIATE;",change," SELECT changes(); COMMIT;"))
+  result <- sqlite(home,paste0("BEGIN IMMEDIATE;",change,
+    " UPDATE provider_receipts SET proof=",sql_text(provider_digest(row)),
+    " WHERE request=",key," AND changes()=1; SELECT changes(); COMMIT;"))
   if (trimws(result)!="1") stop("Receipt rejected. Check the request ID, final amount and prior settlement.")
   invisible(TRUE)
 }
