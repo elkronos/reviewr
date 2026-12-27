@@ -4,7 +4,7 @@
 
 As a researcher, you can open a citation beside your draft, check the highlighted passage and record whether it supports your claim. As an R developer, you can inspect a workflow step or compare test results before accepting a code change.
 
-[**Try the examples without installing R**](https://elkronos.github.io/reviewr/) · [Run reviewr](#run-reviewr) · [User guide](docs/GUIDE.md)
+[**Try five examples without installing R**](https://elkronos.github.io/reviewr/) · [Run reviewr](#run-reviewr) · [User guide](docs/GUIDE.md)
 
 ## How reviewr and harnessr work together
 
@@ -16,12 +16,13 @@ For code review, you can open a harnessr `result.json` without starting a new ru
 
 ## What you can do
 
-| Start with | Use it to |
+| Try a browser example | What you can do in the local app |
 | --- | --- |
-| [**Papers**](docs/GUIDE.md#review-claims-and-findings) | Check claims and findings against cited pages. Switch to [Write](docs/GUIDE.md#write-from-the-evidence) to cite a passage, accept or reject edits and export a Markdown manuscript. |
-| [**Metadata**](docs/GUIDE.md#review-the-source-library) | Correct a title, author, year, edition or DOI. Group duplicates, preview which citations a correction affects and undo a change. |
-| [**Code**](docs/GUIDE.md#coding-replay) | Replay a repair or compare test results before and after a proposed R change. Approve and download a checked patch. Your repository stays untouched. |
-| [**Workflows**](docs/GUIDE.md#inspect-a-run) | Select a step on the run map to see inputs, outputs, timings and events. Revise a screening threshold, rerun the affected steps and compare results. |
+| [Check a claim](https://elkronos.github.io/reviewr/#evidence) | In **Papers**, check [claims and findings](docs/GUIDE.md#review-claims-and-findings) against the cited pages and save separate verdicts and notes. |
+| [Review an edit](https://elkronos.github.io/reviewr/#edits) | Switch to [Write](docs/GUIDE.md#write-from-the-evidence) to cite a passage, accept or reject edits and export a Markdown manuscript. |
+| [Inspect a run](https://elkronos.github.io/reviewr/#workflow) | Select a step on the [run map](docs/GUIDE.md#inspect-a-run) to see inputs, outputs, timings and events. Revise a screening threshold, rerun the affected steps and compare results. |
+| [Review code](https://elkronos.github.io/reviewr/#code) | [Replay a repair](docs/GUIDE.md#coding-replay) or compare test results before and after a proposed R change. Approve and download a checked patch. Your repository stays untouched. |
+| [Edit metadata](https://elkronos.github.io/reviewr/#metadata) | In the [source library](docs/GUIDE.md#review-the-source-library), correct a title, author, year, edition or DOI. Group duplicates and preview which citations a correction affects. |
 
 **This single-user development build works offline after installation.** For your own papers, reviewr matches words from your question and selects at most one passage per paper for the initial draft. Screening and writing suggestions use local rules and scripted responses. Live model chat is planned.
 

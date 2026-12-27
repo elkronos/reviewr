@@ -268,3 +268,13 @@ The [first check on 8ce46db](https://github.com/elkronos/reviewr/actions/runs/52
 Delaying Chrome by ten seconds reproduced the original failure locally. The [shared browser connection](../dev/chrome-pipe.mjs) now waits for Chrome to identify itself, create a blank tab and attach to it within a single 60-second startup window. Ordinary commands keep their eight-second deadline. A dead process or closed pipe fails the check immediately. The runner never repeats an action.
 
 With the same delay, all four Pages layouts passed. The [offline checks](../dev/check-chrome.mjs) also cover a stalled launch, a missing process, a closed pipe, a late response and a switch between two tabs. They run in the Pages workflow and in the local package checks.
+
+## 26 December 2026 · Public examples · Reviewing code and metadata
+
+The [Pages checks](../dev/check-pages.mjs) exercise five examples on a fresh browser profile with networking disabled. Open the links from the README at widths from 320 to 1280 pixels. Each link should select the named example. The page should explain reviewr and harnessr before introducing the fictional report.
+
+- **Code.** Compare the same two changes and expected values as the [local patch example](../inst/fixtures/checks.json). Selecting both files fixes one failure and introduces another. Change selection should focus the file that broke a test. Try all four combinations. Only the change to `R/a.R` passes both cases. Any selection change must clear the previous results and approval.
+- **Metadata.** Preview a manual edit and the two corrections from page 1. Empty fields, an unchanged record and a preview must leave both citations untouched. Save, switch examples, then undo. The claim and manuscript should use the same reference throughout. The verdict, tracked edit and PDF should stay intact.
+- **Return and reset.** Follow a citation and return to the same control. Switch examples without losing a decision. Reset all to restore the sample, including the original file selection and source details.
+
+The public demo uses fixed results and in-memory sample records. The local app runs the supported R checks and stores review history. The browser tests cover the demo interactions.
