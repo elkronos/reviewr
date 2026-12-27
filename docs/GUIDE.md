@@ -142,6 +142,8 @@ If **New review** reports a damaged import, you can still open other projects un
 
 The current limits are **100 files, 50 MB each, 512 MB combined**, 500 pages per PDF and 16 million extracted characters per file. The count and byte limits apply to the whole list across batches. A valid PDF may still exceed the text limit during extraction. Allow extra disk space for working copies, extracted text and backups. The [offline measurement](../dev/measure-import.R) uses 100 synthetic papers including a 180-page PDF and an 11 MB text file. Full-size real libraries and the maximum combined size remain unmeasured.
 
+After choosing **Stop**, wait for **Review stopped**. While the request is pending, the worker can finish its current operation. **Resume review** continues from the saved work.
+
 The worker selects at most one passage per paper by matching words from the question. It uses harnessr screening and extraction with scripted clients, checks the passage against its page, and assembles a draft of quotations. Read the context yourself. Keyword matching can miss evidence and cannot establish that a conclusion is true.
 
 The viewer renders one page at a time. Each session keeps up to three recent renders within a 12 MiB cache. Larger pages can still open. Page numbers count from the first PDF page. A highlight requires a unique mapping to words on the page. **Text view** scrolls to the marked words and lets you read the extracted text with a screen reader. Check it if the wording repeats or the layout prevents a reliable position. Scanned documents need a text layer. This version does not perform OCR.

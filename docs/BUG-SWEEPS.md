@@ -338,3 +338,7 @@ Revisited RV08, rapid navigation from the milestone 4 sweep, the writing and sou
 | A combined success count could mask a missed task in one group. | [Worksheet tests](../dev/check-study.R) check missing or duplicate records, mixed revisions, ineligible participants, the threshold per group and task, and critical events. Synthetic test results never enter a human study. |
 
 **Still open.** Run the [first-time sessions](ACCEPTANCE.md). Inspect real screen reader output, physical touch controls, representative project sizes and recovery before release. Automated observations alone cannot close gate 16.
+
+### Gate 16 follow-up · Confirming a stop
+
+On `71fabf7`, the practice job's header said “Review stopped” while the unfinished step said “Waiting for this step to finish.” The [browser regression](../dev/check-acceptance.mjs) reproduced that mismatch with the 80-source plan. Version 0.0.1.9023 uses the workflow's step state in the detail pane and announces a pending request separately. Require the header, step, accessible label and resume action to agree both before and after reopening. Repeat the complete sweep on the corrected revision.

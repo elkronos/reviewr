@@ -362,7 +362,7 @@
       if (job.settings.uncoded) saved.push("Minimum matching words for uncoded papers · "+job.settings.values.minimum);
       box.append(el("p",saved.join(" · "),"muted"));
     }
-    if (job.completed < i) box.append(el("p","Waiting for this step to finish.","tag"));
+    if (job.completed < i) box.append(el("p",workflow.describe(job,i-1).state,"tag"));
     for (const p of papers) {
       const row = el("div",null,"paper");
       row.append(el("strong",p.name));
@@ -569,7 +569,7 @@
     const running=job.state==="running", done=job.state==="complete", planned=job.state==="planned";
     const i=selected || (done ? 5 : planned ? 1 : job.state==="paused" ? job.completed : job.step);
     $("project").hidden=false; $("welcome").hidden=true; $("title").textContent=job.question;
-    $("phase").textContent=(job.restored?"Restored copy · ":"")+({planned:"Review plan",running:"Review in progress",paused:"Paused for inspection",
+    $("phase").textContent=(job.restored?"Restored copy · ":"")+({planned:"Review plan",running:job.stopping?"Stop requested":"Review in progress",paused:"Paused for inspection",
       stopped:"Review stopped",failed:"Step needs attention",interrupted:"Run interrupted",complete:"Draft · Your review"})[job.state];
     $("project").classList.toggle("review-ready",done && i===5);
     $("workflowRuns").hidden=!(done || job.lineage);

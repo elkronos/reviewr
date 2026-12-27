@@ -48,10 +48,10 @@ Rscript --vanilla dev/restore.R "$out/practice/Backups/"* "$out/recovered" 2>&1 
 cmp "$out/practice/"*/plan.json "$out/recovered/"*/plan.json
 Rscript --vanilla dev/check-registration.R 2>&1 | tee "$out/registration.log"
 Rscript --vanilla dev/record-replay.R --check 2>&1 | tee "$out/replay.log"
-Rscript --vanilla dev/check-study.R 2>&1 | tee "$out/study.log"
+Rscript --vanilla dev/check-study.R "$out/plan" 2>&1 | tee "$out/study.log"
 Rscript --vanilla dev/measure-import.R "$out/library" 2>&1 | tee "$out/import.log"
 QA_OUTPUT="$out" node dev/check-pages.mjs 2>&1 | tee "$out/pages.log"
-QA_LIBRARY="$out/library" QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"
+QA_PLAN="$out/plan" QA_LIBRARY="$out/library" QA_OUTPUT="$out" node dev/smoke.mjs 2>&1 | tee "$out/browser.log"
 manifest >"$out/after.sha256"
 cmp "$out/source.sha256" "$out/after.sha256"
 printf 'PASS  source files match the tested version\n'

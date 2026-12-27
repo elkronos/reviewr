@@ -52,3 +52,11 @@ stopifnot(identical(readLines(file.path(fixture,"sample")),basename(d)),
           !identical(file_hash(file.path(fixture,"practice","Replacement.pdf")),file_hash(file.path(d,"1.pdf"))),
           inherits(try(study_project(fixture),silent=TRUE),"try-error"))
 cat("PASS  disposable session, blank forms, cohort scoring, missing data and critical stops\n")
+# Give the browser the same unstarted 80-source exercise as the moderator.
+args <- commandArgs(trailingOnly=TRUE)
+if (length(args)) {
+  plan <- setdiff(list.dirs(dirname(d),full.names=FALSE,recursive=FALSE),basename(d))
+  plan <- plan[grepl("^[0-9a-f]{20}$",plan)]
+  stopifnot(length(plan)==1L,length(args)==1L,dir.create(args,mode="0700"),
+            file.copy(file.path(dirname(d),plan),args,recursive=TRUE))
+}

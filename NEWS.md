@@ -1,3 +1,7 @@
+# reviewr 0.0.1.9023
+
+* Distinguish **Stop requested** from **Review stopped**. The step details now show the same state as the workflow, including after reopening.
+
 # reviewr 0.0.1.9022
 
 * See the requested page immediately while it opens. Rapid citation changes now skip intermediate requests. The viewer checks the quoted words before reusing highlights and keeps at most three renders within 12 MiB per session.

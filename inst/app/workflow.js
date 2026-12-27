@@ -93,5 +93,5 @@ window.reviewrWorkflow = (() => {
     update();
     if (keep) $(keep)?.focus({preventScroll:true});
   }
-  return {setup,render,labels};
+  return {setup,render,labels,describe};
 })();

@@ -146,10 +146,32 @@ async function burst() {
   }
 }
 
-async function library({root,url,call,js,until,resize,screenshot,windows}) {
-  const [id]=readdirSync(process.env.QA_LIBRARY).filter(n=>/^[a-f0-9]{20}$/.test(n));
+function copyProject(from,root) {
+  const [id]=readdirSync(from).filter(n=>/^[a-f0-9]{20}$/.test(n));
   assert(id && !readdirSync(root).includes(id));
-  cpSync(join(process.env.QA_LIBRARY,id),join(root,id),{recursive:true});
+  cpSync(join(from,id),join(root,id),{recursive:true});
+  return id;
+}
+
+async function stopJob({root,url,call,js,click,until,reload,screenshot}) {
+  const id=copyProject(process.env.QA_PLAN,root);
+  await call("Page.navigate",{url:url+"/?project="+id});
+  await until('document.querySelectorAll("#document .paper").length===80 && document.querySelector("#manual")');
+  await click("#controls .primary");
+  await click("#controls .stop");
+  for(let visit=0;visit<2;visit++) {
+    if(visit) await reload();
+    await until('document.querySelector("#phase")?.textContent==="Review stopped"');
+    assert.equal(await js('document.querySelector("#controls .primary")?.textContent'),"Resume review");
+    assert.equal(await js('document.querySelector("#document .tag")?.textContent'),"Stopped");
+    assert.match(await js('document.querySelector("#flow [aria-current=step]").getAttribute("aria-label")'),/Stopped/);
+  }
+  await screenshot("confirmed-stop");
+  console.log("PASS  stopped job, workflow, step and resume agree before and after reload");
+}
+
+async function library({root,url,call,js,until,resize,screenshot,windows}) {
+  const id=copyProject(process.env.QA_LIBRARY,root);
   const pages=async()=>(await call("Target.getTargets")).targetInfos.filter(t=>t.type==="page").map(t=>t.targetId).sort();
   const initial=await pages(),opened=windows.length;
   const results={system:{platform:platform(),release:release(),arch:arch(),ram:totalmem(),
@@ -218,5 +240,6 @@ async function library({root,url,call,js,until,resize,screenshot,windows}) {
 }
 export async function checkAcceptance(api) {
   await access(api);
+  if(process.env.QA_PLAN) await stopJob(api);
   if(process.env.QA_LIBRARY) await library(api);
 }
