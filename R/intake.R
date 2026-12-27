@@ -62,7 +62,7 @@ intake_state <- function(root,locked=FALSE) {
       },logical(1)))
   },error=function(e) FALSE)
   if (complete) {
-    if (unlink(paths)!=0L || unlink(file)!=0L)
+    if (unlink(paths,expand=FALSE)!=0L || unlink(file,expand=FALSE)!=0L)
       stop("The project was saved but the temporary copies could not be cleared.")
     return(empty)
   }
@@ -122,7 +122,7 @@ intake_update <- function(root, revision, op, question="", upload=NULL, item=NUL
       entry <- list(id=short_id(),ext=ext,name=name,size=size,hash=hash)
       dest <- intake_path(home,entry)
       if (!file.copy(src,dest) || !identical(file_hash(dest),hash)) {
-        unlink(dest)
+        unlink(dest,expand=FALSE)
         stop("Could not keep a local copy. Check free disk space and retry.")
       }
       state$items <- c(rows,list(entry))
@@ -144,14 +144,14 @@ intake_update <- function(root, revision, op, question="", upload=NULL, item=NUL
     } else if (op!="question" || !length(rows)) stop("No paper list to update.")
     state$revision <- short_id()
     if (!length(state$items)) {
-      if (unlink(path)!=0L) stop("Unable to clear the paper list.")
+      if (unlink(path,expand=FALSE)!=0L) stop("Unable to clear the paper list.")
     } else {
       tryCatch(write_json(path,state),error=function(e) {
-        if (op=="add") unlink(dest)
+        if (op=="add") unlink(dest,expand=FALSE)
         stop(e)
       })
     }
-    if (length(remove)) unlink(remove)
+    if (length(remove)) unlink(remove,expand=FALSE)
     if (op=="plan") state$id else intake_state(root,locked=TRUE)
   })
 }

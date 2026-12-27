@@ -145,7 +145,7 @@ library_relink <- function(dir,index,path) project_lock(dir,{
   if (dir.exists(dest) || isTRUE(nzchar(Sys.readlink(dest),keepNA=TRUE)))
     stop("Restore into a regular project file.")
   tmp <- tempfile(".restore-",dir)
-  on.exit(unlink(tmp),add=TRUE)
+  on.exit(unlink(tmp,expand=FALSE),add=TRUE)
   if (!file.copy(path,tmp) || !identical(file_hash(tmp),p$hash))
     stop("This file differs from the original. Use the original bytes or start another review.")
   if (file.exists(dest)) {

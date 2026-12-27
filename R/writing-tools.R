@@ -126,7 +126,7 @@ writing_export <- function(dir,revision) project_lock(dir,{
   checks <- writing_checks(dir,row)
   home <- private_dir(file.path(dirname(dir),"Manuscripts"))
   tmp <- private_dir(tempfile(".pending-",home))
-  on.exit(unlink(tmp,recursive=TRUE))
+  on.exit(unlink(tmp,recursive=TRUE,expand=FALSE))
   files <- c("manuscript.md","manuscript.json","changes.jsonl","checks.json")
   replace_text(file.path(tmp,files[1]),writing_markdown(row$doc,checks))
   write_json(file.path(tmp,files[2]),row)

@@ -1,3 +1,7 @@
+# reviewr 0.0.1.9025
+
+* Treat brackets and wildcard characters in project paths literally. Clearing an import or finishing an upgrade leaves similarly named folders alone.
+
 # reviewr 0.0.1.9024
 
 * Install a versioned copy on a prepared Apple silicon Mac using local R packages. Check dependencies without sending diagnostics. See the [installation and recovery guide](docs/RELEASE.md).

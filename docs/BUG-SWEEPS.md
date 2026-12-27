@@ -358,3 +358,9 @@ Revisited RV13 through RV18, RV25 through RV28, prior launcher and stop-state fa
 | In a private install under a path with spaces the document worker lost its limits file and the patch checker returned incomplete. | Start both workers from their own directory. The [installation drill](../dev/check-offline.sh) runs the shipped package with the input libraries hidden, tests a failed install, a damaged archive and a missing dependency, and checks diagnostics for private paths. |
 
 **Still open.** The temporary homes share one Mac and its system tools. The migration fixture contains synthetic data. Clean-system testing, a representative backup, human acceptance, independent package release checks and the release decision remain open.
+
+### Gate 17 follow-up · Literal paths
+
+The earlier harnessr [literal deletion test](../../harnessr/tests/testthat/test-unlink-literal.R) led to a paired-folder check on `8b8d8f3`. Clearing the staging list under `trial[1]` left that project's list in place and removed the list under `trial1`. Completing an upgrade had the same problem with its pending marker. RV183 and RV184 failed five assertions before the correction. Use literal paths for cleanup in the app and installer. The two tests bring the release check to 184 cases and 1,698 assertions on each harnessr version.
+
+Repeat the full sweep on 0.0.1.9025. Keep the earlier results separate. In addition to the installed fixtures, create fictional reviews with `a8fe4ee`, `eb6b118` and `14c2122`, interrupt the first migration before publishing its plan and reopen each rollback copy with its originating version. Use private, disposable folders for all three.

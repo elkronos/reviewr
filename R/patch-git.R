@@ -9,7 +9,7 @@ patch_git <- function(dir,args,input=NULL) {
            GIT_NO_LAZY_FETCH="1",GIT_NO_REPLACE_OBJECTS="1")
   if (!is.null(input)) {
     path <- tempfile()
-    on.exit(unlink(path))
+    on.exit(unlink(path,expand=FALSE))
     writeBin(charToRaw(enc2utf8(input)),path)
   }
   res <- processx::run(Sys.which("git"),c("--no-pager","-c","core.hooksPath=/dev/null",
@@ -152,7 +152,7 @@ patch_index <- function(pin,selected) {
   chosen <- hunks[ids %in% selected]
   changes <- unique(vapply(chosen,function(h) h$file,""))
   sandbox <- private_dir(tempfile())
-  on.exit(unlink(sandbox,recursive=TRUE))
+  on.exit(unlink(sandbox,recursive=TRUE,expand=FALSE))
   git <- function(...) patch_git(sandbox,...)
   git(c("init","--quiet","--template="))
   git(c("update-index","--index-info"),pin$index)
@@ -229,7 +229,7 @@ patch_register_pin <- function(root,pin,candidate=NULL) {
   if (is.null(candidate)) candidate <- patch_index(pin,vapply(pin$hunks,function(h) h$id,""))
   home <- private_dir(patch_dir(root))
   dir <- private_dir(tempfile(".new-",home))
-  on.exit(unlink(dir,recursive=TRUE))
+  on.exit(unlink(dir,recursive=TRUE,expand=FALSE))
   write_json(file.path(dir,"pin.json"),pin)
   state <- list(id=id,pin=file_hash(file.path(dir,"pin.json")),revision=short_id(),
                 candidate=candidate,history=list(),status="ready")
@@ -240,7 +240,7 @@ patch_register_pin <- function(root,pin,candidate=NULL) {
 
 patch_example <- function(root) {
   dir <- private_dir(tempfile())
-  on.exit(unlink(dir,recursive=TRUE))
+  on.exit(unlink(dir,recursive=TRUE,expand=FALSE))
   private_dir(file.path(dir,"R"))
   git <- function(...) patch_git(dir,...)
   git(c("init","--quiet","--template="))

@@ -4,7 +4,7 @@ sqlite <- function(dir, sql, readonly = FALSE, db = file.path(dir, "reviews.sqli
   command <- Sys.which("sqlite3")
   if (!nzchar(command)) stop("The SQLite command line shell is required.")
   input <- tempfile(".query-", if (readonly) tempdir() else dir)
-  on.exit(unlink(input))
+  on.exit(unlink(input,expand=FALSE))
   writeLines(c(".bail on", ".timeout 3000", "PRAGMA trusted_schema=OFF;", sql), input)
   out <- processx::run(command, c("-batch", "-noheader", "-init", "/dev/null",
                    if (readonly) c("-readonly","-safe"), db), stdin = input, env = local_env(),

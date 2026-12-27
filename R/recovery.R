@@ -123,7 +123,7 @@ snapshot_locked <- function(dir, reason="manual") {
   if (!file.exists(file.path(dir,"reviews.sqlite3"))) stop("Review database is missing.")
   home <- private_dir(file.path(dirname(dir),"Backups"))
   tmp <- private_dir(tempfile(".pending-",home))
-  on.exit(unlink(tmp,recursive=TRUE))
+  on.exit(unlink(tmp,recursive=TRUE,expand=FALSE))
   dest <- private_dir(file.path(tmp,plan$id))
   files <- snapshot_paths(dir)
   copy_parts(dir,dest,setdiff(files,"reviews.sqlite3"))
@@ -165,7 +165,7 @@ preserve_reviews <- function(dir,plan,name="before-controls.sqlite3") {
     return(invisible(TRUE))
   }
   tmp <- tempfile(".before-controls-",dir)
-  on.exit(unlink(tmp))
+  on.exit(unlink(tmp,expand=FALSE))
   sqlite(dir,paste0("VACUUM INTO ",sql_text(tmp),";"))
   verify_database(dir,plan$id,db=tmp)
   if (!file.rename(tmp,dest)) stop("Unable to preserve the earlier database.")
@@ -187,7 +187,7 @@ upgrade_backup <- function(dir, marker) {
       !identical(meta[["reason"]],"upgrade"))
     stop("The rollback backup does not belong to this upgrade.")
   db <- tempfile("reviewr-upgrade-")
-  on.exit(unlink(db))
+  on.exit(unlink(db,expand=FALSE))
   sqlite(dir,paste0("VACUUM INTO ",sql_text(db),";"))
   files <- setdiff(names(meta$hashes),"reviews.sqlite3")
   if (!identical(meta$hashes[["reviews.sqlite3"]],file_hash(db)) ||
@@ -213,7 +213,7 @@ open_project <- function(dir) project_lock(dir, {
     write_json(file.path(dir,"plan.json"),plan)
   }
   if (plan$schema==2L && file.exists(marker) && valid_id(plan[["rollback"]]) &&
-      identical(read_json(marker)[["backup"]],plan$rollback)) unlink(marker)
+      identical(read_json(marker)[["backup"]],plan$rollback)) unlink(marker,expand=FALSE)
   if (plan$schema==2L && status$state!="running") {
     last <- verify_steps(dir,plan)
     if (status$state=="complete" && last!=5L) stop("The draft is incomplete. Restore a backup.")
@@ -239,7 +239,7 @@ restore_project <- function(backup, root, as_copy=FALSE, original=FALSE) {
   dest <- job_path(root,id)
   if (file.exists(dest)) stop("Project already exists. Restore to an empty folder.")
   tmp <- private_dir(tempfile(".restoring-",root))
-  on.exit(unlink(tmp,recursive=TRUE))
+  on.exit(unlink(tmp,recursive=TRUE,expand=FALSE))
   dir <- private_dir(file.path(tmp,id))
   copy_parts(file.path(backup,meta$project),dir,names(meta$hashes))
   plan <- read_json(file.path(dir,"plan.json"))

@@ -5,7 +5,7 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
   if (job_status(dir)$state!="complete") stop("Finish the review before exporting evidence.")
   if (verify_steps(dir,plan)!=5L) stop("The draft is incomplete.")
   work <- private_dir(tempfile("reviewr-export-"))
-  on.exit(unlink(work,recursive=TRUE),add=TRUE)
+  on.exit(unlink(work,recursive=TRUE,expand=FALSE),add=TRUE)
   db <- private_dir(file.path(work,plan$id))
   sqlite(dir,paste0("VACUUM INTO ",sql_text(file.path(db,"reviews.sqlite3")),";"))
   revisions <- verify_database(db,plan$id,plan=plan)
@@ -75,7 +75,7 @@ export_bundle <- function(dir, include_notes=FALSE) project_lock(dir, {
   }
   home <- private_dir(file.path(dirname(dir),"Exports"))
   temp <- private_dir(tempfile(".pending-",home))
-  on.exit(unlink(temp,recursive=TRUE),add=TRUE)
+  on.exit(unlink(temp,recursive=TRUE,expand=FALSE),add=TRUE)
   counts <- as.list(vapply(tables,length,integer(1)))
   files <- paste0(names(tables),".jsonl")
   for (i in seq_along(files))

@@ -95,7 +95,7 @@ install <- function(setup) {
              "This build already exists. Keep it or choose a different installation folder.")
   stage <- tempfile(".install-",parent)
   require_ok(dir.create(stage,mode="0700"),"Cannot create the installation folder.")
-  on.exit(unlink(stage,recursive=TRUE))
+  on.exit(unlink(stage,recursive=TRUE,expand=FALSE))
   lib <- file.path(stage,"library")
   require_ok(dir.create(lib,mode="0700"),"Cannot create the private R library.")
   # Copy only the required installed packages, on this machine. Never update
@@ -112,7 +112,7 @@ install <- function(setup) {
   private_library(lib)
   pkg <- paste0("reviewr_",setup$app,".tar.gz")
   log <- tempfile()
-  on.exit(unlink(log),add=TRUE)
+  on.exit(unlink(log,expand=FALSE),add=TRUE)
   code <- system2(file.path(R.home("bin"),"R"),
     c("CMD","INSTALL","--no-multiarch","-l",shQuote(lib),shQuote(pkg)),stdout=log,stderr=log)
   require_ok(code==0L,"The R package did not install. Check the local dependencies and free space.")

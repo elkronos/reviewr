@@ -22,7 +22,7 @@ flow_save <- function(dir,preview,method="form") project_lock(dir,{
   if (!identical(preview,fresh)) stop("The workflow or original review changed. Preview it again.")
   root <- dirname(dir)
   staging <- private_dir(tempfile(".revision-",root))
-  on.exit(unlink(staging,recursive=TRUE))
+  on.exit(unlink(staging,recursive=TRUE,expand=FALSE))
   plan <- fresh$plan
   plan$id <- short_id()
   plan$created <- stamp()

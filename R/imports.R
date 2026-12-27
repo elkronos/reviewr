@@ -49,7 +49,7 @@ import_reader <- function(root, path) {
     return(id)
   }
   tmp <- private_dir(tempfile(".incoming-",home))
-  on.exit(unlink(tmp,recursive=TRUE))
+  on.exit(unlink(tmp,recursive=TRUE,expand=FALSE))
   file <- file.path(tmp,"original.sqlite3")
   if (!file.copy(path,file) || !identical(file_hash(file),hash))
     stop("The reader backup changed during the import.")

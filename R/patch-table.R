@@ -33,7 +33,7 @@ patch_table_cases <- function(file,before,after,cases) {
 
 patch_table_example <- function(root) {
   dir <- private_dir(tempfile())
-  on.exit(unlink(dir,recursive=TRUE))
+  on.exit(unlink(dir,recursive=TRUE,expand=FALSE))
   private_dir(file.path(dir,"scripts"))
   private_dir(file.path(dir,"data"))
   git <- function(...) patch_git(dir,...)

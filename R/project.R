@@ -11,7 +11,7 @@ read_json <- function(path) jsonlite::read_json(path, simplifyVector = FALSE)
 
 replace_text <- function(path, text) {
   tmp <- tempfile(".pending-", dirname(path))
-  on.exit(unlink(tmp))
+  on.exit(unlink(tmp,expand=FALSE))
   writeLines(enc2utf8(text), tmp, useBytes = TRUE)
   if (!file.rename(tmp, path)) stop("Could not finish the local save.")
 }
@@ -57,7 +57,7 @@ new_plan <- function(root, question, files, id=short_id()) {
   if (file.exists(job_path(root,id))) stop("This review is already saved. Open Recent reviews.")
   temp <- tempfile(".draft-", root)
   private_dir(temp)
-  on.exit(unlink(temp, recursive = TRUE))
+  on.exit(unlink(temp, recursive = TRUE,expand=FALSE))
   papers <- lapply(seq_len(nrow(files)), function(i) {
     filename <- paste0(i, ".", ext[i])
     to <- file.path(temp, filename)
