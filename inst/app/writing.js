@@ -2,7 +2,7 @@
 // SQLite owns the version, links, text and suggested changes.
 window.reviewrWriting = options => {
   "use strict";
-  const {el,button,current,place,openSource,canSwitch,render,askParagraph}=options;
+  const {el,button,current,place,openSource,leaveSource,canSwitch,render,askParagraph}=options;
   const $=id=>document.getElementById(id);
   const doc=()=>current().manuscript.doc;
   const revision=()=>current().manuscript.revision;
@@ -600,6 +600,9 @@ window.reviewrWriting = options => {
     draw();
   }
   function switchView(value,id) {
+    // An open source belongs to the current view. Close it on the way.
+    if(!canSwitch(true)) return;
+    leaveSource();
     if(!canSwitch()) return;
     ready(()=>{
       if(!canSwitch())return;

@@ -529,3 +529,4 @@ The adversarial review left these for later. Each test below failed on the merge
 | Each progress reply scrolled the patch panel to the top, closed its details and moved the focus. | [Draw it again only for new information](../inst/app/patch.js) and restore the reader's place. The [connection check](../dev/check-connection.mjs) covers it. |
 | Escape, Back or Close discarded a typed metadata correction without asking. | [Ask first](../inst/app/tools.js), in every form that records a change. The [connection check](../dev/check-connection.mjs) covers it. |
 | Opening another review cleared a question typed before any paper was added. | [Keep it while the page is open](../inst/app/intake.js). The [connection check](../dev/check-connection.mjs) covers it. |
+| **Write** and **Evidence** did nothing while a source was open. | [Close the source on the way](../inst/app/writing.js). The [connection check](../dev/check-connection.mjs) covers it. |

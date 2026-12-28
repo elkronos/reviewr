@@ -36,7 +36,7 @@
   const writer=window.reviewrWriting({el,button,current:()=>job,place:()=>place,render,
     askParagraph:context.askParagraph,
     compare:(selection,select)=>projectTools.compare(selection,select),
-    openSource:citation,canSwitch:within=>!busy && !selected && (within || (!incoming && !target))});
+    openSource:citation,leaveSource(){if(target || incoming)closeSource();},canSwitch:within=>!busy && !selected && (within || (!incoming && !target))});
   function remember() {
     if (!job || !place || restoring || !keyReady()) return;
     if (selected && selected!==5) {

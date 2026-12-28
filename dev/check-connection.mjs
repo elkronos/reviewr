@@ -69,7 +69,12 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   assert.match(counts[0],/^Not checked · 0 of 1/);assert.match(counts[1],/^0 of 1/);
   console.log("PASS  a claim that needs a check is not counted as reviewed");
 
+  // Write and Evidence did nothing while a source was open.
   const set=(id,value)=>js('((n)=>{n.focus();n.value='+JSON.stringify(value)+';n.dispatchEvent(new Event("input",{bubbles:true}));})(document.getElementById('+JSON.stringify(id)+'))');
+  await click("#writeManuscript");await until('document.querySelector(".manuscript-input") && document.getElementById("companion").hidden');
+  await click("#readEvidence");await click("#open-claim-1");await until('document.getElementById("note")');
+  console.log("PASS  the Write and Evidence buttons work while a source is open");
+
   // Escape, Back and Close dropped typed corrections without asking.
   const key=async()=>{for(const type of ["keyDown","keyUp"])
     await call("Input.dispatchKeyEvent",{type,key:"Escape",code:"Escape",windowsVirtualKeyCode:27});};

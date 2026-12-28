@@ -10,6 +10,7 @@
 * The patch panel keeps your place, your open details and the keyboard focus while checks run.
 * **Back**, **Close** and Escape ask before they discard a typed correction, link, repair request or revised question.
 * A question you typed before adding papers stays while you look at another review. Reloading the page still clears it.
+* **Write** and **Evidence** work while a source is open. They close it first. An unfinished note is kept.
 
 # reviewr 0.0.1.9033
 
