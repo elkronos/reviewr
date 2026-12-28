@@ -14,10 +14,23 @@ patch_git <- function(dir,args,input=NULL) {
   }
   res <- processx::run(Sys.which("git"),c("--no-pager","-c","core.hooksPath=/dev/null",
       "-c","core.fsmonitor=false","-c","core.autocrlf=false","-c","core.quotePath=true",args),
-    wd=dir,env=env,stdin=if (!is.null(input)) path,timeout=10000,error_on_status=FALSE,
+    wd=dir,env=env,stdin=if (!is.null(input)) path,timeout=60,error_on_status=FALSE,
     encoding="UTF-8")
   if (res$status!=0L) stop("Git could not verify this revision or apply the selected changes to the pinned base.")
   res$stdout
+}
+
+# Checking for uncommitted work compares file contents, and Git can pass those
+# through a filter program named in the repository's settings. Blank each one
+# for this command. A submodule has its own settings, so do not look inside.
+patch_status <- function(git) {
+  keys <- strsplit(git(c("config","--list","--name-only")),"\n",fixed=TRUE)[[1L]]
+  filters <- unique(sub("[.][^.]*$","",grep("^filter[.].*[.](clean|process|required)$",keys,value=TRUE)))
+  if (any(grepl("=",filters,fixed=TRUE)))
+    stop("This repository uses a content filter that cannot be turned off here. Register from a fresh clone.")
+  off <- unlist(lapply(filters,function(f)
+    c("-c",paste0(f,".clean="),"-c",paste0(f,".process="),"-c",paste0(f,".required=false"))))
+  git(c(off,"status","--porcelain","--untracked-files=normal","--ignore-submodules=dirty"))
 }
 
 patch_dir <- function(root) file.path(root,"Code reviews")
@@ -264,7 +277,7 @@ register_patch <- function(root,repo,ref,manifest,patch,example=FALSE,run=NULL) 
   })
   names(sources) <- files
   patch_unseen(git,base,index,sources,chunks)
-  dirty <- nzchar(git(c("status","--porcelain","--untracked-files=normal")))
+  dirty <- nzchar(patch_status(git))
   id <- short_id()
   pin <- list(id=id,format=1L,example=example,repository=if (example) "Weekend tools" else basename(normalizePath(repo)),
               created=stamp(),base=base,tree=tree,index=index,dirty=dirty,head=revision("HEAD"),

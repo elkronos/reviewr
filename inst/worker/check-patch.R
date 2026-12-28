@@ -27,7 +27,8 @@ execute <- function(side) {
   if (!identical(hash(exec),request$engine$binary)) stop("engine")
   result <- processx::run("/usr/bin/sandbox-exec",c("-p",profile,exec,"--vanilla","--slave","-f","check.R"),
            env=c(HOME=box,TMPDIR=box,R_HOME=home,R_DEFAULT_PACKAGES="NULL",LANG="en_US.UTF-8",TZ="UTC"),
-           wd=box,timeout=5000,error_on_status=FALSE)
+           wd=box,timeout=request$engine$timeout,error_on_status=FALSE)
+  if (isTRUE(result$timeout)) stop("limit")
   if (result$status==41L) stop("unsupported")
   if (result$status!=0L || nzchar(result$stderr)) stop("runtime")
   lines <- strsplit(result$stdout,"\n",fixed=TRUE)[[1L]]
@@ -51,6 +52,7 @@ work <- function() {
 out <- tryCatch(work(),error=function(e) list(error=switch(conditionMessage(e),
   unsupported="Use supported functions and matching arguments. Every function in each R file needs a case.",
   platform="The restricted macOS runner is unavailable.",
+  limit="A version ran past the time limit. Check for a loop that never ends.",
   cancel="Checks stopped.",changed="The input changed before the check.",
   "The isolated runner could not finish. Check the environment and retry.")))
 out$request <- args[[2]]

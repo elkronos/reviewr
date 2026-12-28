@@ -97,34 +97,55 @@ flow_family <- function(plan) {
   list(id=link$family,version=link$familyVersion)
 }
 
+allowance_gap <- function(dir) "allowance_gap" %in% review_tables(dir)
+
+# Backups, lists and previews still work without the original review.
+# Anything that spends or changes the allowance must use allowance_home().
+allowance_known <- function(value) tryCatch(value,allowance_unknown=function(e) NULL)
+
 # A family shares one simulated ledger. Copies restored from backup use the
 # captured snapshot. Missing ledgers must never silently reset spending.
 allowance_home <- function(dir) {
+  unknown <- function(text) stop(structure(class=c("allowance_unknown","error","condition"),
+                                           list(message=text,call=NULL)))
   plan <- check_plan(dir)
   family <- flow_family(plan)
-  if (family$id==plan$id) return(dir)
-  home <- job_path(dirname(dir),family$id)
-  if (!file.exists(file.path(home,"plan.json")) ||
-      !identical(workflow_version(check_plan(home)),family$version) ||
-      !identical(trimws(sqlite(home,"SELECT project FROM project_info;",TRUE)),family$id))
-    stop("Restore the original review to use its shared allowance.")
+  home <- dir
+  if (family$id!=plan$id) {
+    home <- job_path(dirname(dir),family$id)
+    if (!file.exists(file.path(home,"plan.json")) || !file.exists(file.path(home,"reviews.sqlite3")) ||
+        !identical(workflow_version(check_plan(home)),family$version) ||
+        !identical(trimws(sqlite(home,"SELECT project FROM project_info;",TRUE)),family$id))
+      unknown("Restore the original review to use its shared allowance.")
+    plan <- check_plan(home)
+  }
+  # A copy can come from a backup made while the original was missing. Its
+  # balance was never captured, so it cannot start again from an empty one.
+  if (!is.null(plan[["restored_from"]]) && !is.null(plan[["lineage"]]) && allowance_gap(home))
+    unknown("This copy was saved while its original review was missing. Its shared balance is unknown, so it cannot make new requests.")
   home
 }
 
 flow_budget_snapshot <- function(dir,dest) {
-  ledger <- allowance_home(dir)
+  ledger <- allowance_known(allowance_home(dir))
+  if (is.null(ledger)) {
+    sqlite(dest,"CREATE TABLE IF NOT EXISTS allowance_gap(id INTEGER PRIMARY KEY CHECK(id=1));")
+    return(invisible(NULL))
+  }
   if (identical(ledger,dir)) return(invisible(NULL))
   provider_schema(ledger)
   provider_schema(dest)
   path <- file.path(ledger,"reviews.sqlite3")
   sqlite(dest,paste0("ATTACH DATABASE ",sql_text(path)," AS family;
-      BEGIN; DELETE FROM main.allowance; DELETE FROM main.reservations;
+      BEGIN; DROP TABLE IF EXISTS main.allowance_gap; DELETE FROM main.allowance; DELETE FROM main.reservations;
       INSERT INTO main.allowance SELECT * FROM family.allowance;
       INSERT INTO main.reservations SELECT * FROM family.reservations;
       DELETE FROM main.provider_attempts;
       INSERT INTO main.provider_attempts SELECT * FROM family.provider_attempts;
       DELETE FROM main.provider_receipts;
       INSERT INTO main.provider_receipts SELECT * FROM family.provider_receipts;
+      UPDATE main.row_counts SET n=(SELECT f.n FROM family.row_counts f WHERE f.name=main.row_counts.name)
+        WHERE name IN ('reservations','provider_attempts','provider_receipts');
       COMMIT; DETACH DATABASE family;"))
 }
 
@@ -223,7 +244,7 @@ flow_preview <- function(dir,version,edit) {
   rows <- lapply(2:5,function(i) list(step=labels[i],action=if (i<first) "Reuse" else "Run again"))
   diff <- if (identical(workflow_values(p),values)) list() else settings_diff(workflow_values(p),values)
   family <- flow_family(p)
-  budget <- allowance_view(dir)
+  budget <- allowance_known(allowance_view(dir))
   link <- list(parent=p$id,parentVersion=version,family=family$id,familyVersion=family$version,
                first=first,graph=new$graph,contract=workflow_version(new),indices=as.list(indices),
                receipts=flow_receipts(dir,first-1L),reason=reason,restart=restart)

@@ -63,11 +63,17 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
     if (nzchar(trimws(valid)) && trimws(valid)!="1") stop("Incomplete manuscript history.")
   }
   provider_integrity(dir,db,tables)
+  if (!check_counts(dir,"reference_history",db,tables))
+    stop("A saved reference correction is missing. Restore a verified backup.")
   if ("reference_history" %in% tables)
-    check_references(dir,plan,db,batches="library_history" %in% tables)
+    check_references(dir,plan,db,batches="library_history" %in% tables,counted=FALSE)
   if (any(c("library_history","library_head") %in% tables)) {
-    if (!all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
-    verify_library(dir,plan,db,references="reference_history" %in% tables)
+    # 0.0.1.9012 kept no head. Opening adds it, if no library change exists.
+    old <- !"library_head" %in% tables && empty_table(dir,"library_history",db) &&
+      (!"reference_history" %in% tables || trimws(sqlite(dir,"SELECT count(*) FROM reference_history
+        WHERE json_extract(body,'$.batch') IS NOT NULL;",TRUE,db))=="0")
+    if (!old && !all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
+    if (!old) verify_library(dir,plan,db,references="reference_history" %in% tables)
   }
   optional <- intersect(tables,c("conversation","drafts","reference_history","writing","library_history"))
   if (length(optional)) {
@@ -254,7 +260,8 @@ restore_project <- function(backup, root, as_copy=FALSE, original=FALSE) {
   # A command line restore into an empty folder also needs to stand alone.
   # Keep its project ID but detach the captured ledger from the absent root.
   link <- flow_link(plan)
-  if (!as_copy && !is.null(link) && !dir.exists(job_path(root,link$family)))
+  if (!as_copy && !is.null(link) && !dir.exists(job_path(root,link$family)) &&
+      !allowance_gap(dir))
     plan$restored_from <- meta$id
   if (as_copy) {
     plan$id <- id

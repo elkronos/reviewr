@@ -954,13 +954,14 @@ try{
   await typeIn("#libQuote","HARBOR LIBRARY PILOT REPORT");await click("#libFind");await click("#libHit1");
   assert.equal(await js('document.querySelectorAll("#libMatches input").length'),2);
   // A new statement needs its own selection after leaving a previous match.
-  await click("#toolsBack");await choose("libTarget","claim-2");await click("#libAdd");
+  // Leaving a typed quotation or reason asks first.
+  await click("#toolsBack");await click("#toolsDiscard");await choose("libTarget","claim-2");await click("#libAdd");
   assert.equal(await js('document.getElementById("libFrom").value'),"2");
   await typeIn("#libReason","Compare the other report");await click("#libPreview");
   await until('!document.getElementById("toolsContent").inert');
   assert.equal(await js('!!document.getElementById("libSave")'),false);
   assert.match(await js('document.getElementById("toolsMsg").textContent'),/choose a match/i);
-  await click("#toolsBack");await choose("libTarget","claim-1");await click("#libAdd");
+  await click("#toolsBack");await click("#toolsDiscard");await choose("libTarget","claim-1");await click("#libAdd");
   await typeIn("#libQuote","sample. 1/2 HARBOR LIBRARY");await click("#libFind");await click("#libInspect0");
   await until('document.getElementById("libNumber")?.value==="1"');
   assert.equal(await js('document.querySelector("#libText mark").textContent'),"sample. 1/2");

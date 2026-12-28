@@ -6,8 +6,11 @@ window.reviewrIntake=options=>{
   const $=id=>document.getElementById(id);
   const pick=$("papers"),question=$("question"),plan=$("plan"),choose=$("choose");
   const list=$("filenames"),status=$("uploadStatus"),issues=$("fileIssues");
-  let state,files=[],errors=[],serial=0,waiting=null,posting=false,planning=false;
+  let state,files=[],errors=[],serial=0,waiting=null,posting=false,planning=false,used=false;
   let delay,watch,stale=false;
+  // A question with no papers yet is not saved on disk. Keep it while this
+  // page is open, so looking at another review does not lose it.
+  let unsent="";
   const mb=bytes=>bytes<1024*1024?Math.max(1,Math.ceil(bytes/1024))+" KB":
     (bytes/1024/1024).toFixed(1)+" MB";
   const active=()=>!!waiting || !!files.length || planning;
@@ -137,6 +140,7 @@ window.reviewrIntake=options=>{
     if (active() || !state || (!demo && plan.disabled)) return;
     clearTimeout(delay);
     planning=true;
+    used=!demo;
     render();
     send("plan",{question:demo?"How did weekend visits change after libraries extended their hours?":question.value,
       demo,revision:state.revision});
@@ -145,6 +149,8 @@ window.reviewrIntake=options=>{
   $("example").onclick=()=>submit(true);
   function close() {
     clearTimeout(delay);clearTimeout(watch);
+    if(state) unsent=used || state.items.length ? "" : question.value;
+    used=false;
     state=null;files=[];errors=[];waiting=null;stale=false;planning=false;
     pick.value="";
     buttons();
@@ -160,8 +166,8 @@ window.reviewrIntake=options=>{
     $("capacity").textContent="Up to "+lim.files+" PDF or TXT files · "+lim.fileMB+" MB each · "+lim.totalMB+" MB total";
     $("sourceRules").textContent="Use PDFs with selectable text (up to "+lim.pages+" pages) or UTF-8 text files. Up to "+
       lim.characters.toLocaleString()+" extracted characters per file.";
-    question.value=state.question;
+    question.value=state.question || (state.items.length ? "" : unsent);
     render();
   }
-  return {active:blocked,open,close,retry(){planning=false;render();}};
+  return {active:blocked,open,close,retry(){planning=used=false;render();}};
 };

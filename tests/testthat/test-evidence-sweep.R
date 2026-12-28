@@ -165,3 +165,43 @@ test_that("RV229 a combining accent does not make an English sentence right-to-l
   expect_identical(catalogue(d)$papers[[1]]$decision,"include")
   expect_match(catalogue(d)$claims[[1]]$quote,"x\u0304 of 450",fixed=TRUE)
 })
+
+test_that("RV233 printing ligatures and hidden characters do not send a readable paper to manual review", {
+  root <- private_dir(tempfile())
+  lines <- c("\ufeffWeekend visits rose from 450 to 523 in the \ufb01rst branch.",
+    "The \ufb02agship recorded 610 week\u00adend visits before the change.",
+    "Weekend visits fell\u200b by 12 percent in the o\ufb03ce branch.")
+  files <- vapply(lines,function(x) {
+    file <- tempfile(fileext=".txt")
+    write_bytes(file,charToRaw(enc2utf8(x)))
+    file
+  },"",USE.NAMES=FALSE)
+  d <- job_path(root,new_plan(root,"How did weekend visits change?",
+    data.frame(name=c("one.txt","two.txt","three.txt"),datapath=files)))
+  open_project(d)
+  flow_finish(d)
+  claims <- catalogue(d)$claims
+  expect_length(claims,3L)
+  # The saved words stay identical to the page.
+  expect_identical(vapply(claims,function(x) x$quote,""),lines)
+  for (c in checked_draft(d)$claims) expect_silent(checked_pages(d,c))
+  expect_equal(save_review(d,resolve_claim(d,"claim-1"),"verified","",0L)$revision,1L)
+  expect_true(file.exists(backup_project(d)))
+})
+
+test_that("RV234 a sentence too short to verify gives way to a longer one or says why", {
+  root <- private_dir(tempfile())
+  write <- function(x) {
+    file <- tempfile(fileext=".txt")
+    writeLines(x,file)
+    file
+  }
+  d <- job_path(root,new_plan(root,"How did weekend visits change?",data.frame(name=c("both.txt","short.txt"),
+    datapath=c(write("Weekend visits: 12. The weekend count rose at the main branch."),write("Weekend visits: 12.")))))
+  open_project(d)
+  flow_finish(d)
+  papers <- catalogue(d)$papers
+  expect_identical(catalogue(d)$claims[[1]]$quote,"The weekend count rose at the main branch.")
+  expect_identical(papers[[2]]$decision,"unclear")
+  expect_match(papers[[2]]$reason,"too short")
+})

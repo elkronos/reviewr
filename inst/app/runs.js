@@ -79,7 +79,9 @@ window.reviewrRuns = options=>{
     const run=data.run;
     content.append(el("p","A new run keeps the original intact. To add new papers, start a new review."));
     const question=field(content,"Review question",el("textarea"),"runQuestion");
+    question.defaultValue=run.question;
     question.value=prior?.question??run.question;
+    question.dataset.keep="";
     question.maxLength=600;question.rows=3;
     const files=el("details",null,"run-section"),summary=el("summary");
     files.append(summary);content.append(files);
@@ -134,10 +136,13 @@ window.reviewrRuns = options=>{
       }
       const b=view.budget;
       content.append(list,el("p",view.reason),el("p","Citation corrections carry over. Notes, verdicts and writing stay with the original."),
-        el("p","Local only · No charges. Shared simulation · "+b.remaining+"¢ remaining, "+b.spent+"¢ spent, "+b.held+"¢ held.","muted"));
+        el("p","Local only · No charges. "+(b?"Shared simulation · "+b.remaining+"¢ remaining, "+b.spent+"¢ spent, "+b.held+"¢ held.":
+          "The shared simulation is unavailable because the original review is missing."),"muted"));
     } else content.append(el("p",view.impact),el("p",view.cost));
     content.append(group(action(revision?"Save revision":"Save settings","saveRun",()=>request("saveRun",token),"primary"),
       action("Edit again","editAgain",back)));
+    // A new question stays in this preview until it is saved.
+    if(revision && view.previous!==view.question) document.getElementById("saveRun").dataset.unsaved="";
   }
   function runSaved({id}) {
     show("runSaved","Revision saved",refresh);

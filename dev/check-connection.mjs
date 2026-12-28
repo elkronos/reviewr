@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {execFileSync} from "node:child_process";
-import {writeFileSync,rmSync} from "node:fs";
+import {writeFileSync,rmSync,utimesSync} from "node:fs";
 import {join} from "node:path";
 
 export async function checkConnection({js,click,until,call,reload,resize,screenshot,url,tmp,server}) {
@@ -68,6 +68,101 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
     "window.reviewrWorkflow.describe(job,4).metric];})()");
   assert.match(counts[0],/^Not checked · 0 of 1/);assert.match(counts[1],/^0 of 1/);
   console.log("PASS  a claim that needs a check is not counted as reviewed");
+
+  // Write and Evidence did nothing while a source was open.
+  const set=(id,value)=>js('((n)=>{n.focus();n.value='+JSON.stringify(value)+';n.dispatchEvent(new Event("input",{bubbles:true}));})(document.getElementById('+JSON.stringify(id)+'))');
+  await click("#writeManuscript");await until('document.querySelector(".manuscript-input") && document.getElementById("companion").hidden');
+  await click("#readEvidence");await click("#open-claim-1");await until('document.getElementById("note")');
+  console.log("PASS  the Write and Evidence buttons work while a source is open");
+
+  // A second session of the same server, as another window would open.
+  await js("(()=>{const w=new WebSocket("+JSON.stringify(url.replace(/^http/,"ws")+"/websocket/")+");"+
+    'const other=window.other={seen:[],find:key=>other.seen.map(x=>x.custom?.[key]).filter(Boolean).at(-1),'+
+    'set:data=>w.send(JSON.stringify({method:"update",data})),close:()=>w.close()};'+
+    'w.onopen=()=>w.send(JSON.stringify({method:"init",data:{".clientdata_url_search":""}}));'+
+    "w.onmessage=e=>{try {other.seen.push(JSON.parse(e.data));} catch {}};})()");
+  await until('other.find("opened")');
+  const command=async data=>js('other.set({command:{project:other.find("opened").id,...'+JSON.stringify(data)+'}})');
+  let asked=0;
+  const decide=async(status,notes)=>{
+    await command({op:"source",id:"claim-1",page:1,opening:true,request:++asked});
+    await until('other.find("source")?.request==='+asked);
+    await command({op:"save",id:"claim-1",status,notes,revision:await js('other.find("source").review.revision')});
+    await until('other.find("saved")?.review.notes==='+JSON.stringify(notes));
+  };
+  await decide("incorrect","Saved elsewhere");
+  await until('document.getElementById("note").value==="Saved elsewhere" && document.getElementById("verdict").value==="incorrect"');
+  assert.equal(await js('document.getElementById("flag-claim-1").textContent'),"Incorrect");
+  await total(1);
+  // A finished review is sent once. Sending it again detached the open source.
+  const jobs=()=>js("other.seen.filter(x=>x.custom?.job).length"), sent=await jobs();
+  const status=join(tmp,"projects",await js('other.find("opened").id'),"status.json"), later=new Date(Date.now()+5000);
+  utimesSync(status,later,later);await new Promise(done=>setTimeout(done,2600));assert.equal(await jobs(),sent);
+  // Discarding an unfinished edit shows the newer decision, not the replaced one.
+  await set("note","Not kept");await decide("needs_investigation","Saved while typing");
+  await until('other.find("elsewhere")?.reviews?.some(r=>r.notes==="Saved while typing")');
+  await js("window.confirm=()=>true");await click("#discard");
+  await until('document.getElementById("note").value==="Saved while typing" && document.getElementById("verdict").value==="needs_investigation"');
+  // An unfinished edit stays, and saving it offers the comparison.
+  await set("note","Typing here");await decide("verified","Saved again elsewhere");
+  await until('document.querySelector(".conflict").hidden && other.find("elsewhere")?.reviews?.some(r=>r.notes==="Saved again elsewhere")');
+  assert.equal(await js('document.getElementById("note").value'),"Typing here");
+  await click("#save");await until('!document.querySelector(".conflict").hidden');
+  // The open comparison follows a third save.
+  await decide("incorrect","Saved a third time");
+  await until('document.querySelector(".conflict").textContent.includes("Saved a third time")');
+  await js('document.querySelector(".conflict button").click()');
+  await until('document.getElementById("note").value==="Saved a third time"');
+  await click("#writeManuscript");await until('document.getElementById("paragraph-opening")');
+  await js('other.set({writing:{project:other.find("opened").id,revision:other.find("opened").manuscript.revision,token:1,'+
+    'action:"edit",block:"opening",from:0,to:0,before:"",after:"From the other window. "}})');
+  await until('document.getElementById("writeLatest")');
+  assert.doesNotMatch(await js('document.getElementById("paragraph-opening").value'),/other window/);
+  await click("#writeLatest");await until('document.getElementById("paragraph-opening").value.startsWith("From the other window.")');
+  await js("other.close()");await click("#readEvidence");
+  console.log("PASS  a change saved in another window appears without replacing an unfinished edit");
+
+  // Escape, Back and Close dropped typed corrections without asking.
+  const key=async()=>{for(const type of ["keyDown","keyUp"])
+    await call("Input.dispatchKeyEvent",{type,key:"Escape",code:"Escape",windowsVirtualKeyCode:27});};
+  const typed=()=>js('[document.getElementById("utility").open,document.getElementById("lib-title")?.value,!!document.getElementById("toolsDiscard")]');
+  await click("#tools");await click("#library");await click("#libSource1");await key();
+  await until('document.getElementById("librarySearch")');
+  await click("#libSource1");await set("lib-title","A corrected title");
+  for(const leave of [key,key,()=>click("#toolsBack"),()=>click("#toolsDone")]) {
+    await leave();assert.deepEqual(await typed(),[true,"A corrected title",true]);
+  }
+  // Escape while the preview loads must not close the dialog.
+  await set("libReason","Checked the title page");await click("#libPreview");await key();
+  assert.equal(await js('document.getElementById("utility").open'),true);
+  await until('document.getElementById("libSave") || document.getElementById("lib-title")?.closest("[inert]")===null');
+  if(await js('!document.getElementById("libSave")'))await click("#libPreview");
+  await until('document.getElementById("libSave")');await click("#toolsDone");
+  assert.equal(await js('document.getElementById("utility").open && !!document.getElementById("libSave")'),true);
+  await click("#toolsBack");assert.equal((await typed())[1],"A corrected title");
+  await click("#toolsDone");await click("#toolsDiscard");
+  assert.equal(await js('document.getElementById("utility").open'),false);
+  console.log("PASS  leaving a correction form asks before typed words are lost");
+
+  // Each progress reply moved the panel to the top and closed its details.
+  await click("#tools");await click("#patches");await click("#examplePatch");await click("#checkPatch");
+  await until('document.getElementById("stopChecks")');
+  const panel='(()=>{const d=document.getElementById("utility"),n=[...d.querySelectorAll("summary")].find(x=>x.textContent.startsWith("Test plan"));';
+  await js(panel+'n.parentElement.open=true;n.focus({preventScroll:true});d.scrollTop=160;})()');
+  const kept=()=>js(panel+'return [n.parentElement.open,document.activeElement===n,Math.round(d.scrollTop)];})()');
+  const start=await kept();assert(start[2]>0);
+  await new Promise(done=>setTimeout(done,1500));assert.deepEqual(await kept(),start);
+  await until('!document.getElementById("stopChecks") && document.getElementById("checkPatch")');
+  assert.deepEqual(await kept(),start);await click("#toolsDone");
+  console.log("PASS  patch progress keeps the reader's place in the panel");
+
+  // A question typed before any paper was added existed only in the field.
+  await click("#new");await until('!document.getElementById("welcome").hidden && document.activeElement.id==="question"');
+  await set("question","Which branch gained visits?");await click("#recent");await click("#history button");
+  await until('!document.getElementById("project").hidden');await click("#new");
+  await until('!document.getElementById("welcome").hidden && document.getElementById("question").value==="Which branch gained visits?"');
+  await click("#recent");await click("#history button");await until('!document.getElementById("project").hidden');
+  console.log("PASS  a question without papers survives a visit to another review");
 
   // An earlier reader that is still open keeps its newest rows elsewhere.
   const send=async (selector,file)=>{const root=await call("DOM.getDocument");

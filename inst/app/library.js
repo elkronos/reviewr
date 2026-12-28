@@ -1,7 +1,7 @@
 // The source reader or manuscript stays mounted under this single dialog.
 window.reviewrLibrary=options=>{
   "use strict";
-  const {el,action,row,show,request,content,notice,current,ready,dialog}=options;
+  const {el,action,row,show,request,content,notice,current,ready,dialog,hold,release}=options;
   let data,selected,target,term,filter,back,reader,restore,selectCitation,find;
   const $=id=>document.getElementById(id);
   const labels={title:"Title",authors:"Authors",year:"Year",edition:"Edition",doi:"DOI"};
@@ -24,7 +24,7 @@ window.reviewrLibrary=options=>{
     const lab=el("label",title);
     lab.htmlFor=id;
     const control=el(limit>600?"textarea":"input");
-    control.id=id;control.value=value;control.maxLength=limit;
+    control.id=id;control.defaultValue=value;control.maxLength=limit;control.dataset.keep="";
     box.append(lab,control);parent.append(box);
     return control;
   }
@@ -38,7 +38,9 @@ window.reviewrLibrary=options=>{
   function capture() {
     const nodes=[...content.childNodes],title=$("toolsTitle").textContent;
     const goBack=$("toolsBack").onclick,scroll=dialog.scrollTop,focus=document.activeElement;
+    const back=hold();
     return ()=>{
+      back();
       show("library",title,goBack);
       content.append(...nodes);
       dialog.scrollTop=scroll;
@@ -60,7 +62,7 @@ window.reviewrLibrary=options=>{
       notice(result.message);
   }
   function queue() {
-    target=null;
+    target=null;release();
     show("library","Source library");
     const find=el("input");find.type="search";find.id="librarySearch";
     find.placeholder="Search by title, author, file or DOI";find.value=term;
@@ -222,6 +224,7 @@ window.reviewrLibrary=options=>{
       bar(action("Save change","libSave",()=>request("librarySave",token),"primary"),action("Edit again","libAgain",back)));
   }
   function evidence() {
+    release();
     show("library","Linked evidence",queue);
     const entry=statement(target);
     const pick=select("libTarget","Statement",data.targets.map(t=>[t.id,label(t.id)+" · "+source(t.index).file]),target);

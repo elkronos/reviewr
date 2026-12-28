@@ -510,3 +510,24 @@ The first version of all five manuscript fixes failed its independent check. An 
 Deliberate faults in the code showed that no test refused to resume a paused review after its worker changed. [RV227](../tests/testthat/test-workflow-sweep.R) now does.
 
 Checking the PDF column fix found two faults in that fix. Right-to-left pages lost every quotation, and then an accent stored as a separate character counted as right-to-left. [RV228 and RV229](../tests/testthat/test-evidence-sweep.R) cover both. Some right-to-left passages with Latin words, Arabic-Indic digits or superscripts still go to manual review.
+
+## 28 December 2026 · Remaining lower severity findings
+
+The adversarial review left these for later. Each test below failed on the merged revision before its fix.
+
+| Finding | Correction and evidence |
+|---|---|
+| Limits meant as seconds were written in milliseconds, so a patch that never ended could run for over an hour. | [Use the recorded five seconds](../inst/worker/check-patch.R), and 60 seconds for Git and SQLite. [RV230](../tests/testthat/test-sweep.R) |
+| Checking a repository for uncommitted work could run a filter program named in that repository's settings. | [Blank each filter for that command](../R/patch-git.R). [RV232](../tests/testthat/test-patch-sweep.R) |
+| Keys from several common services, private key blocks and passwords in web addresses were not masked. | [Mask them](../R/provider-scope.R) and leave ordinary research text alone. [RV231](../tests/testthat/test-provider-sweep.R) |
+| Papers with printing ligatures, soft hyphens or hidden characters went to manual review because the check tidied one side only. Sentences under 20 characters always failed. | [Give harnessr the tidied words](../inst/worker/run.R) and save the page's own. [RV233 and RV234](../tests/testthat/test-evidence-sweep.R) |
+| One coded passage under 20 characters stopped the review for every paper. | [Send that paper to manual review](../inst/worker/run.R). [RV235](../tests/testthat/test-coded.R) |
+| A linked review could not be backed up or revised while its original was missing. | [Record that the balance is unknown](../R/flow-contract.R) and refuse only to spend it. [RV236](../tests/testthat/test-workflow-sweep.R) |
+| Losing the latest individual citation correction silently brought back the earlier value. | [Count corrections in the same transaction](../R/reviews.R) and compare on every read. [RV238](../tests/testthat/test-library-sweep.R) |
+| Losing a simulated request with its receipt let its held amount be settled by hand. | [Count requests, receipts and reservations](../R/provider-ledger.R) and carry the counts into backups. [RV239](../tests/testthat/test-provider-sweep.R) |
+| Projects from two early builds were refused because a later table was missing. | [Accept them when the table that exists is empty](../R/recovery.R). [RV237](../tests/testthat/test-recovery.R) |
+| Each progress reply scrolled the patch panel to the top, closed its details and moved the focus. | [Draw it again only for new information](../inst/app/patch.js) and restore the reader's place. The [connection check](../dev/check-connection.mjs) covers it. |
+| Escape, Back or Close discarded a typed metadata correction without asking. | [Ask first](../inst/app/tools.js), in every form that records a change. The [connection check](../dev/check-connection.mjs) covers it. |
+| Opening another review cleared a question typed before any paper was added. | [Keep it while the page is open](../inst/app/intake.js). The [connection check](../dev/check-connection.mjs) covers it. |
+| **Write** and **Evidence** did nothing while a source was open. | [Close the source on the way](../inst/app/writing.js). The [connection check](../dev/check-connection.mjs) covers it. |
+| A second window kept showing old decisions, citation details and writing. | [Check for saved changes every two seconds](../R/app.R). [RV240](../tests/testthat/test-navigation-sweep.R) and the [connection check](../dev/check-connection.mjs) cover it. |

@@ -44,6 +44,14 @@ project_tools <- function(input, output, session, root, current, render_page=pag
         delivery$id <- id
         delivery$revision <- view$revision
         reply("patch",view)
+      } else if (x$op=="patchPoll") {
+        # The panel asks again while checks run. It never waits for this reply.
+        reply("patchPoll",tryCatch({
+          view <- patch_view(job_path(patch_dir(root),x$id))
+          delivery$id <- x$id
+          delivery$revision <- view$revision
+          view
+        },error=function(e) list(id=x$id,error=conditionMessage(e))))
       } else if (x$op=="archives") {
         reply("archives",list(archives=list_archives(root)))
       } else if (x$op=="archive") {

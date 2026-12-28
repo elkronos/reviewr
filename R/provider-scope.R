@@ -9,11 +9,25 @@ provider_choice <- function(x,allowed) {
 provider_clean <- function(text) {
   text <- writing_text(text)
   if (length(harnessr::hr_secrets_found(text))) return("[withheld]")
+  # A private key covers several lines. Without its last line, mask the rest.
+  text <- gsub("(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----.*?(-----END [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----|$)",
+               "[redacted]",text,perl=TRUE)
   # Mask whole assignments, including quoted values and authorization headers.
-  text <- gsub("(?im)\\b(?:[a-z0-9_]*_)?(?:(?:api|private|access|secret)[ _-]?key|token|passw(?:or)?d|secret|authorization|credentials?)\\b[\"']?\\s*[:=][^\n]*",
+  text <- gsub("(?im)\\b(?:[a-z0-9_]*_)?(?:(?:api|private|access|secret)[ _-]?key|token|passw(?:or)?d|passphrase|pwd|secret|authorization|credentials?)\\b[\"']?\\s*[:=][^\n]*",
+               "[redacted]",text,perl=TRUE)
+  # Research text also says "tokens:", "first pass:" and "pass: p<0.01".
+  text <- gsub("(?i)\\b(?:[a-z0-9_]*_)?(?:tokens|passw(?:or)?ds|secrets|pass)\\b[\"']?\\s*[:=][\\s\"'\\[]*(?![a-z]\\s*[<>=])(?=\\S*\\d)(?=\\S*[a-z])\\S{6,}[^\n]*",
+               "[redacted]",text,perl=TRUE)
+  # The same words in a sentence, only when the value itself looks like a key.
+  text <- gsub("(?i)\\b(?:(?:api|private|access|secret) key|token|password|passphrase|passcode)\\s+(?:is|was)\\s+[\"']?(?=\\S*\\d)\\S{6,}",
                "[redacted]",text,perl=TRUE)
   text <- gsub("(?i)\\b(?:Bearer\\s+[^\\s]+|(?:sk-|gh[pousr]_|github_pat_|rv-test-)[a-z0-9._-]+)",
                "[redacted]",text,perl=TRUE)
+  # Fixed prefixes used by common services, and signed web tokens.
+  text <- gsub("\\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{30,}|xox[a-z]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|eyJ[A-Za-z0-9_-]{8,}[.][A-Za-z0-9_-]{8,}[.][A-Za-z0-9_-]*)",
+               "[redacted]",text,perl=TRUE)
+  # Last, so that this cannot hide the start of an assignment in an address.
+  text <- gsub("(?i)\\b([a-z][a-z0-9+.-]*://)[^\\s/@]*:[^\\s/]+@","\\1[redacted]@",text,perl=TRUE)
   gsub("(?i)[[:alnum:]_.+%-]+@[[:alnum:].-]+\\.[a-z]{2,}","[email]",text,perl=TRUE)
 }
 

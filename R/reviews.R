@@ -9,7 +9,7 @@ sqlite <- function(dir, sql, readonly = FALSE, db = file.path(dir, "reviews.sqli
   write_bytes(input,text_bytes(c(".bail on", ".timeout 3000", "PRAGMA trusted_schema=OFF;", sql)))
   out <- processx::run(command, c("-batch", "-noheader", "-init", "/dev/null",
                    if (readonly) c("-readonly","-safe"), db), stdin = input, env = local_env(),
-                   timeout = 6000, error_on_status = FALSE)
+                   timeout = 60, error_on_status = FALSE)
   if (out$status != 0L && readonly) stop("The database is unreadable or has the wrong format.")
   if (out$status != 0L) stop("Review storage is unavailable. Your note has not been saved.")
   out$stdout
@@ -46,6 +46,38 @@ decision_count_sql <- function() {
   paste0("(SELECT n FROM decision_head WHERE id=1) IS (SELECT count(*) FROM history)",
          " AND EXISTS (SELECT 1 FROM sqlite_schema WHERE type='trigger'",
          " AND name='count_decision' AND tbl_name='history')")
+}
+
+empty_table <- function(dir,name,db)
+  trimws(sqlite(dir,paste0("SELECT count(*) FROM ",name,";"),TRUE,db))=="0"
+
+# Citation corrections and the simulated ledger use the same rule. Each of
+# these tables has a row in row_counts and a trigger that updates it with the
+# insert. Databases from earlier builds have neither until they are opened.
+count_rows_sql <- function(tables) {
+  paste0("CREATE TABLE IF NOT EXISTS row_counts(name TEXT PRIMARY KEY, n INTEGER NOT NULL CHECK(n>=0));",
+    paste0("INSERT OR IGNORE INTO row_counts SELECT '",tables,"',count(*) FROM ",tables,";",
+      "CREATE TRIGGER IF NOT EXISTS count_",tables," AFTER INSERT ON ",tables,
+      " BEGIN UPDATE row_counts SET n=n+1 WHERE name='",tables,"'; END;",collapse=""))
+}
+
+rows_counted_sql <- function(name) {
+  paste0("((SELECT n FROM row_counts WHERE name='",name,"') IS (SELECT count(*) FROM ",name,")",
+    " AND (NOT EXISTS (SELECT 1 FROM ",name,") OR EXISTS (SELECT 1 FROM sqlite_schema WHERE type='trigger'",
+    " AND name='count_",name,"' AND tbl_name='",name,"')))")
+}
+
+# A count without its table, or a trigger without its count, is a lost record.
+check_counts <- function(dir,names,db,tables) {
+  known <- if ("row_counts" %in% tables)
+    strsplit(sqlite(dir,"SELECT name FROM row_counts;",TRUE,db),"\n",fixed=TRUE)[[1L]]
+  tests <- vapply(names,function(name) {
+    if (!name %in% known)
+      return(paste0("NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name='count_",name,"')"))
+    if (name %in% tables) rows_counted_sql(name) else
+      paste0("(SELECT n FROM row_counts WHERE name='",name,"')=0")
+  },"")
+  trimws(sqlite(dir,paste0("SELECT ",paste(tests,collapse=" AND "),";"),TRUE,db))=="1"
 }
 
 # Read the count, project and requested records from a single snapshot.
@@ -143,7 +175,10 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS conversation (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
     (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);"))
-  provider_schema(dir)
+  sqlite(dir,paste0("BEGIN IMMEDIATE;",count_rows_sql("reference_history"),"COMMIT;"))
+  # A linked review keeps its ledger with the original.
+  plan <- check_plan(dir)
+  provider_schema(dir,count=identical(flow_family(plan)$id,plan$id))
   publish_reviews(dir)
 }
 

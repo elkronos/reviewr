@@ -1,3 +1,18 @@
+# reviewr 0.0.1.9034
+
+* A patch check stops each run after five seconds, as the guide says. A mistaken unit had allowed over an hour. The page now says when a version ran past the limit. The patch supervisor changed, so register open code tasks again.
+* Registering a patch no longer runs content filter programs named in the repository's own settings. The notice about uncommitted work no longer covers edits inside a submodule.
+* The connection rehearsal masks more kinds of keys, including private key blocks, web addresses that contain a password and keys from common services. Still check each selection yourself.
+* Printing ligatures, soft hyphens and hidden characters no longer send a readable paper to the manual list. A sentence under 20 characters gives way to a longer match, and one short coded passage no longer stops the whole review. The review worker changed. A review that an earlier build paused or interrupted cannot resume. Finished reviews are unaffected.
+* A linked review can be backed up, listed and revised while its original review is missing. Its shared simulated balance stays unavailable, and a copy made from such a backup cannot make new simulated requests.
+* reviewr notices when the latest citation correction, simulated request or receipt is missing from a damaged project, and asks for a verified backup. It adds a small table of counts when you open a project. Earlier projects and backups still open.
+* Projects from 0.0.1.9012 and 0.0.1.9013 open again if they hold no source library changes or simulated requests.
+* The patch panel keeps your place, your open details and the keyboard focus while checks run.
+* **Back**, **Close** and Escape ask before they discard a typed correction, link, repair request or revised question.
+* A question you typed before adding papers stays while you look at another review. Reloading the page still clears it.
+* **Write** and **Evidence** work while a source is open. They close it first. An unfinished note is kept.
+* Decisions, citation details and evidence links saved in another window appear within a few seconds. An unfinished edit is never replaced. The manuscript offers **Load the latest version**.
+
 # reviewr 0.0.1.9033
 
 * **Check & export** and **Compare passages** read powers of ten, micro and nano units, temperatures, hours and days, millions, compound units, written unit names, folds, currencies, minus signs set as a dash and the direction of a limit. A figure that differed only in one of these was reported as found. A tracked change keeps the whole figure together. Altered quotations are caught in single, angled and low marks and in Quotation paragraphs. Suggested wording edits skip all of them.

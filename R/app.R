@@ -77,6 +77,23 @@ local_request <- function(req) {
     (is.null(origin) || identical(tolower(origin),paste0("http://",tolower(host))))
 }
 
+# Another window can save to the same review. File sizes and times say cheaply
+# that something changed. The counts then say what, without reading the papers.
+watch_files <- function(dir) {
+  size <- function(names) unname(as.list(file.info(file.path(dir,names),extra_cols=FALSE)[,c("size","mtime")]))
+  list(job=size(c("plan.json","status.json")),saved=size(c("reviews.sqlite3","reviews.sqlite3-wal")))
+}
+
+watch_counts <- function(dir) strsplit(library_version(dir),"/",fixed=TRUE)[[1L]]
+
+# Send the same rows that follow a library change, with the saved decisions.
+watch_update <- function(dir,before,after) {
+  update <- list(project=basename(dir),writing=as.integer(after[4L]))
+  if (identical(before[1:3],after[1:3])) return(update)
+  view <- library_view(dir)
+  c(update,list(rows=reference_list(dir),targets=view$targets,links=view$links,reviews=decision_rows(dir)))
+}
+
 reviewr_server <- function(root, workers) {
   force(root)
   force(workers)
@@ -85,6 +102,8 @@ reviewr_server <- function(root, workers) {
     current <- shiny::reactiveVal(NULL)
     render_page <- page_cache()
     slot <- NULL
+    seen <- NULL
+    state <- NULL
     map_server(input,session,root,current)
     project_tools(input,output,session,root,current,render_page)
     writing_server(input,output,session,root,current)
@@ -98,11 +117,16 @@ reviewr_server <- function(root, workers) {
       open_project(dir)
       # Prepare the destination before replacing the active project. Each
       # visit owns a new draft slot until the reader selects a saved draft.
+      start <- list(id=id,files=watch_files(dir),counts=watch_counts(dir))
       view <- catalogue(dir)
       entries <- thread_summary(read_thread(dir))
       replace_text(file.path(root, "last"), id)
       slot <<- short_id()
+      seen <<- start
+      state <<- view$state
       current(id)
+      # Opening the same running review again must keep following it.
+      if (state == "running") tick(shiny::isolate(tick()) + 1L)
       dispatch("opened", view)
       dispatch("thread", list(project = id, entries = entries))
     }
@@ -238,12 +262,34 @@ reviewr_server <- function(root, workers) {
       tryCatch({
         snapshot <- catalogue(dir)
         dispatch("job", snapshot)
-        if (snapshot$state == "running") {
+        state <<- snapshot$state
+        if (state == "running") {
           shiny::invalidateLater(160, session)
         } else if (!is.null(workers[[id]]) && !workers[[id]]$is_alive()) {
           workers[[id]] <- NULL
         }
       }, error = function(e) message_user(conditionMessage(e)))
+    })
+    shiny::observe({
+      shiny::invalidateLater(2000,session)
+      id <- shiny::isolate(current())
+      if (is.null(id) || !identical(seen$id,id)) return()
+      dir <- job_path(root,id)
+      files <- watch_files(dir)
+      if (identical(files,seen$files)) return()
+      # A running job already reports its own progress. A finished one is final,
+      # and sending it again would replace a source or text in use.
+      if (!state %in% c("running","complete") && !identical(files$job,seen$files$job)) tick(shiny::isolate(tick())+1L)
+      # If the review cannot be read now, look again on the next pass. The
+      # next action in this window reports a lasting problem.
+      tryCatch({
+        counts <- seen$counts
+        if (!identical(files$saved,seen$files$saved) && job_status(dir)$state=="complete") {
+          counts <- watch_counts(dir)
+          if (!identical(counts,seen$counts)) dispatch("elsewhere",watch_update(dir,seen$counts,counts))
+        }
+        seen <<- list(id=id,files=files,counts=counts)
+      },error=function(e) NULL)
     })
   }
 }

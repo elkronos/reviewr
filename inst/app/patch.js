@@ -2,7 +2,7 @@
 // revision returned for this view. The browser never supplies a verdict.
 window.reviewrPatch=options=>{
   "use strict";
-  const {el,action,row,show,request,content,dialog,runMap}=options;
+  const {el,action,row,show,request,poll,notice,content,dialog,runMap}=options;
   const labels={ready:"Not checked",checking:"Checking…",incomplete:"Checks incomplete",
     blocked:"Approval blocked",passed:"Ready for review",approved:"Approved",declined:"Declined",repair:"Repair requested"};
   const bar=(...children)=>{const group=el("div",null,"bar");group.append(...children);return group;};
@@ -73,6 +73,7 @@ window.reviewrPatch=options=>{
     }
     const input=Object.assign(el("textarea"),{id:"repairDiff",rows:7,spellcheck:false,placeholder:"diff --git a/… b/…"});
     input.setAttribute("aria-label","Replacement Git patch");
+    input.dataset.keep="";
     const run=action("Check revised patch","checkRepair",()=>check("replace",input.value),"primary");
     run.disabled=true;
     input.oninput=()=>{run.disabled=!input.value.trim();};
@@ -88,6 +89,33 @@ window.reviewrPatch=options=>{
     rows.sort((a,b)=>Number(a.after==="pass")-Number(b.after==="pass"));
     for(const r of rows) box.append(result(r,data.cases.find(t=>t.id===r.id),data));
     return box;
+  }
+  // Drawing the panel again would move the page and close what is open. While
+  // checks run, do that only for new information, and put the reader back.
+  let watched=null;
+  function watch(data,line) {
+    watched={id:data.id,seen:JSON.stringify(data),line};
+    setTimeout(function again(){
+      if(watched?.line!==line || !line.isConnected || !dialog.open) return;
+      poll("patchPoll",data.id);
+      watched.timer=setTimeout(again,650);
+    },650);
+  }
+  const part=node=>node.dataset.hunk || node.querySelector("summary").textContent.replace(/ [·(].*/,"");
+  const parts=()=>Array.from(content.querySelectorAll(":scope > details,[data-hunk]"));
+  function patchPoll(data) {
+    if(!watched?.line.isConnected || watched.id!==data.id) return;
+    if(data.error) {watched=null;return notice(data.error,true);}
+    if(JSON.stringify(data)===watched.seen) return;
+    const active=document.activeElement, y=dialog.scrollTop;
+    const opened=new Map(parts().map(n=>[part(n),n.open]));
+    const at=active.matches("summary") ? part(active.parentElement) : null;
+    patch(data);
+    for(const n of parts()) if(opened.has(part(n))) n.open=opened.get(part(n));
+    dialog.scrollTop=y;
+    const same=at!=null ? parts().find(n=>part(n)===at)?.querySelector("summary") :
+      active.isConnected ? active : active.id && document.getElementById(active.id);
+    same?.focus({preventScroll:true});
   }
   function patch(data) {
     const c=data.candidate, state=data.status, run=data.attempt;
@@ -120,7 +148,7 @@ window.reviewrPatch=options=>{
     if(checking) {
       const active=el("p","Running the same cases twice on each version. You can close this panel.");
       content.append(active,action("Stop checks","stopChecks",()=>change("stop")));
-      setTimeout(()=>{if(active.isConnected && dialog.open) request("patchOpen",data.id);},650);
+      watch(data,active);
     } else if(run?.verdict) content.append(comparison(run.verdict,data));
     if(state==="ready" && data.history.length)
       content.append(el("p","Selection changed. Earlier checks no longer apply.","patch-warning"));
@@ -182,6 +210,7 @@ window.reviewrPatch=options=>{
       actions.append(verify,action("Request repair","repairPatch",()=>{
         show("requestRepair","Request a repair",()=>patch(data));
         const reason=Object.assign(el("textarea"),{id:"repairReason",maxLength:240,rows:3,placeholder:"What should change?"});
+        reason.dataset.keep="";
         reason.setAttribute("aria-label","Repair request");
         content.append(el("p","Save your reason to close this review. Then check a repair separately. The request stays on this computer."),reason,
           action("Save repair request","saveRepair",()=>change("repair",{reason:reason.value}),"primary"));
@@ -198,5 +227,5 @@ window.reviewrPatch=options=>{
     }
     content.append(actions);
   }
-  return {patches,patch};
+  return {patches,patch,patchPoll};
 };

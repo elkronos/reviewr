@@ -44,6 +44,37 @@ window.reviewrTools = options => {
       op==="restore"?"Verifying and restoring a new copy…":"Loading…");
     Shiny.setInputValue("utility",{op,id,...fields,project:current()?.id},{priority:"event"});
   }
+  // Ask for progress without blocking the panel. A click during the wait
+  // still works, and its own reply replaces this one.
+  function poll(op,id) {
+    if(pending) return false;
+    Shiny.setInputValue("utility",{op,id,project:current()?.id},{priority:"event"});
+    return true;
+  }
+  // Forms that record a change mark their text fields. Closing or going back
+  // would lose typed words, so ask first. A preview holds them until saved.
+  // A field can drop a line break from its saved value, so ignore those.
+  const plain=text=>text.replace(/[\r\n]/g,"");
+  const fields=()=>Array.from(content.querySelectorAll("[data-keep]"));
+  const altered=n=>plain(n.value)!==plain(n.defaultValue);
+  const typed=()=>fields().some(altered);
+  // A form set aside for its preview or a source page is still unsaved.
+  let held=[];
+  const release=()=>{held=[];};
+  const hold=()=>{const was=held;held=[...was,...fields()];return ()=>{held=was;};};
+  const waiting=()=>held.some(altered) || typed() || !!content.querySelector("[data-unsaved]");
+  let discarding=false;
+  function keep(e,leave) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    notice("Your changes are not saved. Keep editing, or discard them.",true);
+    const drop=action("Discard changes","toolsDiscard",()=>{
+      discarding=true;
+      try {leave();} finally {discarding=false;}
+    },"stop");
+    msg.append(" ",drop);
+    msg.scrollIntoView({block:"nearest"});
+  }
   function show(name,title,back=menu) {
     view=name;
     // A home shortcut skips the tools menu. Escape returns to its launcher.
@@ -57,12 +88,13 @@ window.reviewrTools = options => {
     $("toolsTitle").focus({preventScroll:true});
     notice("");
   }
-  const library=window.reviewrLibrary({el,action,row,show,request,content,notice,current,ready,dialog});
+  const library=window.reviewrLibrary({el,action,row,show,request,content,notice,current,ready,dialog,hold,release});
   const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
   const runs=window.reviewrRuns({runMap,el,action,row,show,request,content,notice,current,ready,open,dialog});
-  const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,content,notice,dialog});
+  const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,poll,content,notice,dialog});
   function menu() {
     shortcut="";
+    release();
     show("menu","Project tools",null);
     const job=current();
     const group=title=>content.append(el("h3",title,"tool-section"));
@@ -101,12 +133,33 @@ window.reviewrTools = options => {
     request("runs");
   };
   dialog.addEventListener("close",()=>{
+    release();
     if(view==="practice") {
       content.replaceChildren();
       Shiny.setInputValue("closeRehearsal",true,{priority:"event"});
     }
   });
-  $("toolsDone").onclick=()=>dialog.close();
+  $("toolsBack").addEventListener("click",e=>{
+    if(!discarding && typed()) keep(e,()=>$("toolsBack").click());
+  },true);
+  $("toolsDone").onclick=e=>{
+    if(!discarding && waiting()) keep(e,()=>dialog.close());
+    else dialog.close();
+  };
+  // Handle the key itself. The browser can close a dialog on a second Escape
+  // without asking the page.
+  // While a reply loads, the focus is on the page and not in the dialog.
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Escape" || e.isComposing || !dialog.open) return;
+    if(e.target!==document.body && !dialog.contains(e.target)) return;
+    if(!pending && view!=="menu" && !$("toolsBack").hidden) {e.preventDefault();$("toolsBack").click();}
+    else if(waiting()) keep(e,()=>dialog.close());
+  });
+  window.addEventListener("beforeunload",e=>{
+    if(!dialog.open || !waiting()) return;
+    e.preventDefault();
+    e.returnValue="";
+  });
   dialog.oncancel=e=>{
     if (view!=="menu" && !pending && !$("toolsBack").hidden) { e.preventDefault(); $("toolsBack").click(); }
   };
@@ -319,6 +372,10 @@ window.reviewrTools = options => {
     }).observe($(id+"_progress"),{subtree:true,attributes:true,childList:true});
   }
   Shiny.addCustomMessageHandler("utility",message=>{
+    if(message.view==="patchPoll") {
+      if(!pending && dialog.open && view==="patch") patchesUI.patchPoll(message.data);
+      return;
+    }
     loading(false,"");
     uploading=false;
     const problem=message.view==="problem" && message.data.message;
