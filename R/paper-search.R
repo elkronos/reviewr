@@ -37,7 +37,7 @@ paper_search_hits <- function(pages,query,page,offset,limit) {
       positions <- gregexpr(pattern,chunk,perl=TRUE)[[1L]]
       for (k in which(positions>0L & positions<=end-offset)) {
         first <- offset+positions[k]-1L
-        last <- first+attr(positions,"capture.length")[k]
+        last <- first+attr(positions,"capture.length")[[k,1L]]
         before <- substr(text,max(1L,first-55L),first)
         after <- substr(text,last+1L,last+76L)
         if (first>56L) before <- paste0("\u2026",sub("^[^ ]* ","",before))

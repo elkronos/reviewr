@@ -22,7 +22,9 @@ spaced_words <- function(text) {
 }
 spaced_pattern <- function(words) {
   literal <- gsub("\\E","\\E\\\\E\\Q",words,fixed=TRUE)
-  paste0("(?=(",paste0("\\Q",literal,"\\E",collapse=paste0("(?: {0,7}[",fixed_spaces,"][ ",fixed_spaces,"]{0,7}| )")),"))")
+  # Name the gap once, so that a long quotation stays within the engine's limit.
+  paste0("(?=(",paste0("\\Q",literal,"\\E",collapse="(?2)"),"))(?(DEFINE)( {0,7}[",fixed_spaces,"][ ",
+         fixed_spaces,"]{0,7}| ))")
 }
 
 library_matches <- function(pages,quote) {
@@ -46,7 +48,7 @@ library_matches <- function(pages,quote) {
     hits <- gregexpr(pattern,chunk,perl=TRUE)[[1L]]
     keep <- hits>0L & hits<=stop_at-offset
     positions <- c(positions,offset+hits[keep])
-    lengths <- c(lengths,attr(hits,"capture.length")[keep])
+    lengths <- c(lengths,unname(attr(hits,"capture.length")[keep,1L]))
     if (length(positions)>60L) stop("More than 60 matches. Include more of the surrounding wording.")
     offset <- stop_at
   }

@@ -169,7 +169,16 @@ test_that("RV213 joining text to a cited or suggested figure asks for a check", 
   expect_identical(substr(whole$blocks[[1]]$text,link$from+1L,link$to),"523")
   expect_false(link$recheck)
   expect_false(whole$pending[[1]]$conflict)
+  # So can the space after it.
+  half <- writing_replace(doc,1L,7L,8L,"")
+  expect_true(half$blocks[[1]]$links[[1]]$recheck)
+  whole <- writing_replace(half,1L,7L,7L," ")
+  link <- whole$blocks[[1]]$links[[1]]
+  expect_equal(c(link$from,link$to),c(4,7))
+  expect_false(link$recheck)
+  expect_false(whole$pending[[1]]$conflict)
   # A changed figure keeps its request.
+  half <- writing_replace(doc,1L,4L,4L,"abo")
   other <- writing_replace(writing_replace(half,1L,8L,9L,"9"),1L,7L,7L,"ut ")
   expect_true(other$blocks[[1]]$links[[1]]$recheck)
   expect_true(other$pending[[1]]$conflict)
@@ -217,7 +226,8 @@ test_that("RV214 exported Markdown shows the characters in the manuscript", {
   expect_identical(blocks("3. X","7. Y"),"3. X\n\n7\\. Y")
   expect_identical(blocks("1. X","2. Y"),"1. X\n\n2. Y")
   # An address works as typed. Marks around it are still text.
-  expect_identical(md("*See http://www.x.example/~smith/_a_*b?c*"),"\\*See http://www.x.example/~smith/_a_*b?c\\*")
+  expect_identical(md("*See http://www.x.example/~smith/_a_*b?c*"),"\\*See http://www.x.example/~smith/_a_*b?c*")
+  for (x in c("http://localhost/~a_b","HTTP://x.example/~a","https://x.example/data_")) expect_identical(md(x),x)
   # Ordinary prose is unchanged and footnotes keep their exact place.
   plain <- "Visits rose 5-7% (n = 12), i.e. \u201cmore\u201d."
   expect_identical(md(plain),plain)

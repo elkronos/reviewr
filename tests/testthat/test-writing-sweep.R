@@ -123,7 +123,7 @@ test_that("RV211 powers, dashes, small units and limits stay part of a figure", 
     expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
     expect_false(differs(p[1],p[1]),info=p[1])
   }
-  same <- list(c("5 kilograms","5 kg"),c("5 liters","5 L"),c("5 mm Hg","5 mmHg"),c("38 degrees Celsius","38 \u00b0C"),
+  same <- list(c("5 kilograms","5 kg"),c("5 mcg","5 \u00b5g"),c("2-yr","2 yrs"),c("5 liters","5 L"),c("5 mm Hg","5 mmHg"),c("38 degrees Celsius","38 \u00b0C"),
     c("minus 5","\u22125"),c("$450","450 dollars"),c("USD 5","$5"))
   for (p in same) expect_false(differs(p[1],p[2]),info=paste(p,collapse=" / "))
   sign <- function(a,b) "Sign" %in% vapply(passage_checks(a,b),function(x) x$type,"")

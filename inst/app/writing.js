@@ -220,7 +220,7 @@ window.reviewrWriting = options => {
   function differences(original,revised) {
     // Match writing_numbers in R. Keep signed decimals and compound units
     // in one decision so a partial acceptance cannot manufacture a value.
-    const unit=/(?:percentage\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|thousand|million|billion|trillion|[°º]\s?[CF]|℃|℉|mm\s?Hg|mcg|IU|k?U|fold|miles?|acres?|hectares?|degrees\s(?:C|F|Celsius|Fahrenheit)|(?:kilo|centi|milli|micro|nano)?(?:grams?|lit(?:re|er)s?|met(?:re|er)s?|moles?)|[kMGT]B|ppm|ppb|[kmnµμp]?mol|[kmcnµμ]?m|[kmµμcnp]?g|[mdµμn]?[Ll]|[mµμnpf]?M|[mµμn]?s|[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)[²³]?(?![\p{L}\p{M}\p{N}_])/u.source;
+    const unit=/(?:percentage\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|thousand|million|billion|trillion|[°º]\s?[CF]|℃|℉|mm\s?Hg|mcg|IU|k?U|fold|miles?|acres?|hectares?|degrees\s(?:C|F|Celsius|Fahrenheit)|(?:kilo|centi|milli|micro|nano)?(?:grams?|lit(?:re|er)s?|met(?:re|er)s?|moles?)|[kMGT]B|ppm|ppb|[kmnµμp]?mol|[kmcnµμ]?m|[kmµμcnp]?g|[mdµμn]?[Ll]|[mµμnpf]?M|[mµμn]?s|[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yrs?)[²³]?(?![\p{L}\p{M}\p{N}_])/u.source;
     const digits=/(?:(?:\d{1,3}(?:[ \u202f\u00a0\u2009]\d{3}(?!\d))+|\d+)(?:[.,·⋅]\d+)*|[.·⋅]\d+)/u.source;
     const raised="(?:\\^[+−-]?\\d+|[⁺⁻]?[⁰¹²³⁴-⁹]+)";
     const number=String.raw`(?:[<>≤≥⩽⩾]=?\s*)?(?:[+−-]\s*|(?<![\p{L}\p{N}%°)]|\d\s)[‐-–])?`+digits+String.raw`(?:[eE][+−-]?\d+|\s*[x×*·⋅]\s*10`+raised+"|"+raised+")?";

@@ -101,16 +101,26 @@ writing_joined <- function(text,at) {
 # request once the wording stands alone again and is unchanged.
 writing_edges <- function(r,old,before,after,link=FALSE) {
   point <- r$from==r$to
-  right <- !writing_joined(before,old$to) && writing_joined(after,r$to)
-  was <- !point && writing_joined(before,old$from)
-  now <- !point && writing_joined(after,r$from)
+  was <- c(!point && writing_joined(before,old$from),writing_joined(before,old$to))
+  now <- c(!point && writing_joined(after,r$from),writing_joined(after,r$to))
   flag <- if (link) "recheck" else "conflict"
-  if (right || (now && !was)) r[[flag]] <- TRUE
-  else if (was && !now && !writing_joined(after,r$to) && is.null(r$editorial) &&
+  words <- if (link) r$anchor else r$before
+  # A range that grew over a joined word can hold the original words again.
+  if (link && !point && !is.null(words)) {
+    end <- r$from+nchar(words)
+    if (end<r$to && identical(substr(after,r$from+1L,end),words) && !writing_joined(after,end) &&
+        writing_joined(before,old$from+nchar(words))) {
+      r$to <- end
+      was[2L] <- TRUE
+      now[2L] <- FALSE
+    }
+  }
+  if (any(now & !was)) r[[flag]] <- TRUE
+  else if (!point && any(was) && !any(now) && is.null(r$editorial) &&
            !isTRUE(r$author %in% c("local rules","harnessr")) &&
-           identical(writing_span(after,r)$before,if (link) r$anchor else r$before)) r[[flag]] <- FALSE
+           identical(writing_span(after,r)$before,words)) r[[flag]] <- FALSE
   # Keep the footnote after the whole word.
-  if (link && right) {
+  if (link && now[2L] && !was[2L]) {
     while (writing_joined(after,r$to)) r$to <- r$to+1L
     if (point) r$from <- r$to
   }

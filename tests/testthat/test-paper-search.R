@@ -192,6 +192,10 @@ test_that("RV215 fixed spaces in a paper match an ordinary space without moving 
     expect_equal(hit$to,10)
   }
   expect_error(library_matches(list("a"),"\u00a0"),"required")
+  # An empty page is not a space, and a long quotation of short words works.
+  expect_error(library_matches(list("a","","b"),"a b"),"No match")
+  text <- paste(rep("a b",990L),collapse=" ")
+  expect_equal(library_matches(list(text),text)[[1]]$spans[[1]]$to,nchar(text))
   # A match can cross the edge of a search chunk with a wide gap.
   text <- paste0(strrep("x",65534L),"7",strrep("\u00a0",6L),"mg")
   expect_equal(library_matches(list(text),"7 mg")[[1]]$spans[[1]]$to,65543)

@@ -50,13 +50,13 @@ RV46 test-manuscript.R 16
 RV47 test-manuscript.R 16
 RV48 test-manuscript.R 19
 RV212 test-manuscript.R 6
-RV213 test-manuscript.R 25
-RV214 test-manuscript.R 23
+RV213 test-manuscript.R 29
+RV214 test-manuscript.R 26
 RV49 test-writing-sweep.R 7
 RV50 test-writing-sweep.R 6
 RV51 test-writing-sweep.R 6
 RV52 test-writing-sweep.R 10
-RV211 test-writing-sweep.R 85
+RV211 test-writing-sweep.R 87
 RV53 test-context.R 22
 RV54 test-context.R 14
 RV55 test-context.R 20
@@ -220,7 +220,7 @@ RV203 test-paper-search.R 14
 RV204 test-paper-search.R 9
 RV205 test-paper-search.R 6
 RV206 test-paper-search.R 10
-RV215 test-paper-search.R 44
+RV215 test-paper-search.R 46
 RV207 test-release.R 10
 RV217 test-release.R 23
 RV225 test-release.R 7

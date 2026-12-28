@@ -20,7 +20,7 @@ writing_numbers <- function(text) {
     "thousand|million|billion|trillion|\u00b0\\s?[CF]|mm\\s?Hg|mcg|IU|k?U|fold|miles?|acres?|hectares?|degrees\\s(?:C|F|Celsius|Fahrenheit)|",
     "(?:kilo|centi|milli|micro|nano)?(?:grams?|lit(?:re|er)s?|met(?:re|er)s?|moles?)|[kMGT]B|ppm|ppb|",
     "[kmn\u03bcp]?mol|[kmcn\u03bc]?m|[km\u03bcnp]?g|[md\u03bcn]?[Ll]|[m\u03bcnpf]?M|[m\u03bcn]?s|",
-    "[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)(?:\u00b2|\u00b3)?\\b")
+    "[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yrs?)(?:\u00b2|\u00b3)?\\b")
   value <- gsub(paste0("(*UCP)\\s*\\.?\\s*(",unit,")[\u207b-]\u00b9"),"/\\1",value,perl=TRUE)
   value <- gsub(paste0("(*UCP)\\s*\\.?\\s*(",unit,")[\u207b-]([\u00b2\u00b3])"),"/\\1\\2",value,perl=TRUE)
   value <- gsub(paste0("(*UCP)(?<=[0-9])[-\u2010\u2011](?=",unit,")"),"",value,perl=TRUE)
@@ -39,9 +39,10 @@ writing_numbers <- function(text) {
                                           paste0(prefix[[p]],short),hits,perl=TRUE)
     hits <- gsub(paste0("(?<![\\p{L}])",words[[short]],"(?![\\p{L}])"),short,hits,perl=TRUE)
   }
+  hits <- gsub("(?<![\\p{L}])mcg","\u03bcg",hits,perl=TRUE)
   hits <- gsub("degrees(C|F)[a-z]*","\u00b0\\1",hits,perl=TRUE)
   periods <- c("s"="seconds?","min"="minutes?","h"="hours?|hrs?","d"="days?","wk"="weeks?",
-               "month"="months","yr"="years?")
+               "month"="months","yr"="years?|yrs")
   for (short in names(periods)) hits <- gsub(paste0("(?<=[^\\p{L}])(?:",periods[[short]],")(?![\\p{L}])"),
                                              short,hits,perl=TRUE)
   unique(sub("^[+-]?\\K\\.","0.",hits,perl=TRUE))
@@ -181,10 +182,10 @@ markdown_characters <- function(text,heading=FALSE,numbered=FALSE) {
     if (!numbered) "^\\s*[0-9]{1,9}\\K[.)](?=\\s|$)",paste0(start,"[-=|:](?=[-=|: ]*$)"))
   if (heading) punctuation <- c(punctuation,"#(?=#*\\s*$)")
   at <- unique(unlist(lapply(punctuation,mark)))
-  # Readers link a plain web address as it stands. A mark at its end does not
-  # belong to the address.
-  address <- gregexpr(paste0("(*UCP)(?<![\\p{L}\\p{N}_])(?:(?:https?|ftp)://|www\\.)",
-    "[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+(?:[:/?#][^\\s<]*)?(?<![?!.,:*_~'\"])"),text,perl=TRUE)[[1L]]
+  # Readers link a plain web address as it stands. A backslash would join it,
+  # and a mark inside or at its end cannot open emphasis.
+  address <- gregexpr(paste0("(*UCP)(?i)(?<![\\p{L}\\p{N}_])(?:(?:https?|ftp)://|www\\.[a-z0-9-]+(?=\\.))",
+    "[a-z0-9.-]*[a-z0-9](?:[:/?#][^\\s<]*)?[*_~]*"),text,perl=TRUE)[[1L]]
   if (address[1L]>0L)
     at <- setdiff(at,unlist(Map(seq.int,address,length.out=attr(address,"match.length"))))
   # Four leading spaces or a tab would start a code block.
