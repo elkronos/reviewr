@@ -228,3 +228,4 @@ RV207 test-release.R 10
 RV217 test-release.R 23
 RV225 test-release.R 7
 RV230 test-sweep.R 4
+RV232 test-patch-sweep.R 6

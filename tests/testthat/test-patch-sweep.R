@@ -216,3 +216,52 @@ test_that("RV210 a returned decimal keeps its last digit without extended precis
   values <- (1:9999)/100
   expect_true(all(vapply(values,function(x) check(sprintf("%.17g",x),x,patch_compare)=="passed",logical(1))))
 })
+
+test_that("RV232 registering a patch does not run a filter program from the repository", {
+  repo <- private_dir(tempfile())
+  root <- private_dir(tempfile())
+  git <- function(...) patch_git(repo,...)
+  git(c("init","--quiet","--template="))
+  private_dir(file.path(repo,"R"))
+  file <- file.path(repo,"R","count.R")
+  replace_text(file,"count <- function(x) x")
+  replace_text(file.path(repo,".gitattributes"),"*.dat filter=probe\n*.csv filter=other.name")
+  replace_text(file.path(repo,"data.dat"),"one")
+  replace_text(file.path(repo,"data.csv"),"one")
+  git(c("add","."))
+  person <- "Fixture <fixture@example.invalid> 1609459200 +0000"
+  commit <- trimws(git(c("hash-object","-w","-t","commit","--stdin"),paste0("tree ",trimws(git("write-tree")),
+    "\nauthor ",person,"\ncommitter ",person,"\n\nCount\n")))
+  git(c("update-ref","HEAD",commit))
+  replace_text(file,"count <- function(x) x + 1")
+  patch <- git(c("diff","--","R"))
+  replace_text(file,"count <- function(x) x")
+  ran <- tempfile()
+  probe <- tempfile(fileext=".sh")
+  writeLines(c("#!/bin/sh",paste("echo ran >>",shQuote(ran)),"cat"),probe)
+  Sys.chmod(probe,"0700")
+  git(c("config","filter.probe.clean",shQuote(probe)))
+  git(c("config","filter.probe.required","true"))
+  git(c("config","filter.other.name.process",shQuote(probe)))
+  manifest <- list(title="Count",cases=list(list(id="add",label="Count one",file="R/count.R",
+                                                 fn="count",input=2L,expected=3L,base="fail")))
+  register <- function() patch_view(job_path(patch_dir(root),register_patch(root,repo,"HEAD",manifest,patch)))
+  # Same length, so Git has to read the contents to compare them.
+  Sys.sleep(1.1)
+  replace_text(file.path(repo,"data.dat"),"two")
+  replace_text(file.path(repo,"data.csv"),"two")
+  expect_true(register()$dirty)
+  expect_false(file.exists(ran))
+  replace_text(file.path(repo,"data.dat"),"one")
+  replace_text(file.path(repo,"data.csv"),"one")
+  expect_false(register()$dirty)
+  expect_false(file.exists(ran))
+  # The control shows that these settings do run the program.
+  replace_text(file.path(repo,"data.dat"),"two")
+  git(c("diff","--quiet","HEAD","--","R"))
+  tryCatch(git(c("status","--porcelain")),error=function(e) NULL)
+  expect_true(file.exists(ran))
+  # A name that cannot be blanked stops the registration.
+  git(c("config","filter.a=b.clean",shQuote(probe)))
+  expect_error(register(),"content filter")
+})

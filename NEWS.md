@@ -1,6 +1,7 @@
 # reviewr 0.0.1.9034
 
 * A patch check stops each run after five seconds, as the guide says. A mistaken unit had allowed over an hour. The page now says when a version ran past the limit. The patch supervisor changed, so register open code tasks again.
+* Registering a patch no longer runs content filter programs named in the repository's own settings. The notice about uncommitted work no longer covers edits inside a submodule.
 
 # reviewr 0.0.1.9033
 
