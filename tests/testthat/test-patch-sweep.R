@@ -193,6 +193,7 @@ test_that("RV224 a base name defined in an unchanged file stops the patch at reg
   ready("g <- function(x) { round <- 1; x }")
   ready(own,file="tests/helper.R")
   ready("round <- 10")
+  ready("round <- c(1,-2)")
   ready(own,after="f <- function(x) floor(x)")
   ready("not R at all (",file="R/broken.R")
 })

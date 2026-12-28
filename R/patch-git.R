@@ -203,6 +203,9 @@ patch_defined <- function(text) {
   # Read a file that this R cannot parse line by line instead.
   if (is.null(code)) return(gsub("[`\"' ]","",regmatches(text,gregexpr(
     "(?m)^\\s*\\K[`\"']?[^\\s`\"'(]+[`\"']?(?=\\s*(?:<<?-|=)\\s*(?:function|\\\\))",text,perl=TRUE,useBytes=TRUE))[[1L]],useBytes=TRUE))
+  # A constant with this name is no function, so calls still reach base R.
+  constant <- function(x) is.atomic(x) || (is.call(x) && is.symbol(x[[1L]]) &&
+    as.character(x[[1L]]) %in% c("-","c") && all(vapply(as.list(x)[-1L],constant,logical(1))))
   # A definition can sit inside if or braces, or share an assignment.
   walk <- function(x) {
     if (!is.call(x)) return(NULL)
@@ -210,7 +213,7 @@ patch_defined <- function(text) {
     if (head %in% c("<-","=","<<-","assign","setGeneric") && length(x)>=2L) {
       to <- x[[2L]]
       value <- if (length(x)>=3L) x[[3L]]
-      return(c(if ((is.symbol(to) || is.character(to)) && !(is.atomic(value) && !is.null(value))) as.character(to),
+      return(c(if ((is.symbol(to) || is.character(to)) && (is.null(value) || !constant(value))) as.character(to),
                walk(value)))
     }
     if (head %in% c("{","(","if","for","while","repeat","local","suppressWarnings","suppressMessages"))
