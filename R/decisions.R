@@ -57,6 +57,8 @@ review_targets <- function(dir, draft, pending, references) {
          recheck=recheck,links=library_ids(links,c$id),
          count=c$count,version=c$hash,available=intact[i],pending=c$id %in% pending,
          noted=isTRUE(nzchar(trimws(row$notes))),verdict=verdict,
+         # A changed source asks for a check. It is not a judgment.
+         judged=!is.null(row) && !identical(row$status,"unreviewed"),
          label=if (!is.null(ref)) citation_label(ref$fields,c$name) else c$name)
   })
   list(claims=entries("claim"),findings=entries("finding"))

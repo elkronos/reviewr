@@ -2,6 +2,7 @@
 // because the final check stops the server.
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
+import {execFileSync} from "node:child_process";
 import {writeFileSync,rmSync} from "node:fs";
 import {join} from "node:path";
 
@@ -50,6 +51,31 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   if(!await js('!!document.getElementById("note")'))await click("#open-claim-1");
   await until('document.getElementById("note")?.value==="Rate was 12 per 1000."');
   console.log("PASS  pasted null characters do not shorten a saved note");
+
+  // A changed source asks for a check. Nobody has reviewed the claim yet.
+  const counts=await js("(()=>{const job={completed:5,state:'complete',papers:[{decision:'include',count:1}],"+
+    "claims:[{id:'claim-1',available:true,verdict:'needs_investigation',judged:false}],findings:[]};"+
+    "return [window.reviewrQueue.summary(job,{kind:'claim',filter:'all',queue:[]},new Set()).headline,"+
+    "window.reviewrWorkflow.describe(job,4).metric];})()");
+  assert.match(counts[0],/^Not checked · 0 of 1/);assert.match(counts[1],/^0 of 1/);
+  console.log("PASS  a claim that needs a check is not counted as reviewed");
+
+  // An earlier reader that is still open keeps its newest rows elsewhere.
+  const send=async (selector,file)=>{const root=await call("DOM.getDocument");
+    const {nodeId}=await call("DOM.querySelector",{nodeId:root.root.nodeId,selector});
+    await call("DOM.setFileInputFiles",{nodeId,files:[file]});};
+  const earlier=join(tmp,"open-reader.sqlite3");
+  const row=JSON.stringify({project:"Open",kind:"claim",item_id:"C1",notes:"First",source_version:"old",
+    context:{text:"Text",quote_page:1},revision:1,status:"verified"});
+  execFileSync("sqlite3",["-init","/dev/null",earlier,"PRAGMA journal_mode=WAL;"+
+    "CREATE TABLE metadata(project TEXT,store_id TEXT);INSERT INTO metadata VALUES('Open','open');"+
+    "CREATE TABLE history(kind TEXT,item_id TEXT,revision INTEGER,record TEXT);"+
+    "INSERT INTO history VALUES('claim','C1',1,'"+row+"');"]);
+  await click("#tools");await send("#legacyFile",earlier);
+  await until('document.querySelector("#toolsContent .record")');
+  assert.match(await js('document.getElementById("toolsMsg").textContent'),/newest decisions can be in a separate file/);
+  await click("#toolsDone");
+  console.log("PASS  an import from an open earlier reader says what may be missing");
 
   // Shiny refuses a large upload before our server code can reply.
   await click("#tools");await click("#coding");await until('document.getElementById("readResult")');

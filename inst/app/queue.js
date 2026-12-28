@@ -32,7 +32,7 @@ window.reviewrQueue = (() => {
     const total=all.length;
     const unmatched=job.papers.filter(p=>p.decision!=="include").length;
     const unavailable=all.filter(c=>!c.available).length;
-    const reviewed=all.filter(c=>c.available && c.verdict!=="unreviewed").length;
+    const reviewed=all.filter(c=>c.available && c.judged).length;
     const pending=all.filter(c=>c.pending || drafts.has(c.id)).length;
     const verify=all.filter(c=>c.available && c.verdict==="verified").length;
     const flagged=all.filter(c=>match(c,"flagged",drafts)).length;
