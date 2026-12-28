@@ -188,6 +188,21 @@ limited_disk <- function(d,code,blocks) {
     env=c("current",R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep)),error_on_status=FALSE)
 }
 
+test_that("RV222 an earlier reader file that can lack its newest rows is recognized", {
+  source <- private_dir(tempfile())
+  path <- file.path(source,"reviews.sqlite3")
+  sqlite(source,"CREATE TABLE metadata(project TEXT,store_id TEXT);")
+  expect_false(reader_logged(path))
+  sqlite(source,"PRAGMA journal_mode=WAL; INSERT INTO metadata VALUES('demo','original');")
+  expect_true(reader_logged(path))
+  sqlite(source,"PRAGMA journal_mode=DELETE;")
+  expect_false(reader_logged(path))
+  # An upload that is too short to be a database is refused, not misread.
+  writeLines("x",path)
+  expect_false(reader_logged(path))
+  expect_error(import_reader(source,path))
+})
+
 test_that("RV218 a write that runs out of space never replaces or claims a saved file", {
   d <- example_job()
   before <- file_hash(file.path(d,"plan.json"))

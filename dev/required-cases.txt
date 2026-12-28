@@ -17,6 +17,7 @@ RV16 test-recovery.R 6
 RV17 test-recovery.R 13
 RV18 test-recovery.R 9
 RV218 test-recovery.R 10
+RV222 test-recovery.R 5
 RV219 test-recovery.R 10
 RV19 test-controls.R 20
 RV20 test-controls.R 18
