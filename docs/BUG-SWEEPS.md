@@ -508,3 +508,5 @@ Fresh reviewers searched for defects without seeing this history. Others reprodu
 The first version of all five manuscript fixes failed its independent check. An autosaved half-typed word left a lasting warning on the next citation, web addresses gained backslashes, two adjacent fixed spaces stopped matching, a possessive ended a quotation early and a middle dot still hid a power of ten. The cases above now include those inputs.
 
 Deliberate faults in the code showed that no test refused to resume a paused review after its worker changed. [RV227](../tests/testthat/test-workflow-sweep.R) now does.
+
+Checking the PDF column fix found two faults in that fix. Right-to-left pages lost every quotation, and then an accent stored as a separate character counted as right-to-left. [RV228 and RV229](../tests/testthat/test-evidence-sweep.R) cover both. Some right-to-left passages with Latin words, Arabic-Indic digits or superscripts still go to manual review.
