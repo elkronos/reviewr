@@ -54,4 +54,11 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   await click("#toolsBack");await click("#backups");await until('document.getElementById("snapshot")');
   rmSync(large);
   console.log("PASS  a refused upload explains the limit and releases the tools");
+
+  // A failed request must be reported even when its dialog has been closed.
+  await click("#toolsDone");
+  await js('Shiny.setInputValue("utility",{op:"restore",id:"missing"},{priority:"event"})');
+  await until('!document.getElementById("warning").hidden');
+  await js('document.querySelector("#warning button").click()');
+  console.log("PASS  a request that fails after the dialog closes is still reported");
 }

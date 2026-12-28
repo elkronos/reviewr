@@ -319,9 +319,15 @@ window.reviewrTools = options => {
   Shiny.addCustomMessageHandler("utility",message=>{
     loading(false,"");
     uploading=false;
-    if(discardReply) {discardReply=false;return;}
-    if (!dialog.open) return;
-    if (message.view==="problem") notice(message.data.message,true);
+    const problem=message.view==="problem" && message.data.message;
+    // Closing the dialog does not undo a request. Say so if it failed.
+    if(discardReply || !dialog.open) {
+      discardReply=false;
+      if(problem && dialog.open) notice(problem,true);
+      else if(problem) options.problem(problem);
+      return;
+    }
+    if (problem) notice(problem,true);
     else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...library.views,...runs})[message.view](message.data);
   });
   return {code(op) {
