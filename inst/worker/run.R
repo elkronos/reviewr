@@ -67,7 +67,7 @@ pages_of <- function(paper) {
     strsplit(enc2utf8(x), "\f", fixed = TRUE)[[1]]
   }
   if (sum(nchar(text)) > limits$characters) stop("Use a document with at most ",limits$characters," characters.")
-  text <- trimws(gsub("[[:space:]]+", " ", text))
+  text <- trimws(gsub("[[:space:]]+", " ", soft_signs(text)))
   as.list(text)
 }
 

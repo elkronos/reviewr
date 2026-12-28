@@ -531,3 +531,15 @@ The adversarial review left these for later. Each test below failed on the merge
 | Opening another review cleared a question typed before any paper was added. | [Keep it while the page is open](../inst/app/intake.js). The [connection check](../dev/check-connection.mjs) covers it. |
 | **Write** and **Evidence** did nothing while a source was open. | [Close the source on the way](../inst/app/writing.js). The [connection check](../dev/check-connection.mjs) covers it. |
 | A second window kept showing old decisions, citation details and writing. | [Check for saved changes every two seconds](../R/app.R). [RV240](../tests/testthat/test-navigation-sweep.R) and the [connection check](../dev/check-connection.mjs) cover it. |
+
+## 28 December 2026 · Lost minus signs
+
+Checking reviewr against harnessr `9b749fe4` showed that both packages had to agree on soft hyphens. harnessr now reads one beside a figure as a minus. reviewr removed it before harnessr saw the text. The three cases failed on `18cb0a4` before the fix. The baseline keeps its 240 cases and 2,382 assertions.
+
+| Finding | Correction and evidence |
+|---|---|
+| A minus stored as a soft hyphen was invisible in the quotation and missing from the text that harnessr checked. | [Write the printed hyphen when a paper is read](../inst/worker/coding.R) and keep the highlight on the page. [RV241](../tests/testthat/test-evidence-sweep.R) reads a PDF and three text files. |
+| A coded passage could start after its sign. | [Look for every dash and the word "minus"](../inst/worker/coding.R) before the first figure. [RV242](../tests/testthat/test-coded.R) |
+| The writing checks accepted 0.41 for -0.41 and flagged the correct figure. | [Read the sign in saved quotations too](../R/writing-tools.R). [RV243](../tests/testthat/test-writing-sweep.R) |
+
+"5 mg minus 3 mg" also sends a coded passage that starts at "3 mg" to manual review. "Negative 0.41" is not recognized.

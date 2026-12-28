@@ -115,3 +115,23 @@ test_that("RV235 one short coded passage goes to manual review without stopping 
   expect_match(papers[[2]]$reason,"too short")
   expect_identical(resolve_claim(d,"claim-1")$quote,claim$quote)
 })
+
+test_that("RV242 a coded figure cannot leave its minus sign behind", {
+  env <- new.env()
+  sys.source(assets("worker","coding.R"),envir=env)
+  short <- "0.41 points in the treated group"
+  for (sign in c("\u00ad","\u00ad ","\u2010","\u2010 ","\u2011 ","\u2212 ","minus ","Minus ")) {
+    page <- paste0("The mean change was ",sign,short,".")
+    expect_null(env$locate_quote(page,short),info=sign)
+    whole <- paste0("change was ",sign,short)
+    expect_false(is.null(env$locate_quote(page,whole)),info=sign)
+  }
+  expect_null(env$locate_quote("It fell by \u00ad$0.41 a visit.","$0.41 a visit"))
+  expect_null(env$locate_quote("It fell by minus .41 points.",".41 points"))
+  # A supplied quotation can hold the hyphen that the page shows.
+  expect_identical(env$locate_quote("It changed by \u00ad0.41 points.","changed by -0.41 points"),
+                   "changed by \u00ad0.41 points")
+  expect_identical(env$locate_quote("The mean was 5 plus or minus 0.41 points.","0.41 points"),"0.41 points")
+  expect_identical(env$locate_quote("Take 5 minus 3 visits.","3 visits"),"3 visits")
+  expect_identical(env$locate_quote("The change was 0.41 points.","0.41 points"),"0.41 points")
+})

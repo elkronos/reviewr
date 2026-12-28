@@ -57,9 +57,10 @@ quoted_text <- function(text) {
   trimws(substr(marked,2L,nchar(marked)-1L),whitespace="[\\h\\v]")
 }
 
-# Curly marks, line breaks and fixed-width spaces do not change the wording.
+# Curly marks, line breaks, fixed-width spaces and a minus stored as a soft
+# hyphen do not change the wording.
 quote_fold <- function(text) {
-  gsub("(*UCP)\\s+"," ",chartr("\u2018\u2019\u201c\u201d","''\"\"",text),perl=TRUE)
+  gsub("(*UCP)\\s+"," ",chartr("\u2018\u2019\u201c\u201d","''\"\"",soft_signs(text)),perl=TRUE)
 }
 
 # The whole block is quoted wording unless it opens with its own marks. It can

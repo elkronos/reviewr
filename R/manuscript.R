@@ -92,7 +92,7 @@ writing_joined <- function(text,at) {
       (has(left,paste0("[0-9]",gap,"$")) && has(right,"^[0-9]{3}(?![0-9])"))) return(TRUE)
   (has(left,"[0-9]$") && has(right,paste0("^(?:",mark,"[0-9]|%)"))) ||
     (has(left,paste0(mark,"$")) && has(left,paste0("^(?:[0-9]|",mark,"$|\\s)")) && has(right,"^[0-9]")) ||
-    (has(left,"^(?:[^\\p{L}\\p{N}%)]?)[-+\u2212\u2010-\u2013]$") && has(right,"^[.]?[0-9]"))
+    (has(left,"^(?:[^\\p{L}\\p{N}%)]?)[-+\u2212\u2010-\u2013\u00ad]$") && has(right,"^[.]?[0-9]"))
 }
 
 # A new character against either edge can change the cited word or figure
