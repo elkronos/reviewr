@@ -83,9 +83,28 @@ terms <- function(text) {
     "their","such","there","review","find","summarize","results","papers","studies"))
 }
 
-choose <- function(pages, question) {
+# Layout text can run across two columns and join the halves of unrelated
+# sentences. Word positions keep each column together, so accept wording from
+# a PDF only if its words follow one another there. Hyphens may differ.
+printed <- function(paper) {
+  if (!endsWith(paper$file,".pdf")) return(function(page,quote) TRUE)
+  plain <- function(x) gsub("[\\s\u00ad\u2010-]+","",enc2utf8(x),perl=TRUE)
+  words <- NULL
+  function(page,quote) {
+    if (is.null(words)) {
+      path <- file.path(dir,paper$file)
+      # Older Poppler builds have no word positions. Use the drawing order.
+      words <<- tryCatch(vapply(pdftools::pdf_data(path),function(x) plain(paste(x$text,collapse="")),""),
+                         error=function(e) plain(pdftools::pdf_text(path,raw=TRUE)))
+    }
+    grepl(plain(quote),words[page],fixed=TRUE)
+  }
+}
+
+choose <- function(pages, question, whole=function(page,quote) TRUE) {
   query <- terms(question)
   best <- list(quote = NULL, hits = 0L)
+  mixed <- FALSE
   for (i in seq_along(pages)) {
     check_stop()
     sentences <- strsplit(pages[[i]], "(?<=[.!?]) +", perl = TRUE)[[1]]
@@ -93,11 +112,12 @@ choose <- function(pages, question) {
       if (nchar(s) < 12L || nchar(s) > 700L) next
       hit <- length(intersect(query, terms(s)))
       rank <- 2L * hit + as.integer(grepl("[[:digit:]]", s))
-      if (hit > 0 && rank > (if (is.null(best$rank)) 0L else best$rank))
-        best <- list(page = i, quote = s, hits = hit, rank = rank)
+      if (hit > 0 && rank > (if (is.null(best$rank)) 0L else best$rank)) {
+        if (whole(i,s)) best <- list(page = i, quote = s, hits = hit, rank = rank) else mixed <- TRUE
+      }
     }
   }
-  best
+  list(best = best, mixed = mixed && !best$hits)
 }
 
 call_script <- function(value) {
@@ -129,16 +149,18 @@ run_stage <- function(k, plan) {
       save_text(doc$quote,file.path(dir,paste0("excerpt-",doc$index,".txt")))
       return(doc)
     }
-    picked <- choose(read(paste0("pages-", doc$index, ".json")), plan$question)
+    found <- choose(read(paste0("pages-", doc$index, ".json")), plan$question, printed(doc))
+    picked <- found$best
     minimum <- plan[["settings"]][["minimum"]]
-    if (!is.null(minimum) && picked$hits<minimum && minimum>1L) {
+    if (!is.null(minimum) && picked$hits<minimum && minimum>1L && !found$mixed) {
       doc$decision <- "unclear"
       doc$reason <- paste("Best sentence matched",picked$hits,"of",minimum,"required words. Review manually.")
       return(doc)
     }
     if (!picked$hits) {
       doc$decision <- "unclear"
-      doc$reason <- if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
+      doc$reason <- if (found$mixed) "The matching text may mix separate columns. Review manually." else
+        if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
         "No text layer. This document needs manual review."
       return(doc)
     }
