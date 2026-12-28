@@ -13,7 +13,7 @@ library_pages <- function(dir,p) {
 }
 
 # Papers keep figures and units together with fixed spaces, sometimes several.
-# Match any of them for an ordinary space and leave the page text alone, so
+# Match a run of them for an ordinary space, not two ordinary spaces, and leave the page text alone, so
 # every offset and saved character still fits the page.
 fixed_spaces <- "\u00a0\u2000-\u200a\u202f\u205f\u3000"
 spaced_words <- function(text) {
@@ -22,7 +22,7 @@ spaced_words <- function(text) {
 }
 spaced_pattern <- function(words) {
   literal <- gsub("\\E","\\E\\\\E\\Q",words,fixed=TRUE)
-  paste0("(?=(",paste0("\\Q",literal,"\\E",collapse=paste0("[ ",fixed_spaces,"]{1,8}")),"))")
+  paste0("(?=(",paste0("\\Q",literal,"\\E",collapse=paste0("(?: {0,7}[",fixed_spaces,"][ ",fixed_spaces,"]{0,7}| )")),"))")
 }
 
 library_matches <- function(pages,quote) {
@@ -35,7 +35,7 @@ library_matches <- function(pages,quote) {
   starts <- ends-sizes
   # Look ahead so that two overlapping occurrences remain distinct.
   pattern <- spaced_pattern(words)
-  width <- sum(nchar(words))+8L*(length(words)-1L)
+  width <- sum(nchar(words))+15L*(length(words)-1L)
   lengths <- integer()
   positions <- integer()
   offset <- 0L

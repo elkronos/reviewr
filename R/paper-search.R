@@ -24,7 +24,7 @@ paper_search_check <- function(dir,state,token) {
 paper_search_hits <- function(pages,query,page,offset,limit) {
   words <- spaced_words(query)
   width <- nchar(query)
-  longest <- sum(nchar(words))+8L*(length(words)-1L)
+  longest <- sum(nchar(words))+15L*(length(words)-1L)
   pattern <- paste0("(*UCP)(?i)",spaced_pattern(words))
   hits <- list()
   for (p in seq.int(page,length(pages))) {
