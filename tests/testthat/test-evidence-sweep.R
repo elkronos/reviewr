@@ -205,3 +205,59 @@ test_that("RV234 a sentence too short to verify gives way to a longer one or say
   expect_identical(papers[[2]]$decision,"unclear")
   expect_match(papers[[2]]$reason,"too short")
 })
+
+# A one-page PDF whose font maps its drawn hyphen to a soft hyphen, as some
+# journal fonts do.
+soft_hyphen_pdf <- function(line) {
+  map <- paste("/CIDInit /ProcSet findresource begin 12 dict begin begincmap",
+    "/CMapName /Soft def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange",
+    "2 beginbfrange <20> <2C> <0020> <2E> <7E> <002E> endbfrange",
+    "1 beginbfchar <2D> <00AD> endbfchar endcmap end end",sep="\n")
+  page <- paste0("BT /F1 11 Tf 40 700 Td (",line,") Tj ET")
+  stream <- function(x) paste0("<< /Length ",nchar(x)," >>\nstream\n",x,"\nendstream")
+  objects <- c("<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    paste("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R",
+          "/Resources << /Font << /F1 5 0 R >> >> >>"),stream(page),
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",stream(map))
+  body <- "%PDF-1.4\n"
+  at <- integer()
+  for (i in seq_along(objects)) {
+    at <- c(at,nchar(body))
+    body <- paste0(body,i," 0 obj\n",objects[i],"\nendobj\n")
+  }
+  file <- tempfile(fileext=".pdf")
+  writeBin(charToRaw(paste0(body,"xref\n0 7\n0000000000 65535 f \n",
+    paste(sprintf("%010d 00000 n \n",at),collapse=""),
+    "trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n",nchar(body),"\n%%EOF\n")),file)
+  file
+}
+
+test_that("RV241 a minus stored as a soft hyphen keeps its sign from page to claim", {
+  root <- private_dir(tempfile())
+  line <- "Weekend visits changed by -0.41 points over a 12-15 week period."
+  pdf <- soft_hyphen_pdf(line)
+  # Fail here if a PDF reader ever stops returning the character under test.
+  expect_match(pdftools::pdf_text(pdf),"\u00ad0.41",fixed=TRUE)
+  text <- c("Weekend visits changed by \u00ad0.41 points in the week\u00adend trial.",
+            "Weekend visits changed by \u00ad 0.41 points in that branch.",
+            "Weekend visits changed by \u00ad\n0.41 points in this branch.")
+  files <- vapply(text,function(x) {
+    file <- tempfile(fileext=".txt")
+    write_bytes(file,charToRaw(enc2utf8(x)))
+    file
+  },"",USE.NAMES=FALSE)
+  d <- job_path(root,new_plan(root,"How did weekend visits change?",
+    data.frame(name=c("soft.pdf","one.txt","two.txt","three.txt"),datapath=c(pdf,files))))
+  open_project(d)
+  flow_finish(d)
+  quotes <- vapply(catalogue(d)$claims,function(x) x$quote,"")
+  # The minus must be visible. Soft hyphens inside words stay as they were.
+  expect_identical(quotes,c(line,"Weekend visits changed by -0.41 points in the week\u00adend trial.",
+    "Weekend visits changed by - 0.41 points in that branch.",
+    "Weekend visits changed by - 0.41 points in this branch."))
+  expect_match(readLines(file.path(d,"excerpt-1.txt")),"by -0.41 points over a 12-15 week",fixed=TRUE)
+  for (c in checked_draft(d)$claims) expect_silent(checked_pages(d,c))
+  words <- pdftools::pdf_data(pdf)[[1L]]
+  size <- list(left=0,top=0,width=612,height=792)
+  expect_length(quote_boxes(words,line,size),length(strsplit(line," ")[[1L]]))
+})

@@ -1,3 +1,10 @@
+# reviewr 0.0.1.9035
+
+* Some PDFs store a printed minus as a soft hyphen, which a browser hides. A change of -0.41 was shown, quoted and checked as 0.41, and a correct -0.41 in your writing was flagged. A new review now keeps the minus. **Check & export** and **Compare passages** also read it in reviews you have already finished, but their saved quotations still hide the character. Start a new review of an affected paper to see its minus.
+* A coded passage that starts just after its minus sign, or after the word "minus", goes to manual review. "0.41 points" is not a quotation of "minus 0.41 points".
+* The review worker changed. A review that an earlier build paused or interrupted cannot resume. Finished reviews are unaffected.
+* Application CI tests the current harnessr development build, which has corrections to quotation, sign and number checks.
+
 # reviewr 0.0.1.9034
 
 * A patch check stops each run after five seconds, as the guide says. A mistaken unit had allowed over an hour. The page now says when a version ran past the limit. The patch supervisor changed, so register open code tasks again.

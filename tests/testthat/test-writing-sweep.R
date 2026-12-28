@@ -133,3 +133,19 @@ test_that("RV211 powers, dashes, small units and limits stay part of a figure", 
   expect_false(sign("p < 0.05","p<0.05"))
   expect_false(sign("p < 0.05","p was below 0.05"))
 })
+
+test_that("RV243 a soft hyphen before a figure is read as its minus sign", {
+  # Reviews saved by an earlier build still hold the original character.
+  quote <- "Visits changed by \u00ad0.41 points over a 12\u00ad15 week period in the week\u00adend trial."
+  expect_identical(writing_numbers(quote),c("-0.41","12","15wk"))
+  expect_identical(writing_numbers("It changed by \u00ad 0.41 points."),"-0.41")
+  expect_identical(writing_numbers("A 12\u00adweek period."),"12wk")
+  types <- function(text) vapply(passage_checks(text,quote),function(x) x$type,"")
+  expect_identical(types("Visits changed by 0.41 points."),"Sign")
+  expect_length(types("Visits changed by -0.41 points."),0L)
+  expect_length(types("The authors wrote \"changed by -0.41 points\"."),0L)
+  expect_true("Quote" %in% types("The authors wrote \"changed by 0.41 points\"."))
+  expect_identical(unname(writing_limits("a change < \u00ad0.5 points")),"-0.5")
+  # Typing straight after the sign's figure changes that figure.
+  expect_true(writing_joined("by \u00ad0.41",4L))
+})

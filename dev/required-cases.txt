@@ -238,3 +238,6 @@ RV238 test-library-sweep.R 12
 RV239 test-provider-sweep.R 11
 RV237 test-recovery.R 10
 RV240 test-navigation-sweep.R 9
+RV241 test-evidence-sweep.R 8
+RV242 test-coded.R 22
+RV243 test-writing-sweep.R 9

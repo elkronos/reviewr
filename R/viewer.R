@@ -2,6 +2,9 @@
 # words on the cited page. The text view remains available in every case.
 quote_boxes <- function(words, quote, size) {
   if (!nrow(words) || !nzchar(quote)) return(list())
+  # A saved quotation shows a minus that the PDF can store as a soft hyphen.
+  quote <- soft_signs(quote)
+  words$text <- strsplit(soft_signs(paste(words$text,collapse="\n")),"\n",fixed=TRUE)[[1L]]
   tokens <- strsplit(quote, " ", fixed = TRUE)[[1L]]
   last <- length(tokens)
   endings <- paste0(tokens[last],c("",",",".",";",":","!","?"))

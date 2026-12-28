@@ -1,5 +1,15 @@
+# Some PDF fonts store a printed minus or hyphen as a soft hyphen. Beside a
+# figure, read it as the page shows it. Keep this rule aligned with
+# inst/worker/coding.R, which applies it when a review reads its papers.
+soft_signs <- function(x) {
+  figure <- "(?:\\p{Sc}\\s?)?[.,]?\\p{Nd}"
+  gsub(paste0("\u00ad(?=",figure,")|(?<![\\p{L}\\p{M}])\u00ad(?=\\s*",figure,")|",
+              "(?<=\\p{Nd})\u00ad(?=\\p{L})"),"-",enc2utf8(x),perl=TRUE)
+}
+
 # Local checks are prompts for inspection, never a support verdict.
 writing_numbers <- function(text) {
+  text <- soft_signs(text)
   # A middle dot before a power of ten multiplies. Elsewhere it is a point.
   value <- gsub("(?<=[0-9])\\s*[\u00b7\u22c5]\\s*(?=10[\\^\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079])",
                 "x",text,perl=TRUE)
@@ -70,7 +80,7 @@ writing_currency <- function(text) {
 
 # "p < 0.05" and "p > 0.05" share a figure but say opposite things.
 writing_limits <- function(text) {
-  text <- chartr("\u2a7d\u2a7e","\u2264\u2265",text)
+  text <- chartr("\u2a7d\u2a7e","\u2264\u2265",soft_signs(text))
   at <- gregexpr("[<>\u2264\u2265]=?\\s*(?=[-+\u2212\u2010-\u2013.0-9])",text,perl=TRUE)[[1L]]
   if (at[1L]<0L) return(character())
   first <- at+attr(at,"match.length")
