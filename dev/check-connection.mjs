@@ -99,6 +99,14 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   assert.deepEqual(await kept(),start);await click("#toolsDone");
   console.log("PASS  patch progress keeps the reader's place in the panel");
 
+  // A question typed before any paper was added existed only in the field.
+  await click("#new");await until('!document.getElementById("welcome").hidden && document.activeElement.id==="question"');
+  await set("question","Which branch gained visits?");await click("#recent");await click("#history button");
+  await until('!document.getElementById("project").hidden');await click("#new");
+  await until('!document.getElementById("welcome").hidden && document.getElementById("question").value==="Which branch gained visits?"');
+  await click("#recent");await click("#history button");await until('!document.getElementById("project").hidden');
+  console.log("PASS  a question without papers survives a visit to another review");
+
   // An earlier reader that is still open keeps its newest rows elsewhere.
   const send=async (selector,file)=>{const root=await call("DOM.getDocument");
     const {nodeId}=await call("DOM.querySelector",{nodeId:root.root.nodeId,selector});
