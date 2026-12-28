@@ -481,3 +481,28 @@ The [hosted walkthrough](https://github.com/elkronos/reviewr/actions/runs/521895
 The [Intel retry](https://github.com/elkronos/reviewr/actions/runs/52194093822) stopped in both browser walkthroughs. A separate probe reproduced it. With other work running on that Mac, an 11-file review took 23 to 27 seconds against a 14-second wait and Chrome went up to 15 seconds without replying against an 8-second limit. On Apple silicon the click handlers took about a millisecond, while Spotlight indexing and uneven frame delivery pushed some feedback past 100 ms.
 
 CI now [reports response times](../dev/release-evidence.mjs) without failing on them and gives browser steps longer to finish. The [fixtures](../dev/check-release-tools.mjs) require a release check to refuse the same slow result, and both modes to refuse stale pages, extra windows and misreported timings. The separate CI frame pacing from the previous entry made page turns slower on the probe and has been removed. A browser timeout now names the walkthrough step that was waiting.
+
+## 28 December 2026 · Adversarial review
+
+Fresh reviewers searched for defects without seeing this history. Others reproduced each claim on the starting revision and checked each fix with separate installed copies. This work ran on Linux, so the macOS sandbox, installer, launchers and backup menu were read and not run there. The hosted Mac runs those checks for the pull request.
+
+| Finding | Correction and evidence |
+|---|---|
+| A figure that differed only in its power of ten, unit prefix, dash minus or limit was reported as found. | [Read them as parts of the figure](../R/writing-tools.R) in R and in the [change list](../inst/app/writing.js). [RV211](../tests/testthat/test-writing-sweep.R) and the [editing check](../dev/check-editing.mjs) cover both. |
+| An altered quotation passed when it used single, angled or low marks, or a Quotation paragraph. | Compare every kind of quotation and never suggest an edit inside one. [RV216 and RV226](../tests/testthat/test-writing-assist.R) |
+| A citation covered words typed after it, and text joined to a cited figure kept the citation current. | Keep the range on its own words and ask for a recheck when text joins either edge. [RV212 and RV213](../tests/testthat/test-manuscript.R) |
+| Typed punctuation changed the rendered Markdown and could replace a citation's footnote. | Escape it on export. [RV214](../tests/testthat/test-manuscript.R) |
+| Search missed wording that a paper sets with fixed spaces. | Treat them as spaces when matching. [RV215](../tests/testthat/test-paper-search.R) |
+| The patch checker evaluated whole-number inputs as R integers, so an ordinary call could behave differently. | [Pass ordinary numbers](../inst/worker/check-functions.R). [RV208](../tests/testthat/test-patch-sweep.R) |
+| A patch could redefine a base operation that a checked function calls. The checker used the base version. The same happened when an unchanged file held the definition. | Refuse the function in the runner and at registration. [RV209 and RV224](../tests/testthat/test-patch-sweep.R) |
+| A returned decimal could differ in its last digit where R has no long doubles. | Read it with the JSON parser. [RV210](../tests/testthat/test-patch-sweep.R) |
+| Another web page in the same browser could connect to the local server and read or change a review. It could also frame the app and steer a click. | [Check the origin and host](../R/app.R) of every request and refuse frames. [RV217 and RV225](../tests/testthat/test-release.R) and the [connection check](../dev/check-connection.mjs) |
+| A stopped server, a refused upload and a failure after a dialog closed went unreported. A pasted null character cut a note short. | Report each one and keep the whole note. The [connection check](../dev/check-connection.mjs) covers them. |
+| A full disk replaced plans, status records and import lists with empty files and reported unsaved drafts as saved. | [Compare the size on disk](../R/project.R) before replacing a file. Refuse an incomplete database request. [RV218](../tests/testthat/test-recovery.R) limits the file size to imitate a full disk. |
+| A review that closed before its first status record could not be opened or backed up. | Recognize that state and allow a new start. Keep refusing lost records. [RV219](../tests/testthat/test-recovery.R) |
+| One damaged review stopped the workspace backup without being named. | Name it. [RV220](../tests/testthat/test-workspace-recovery.R) |
+| Layout text joined two PDF columns into a sentence that no paper contained. | [Check word positions and drawing order](../inst/worker/run.R) before offering a sentence. [RV221](../tests/testthat/test-evidence-sweep.R) covers four column layouts. The first version missed columns 8 to 12 points apart. A PDF drawn line by line with columns 6 points apart still passes. |
+| An upload from an open earlier reader could lack its newest decisions while the page said all were preserved. | Read the database header and explain what may be missing. [RV222](../tests/testthat/test-recovery.R) |
+| A changed source made an unreviewed claim count as reviewed. | Count saved decisions only. [RV223](../tests/testthat/test-library.R) |
+
+The first version of all five manuscript fixes failed its independent check. An autosaved half-typed word left a lasting warning on the next citation, web addresses gained backslashes, two adjacent fixed spaces stopped matching, a possessive ended a quotation early and a middle dot still hid a power of ten. The cases above now include those inputs.

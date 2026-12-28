@@ -1,3 +1,19 @@
+# reviewr 0.0.1.9033
+
+* **Check & export** and **Compare passages** read powers of ten, micro and nano units, temperatures, hours and days, millions, compound units, written unit names, folds, currencies, minus signs set as a dash and the direction of a limit. A figure that differed only in one of these was reported as found. A tracked change keeps the whole figure together. Altered quotations are caught in single, angled and low marks and in Quotation paragraphs. Suggested wording edits skip all of them.
+* A citation at the cursor stays with the words before it. Joining text to a cited word or figure asks for a recheck, and a suggestion for the old figure then needs rework.
+* `manuscript.md` shows the characters you typed. Asterisks, angle brackets, leading numbers and pasted footnotes no longer change the rendered text or replace a citation. Web addresses stay as typed.
+* **Find in papers** and **Find wording** match an ordinary space with the fixed spaces that papers set between a figure and its unit.
+* A full disk can no longer replace a saved file with an empty one or report an unsaved note as saved. The app and the worker stop and ask you to free space. If reviewr closes while a review is starting, you can start it again.
+* A sentence joined from two PDF columns is no longer offered as a quotation. If the only match may mix columns, the paper stays in the manual list. Expect this more often for two-column papers. Check the quotations from two-column papers in reviews you have already finished.
+* The local server answers only its own page. Another page open in the same browser could read or change a review. Another page can no longer show the app in a frame. Open reviewr at `127.0.0.1` or `localhost`.
+* The page says when the server has stopped. Pasted null characters no longer cut a note short. A file over the upload limit no longer locks **Project tools**, and a library change that fails after you close it is reported.
+* Patch checks treat whole-number inputs as ordinary R numbers and refuse a function that calls a base operation the project redefines, in the patch or in an unchanged file. Register open tasks again. A rerun does not look at unchanged files. An approved patch from an earlier build needs to be registered again before you download it.
+* A workspace backup names a review or code task that it cannot read.
+* An import from an earlier reader that uses a write-ahead log explains that its newest decisions can be missing. If you imported while that reader was open, close it and import the file again.
+* A claim that needs a check because its source changed no longer counts as reviewed.
+* The review worker changed. Finished reviews are unaffected. A review that an earlier build paused or interrupted after its first step cannot resume, and a revision that has not started needs to be created again. Start a new review with the same papers, or finish it in the earlier build first.
+
 # reviewr 0.0.1.9032
 
 * The reader keeps its page loading message separate from the PDF while you turn pages. The browser checks now verify that each measured control is visible and clickable before timing its response.
