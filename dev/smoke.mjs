@@ -10,6 +10,7 @@ import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
 import {checkComparison} from "./check-comparison.mjs";
 import {checkPaperSearch} from "./check-paper-search.mjs";
+import {checkConnection} from "./check-connection.mjs";
 import {chromePipe,startChrome,patience} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -1104,6 +1105,7 @@ try{
   await checkNavigation({root,js,click,until,reload});
   await checkLayout({js,click,until,call,screenshot,closeVisible});
   await checkAcceptance({js,click,until,call,screenshot,resize,reload,root,url,windows});
+  await checkConnection({js,click,until,call,reload,resize,screenshot,url,tmp,server});
   assert.deepEqual(errors,[]);
   console.log("PASS  selected text, zoom and page restore, result links, pending drafts, stale saves and step return");
   console.log("PASS  scripted conversation, stages, source, saved review, reopen, focus, JSONL, PDF upload and page return");

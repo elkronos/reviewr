@@ -193,3 +193,60 @@ test_that("RV184 an upgrade removes only the literal pending marker", {
   expect_true(file.exists(marker))
   expect_identical(get_review(project,"claim-1")$notes,"Second review")
 })
+
+test_that("RV217 the local server answers only its own page", {
+  ask <- function(...) local_request(list(...))
+  for (host in c("127.0.0.1:8776","localhost:8776","127.0.0.1")) {
+    expect_true(ask(HTTP_HOST=host))
+    expect_true(ask(HTTP_HOST=host,HTTP_ORIGIN=paste0("http://",host)))
+  }
+  for (origin in c("http://127.0.0.1:9000","http://localhost:8776","https://127.0.0.1:8776","null","http://example.invalid",""))
+    expect_false(ask(HTTP_HOST="127.0.0.1:8776",HTTP_ORIGIN=origin),info=origin)
+  for (host in c("example.invalid","example.invalid:8776","127.0.0.1.example.invalid:8776","127.0.0.1:8776@example.invalid",""))
+    expect_false(ask(HTTP_HOST=host,HTTP_ORIGIN=paste0("http://",host)),info=host)
+  # Exercise a running server with real sockets.
+  root <- private_dir(tempfile())
+  port <- httpuv::randomPort(20000L,40000L,host="127.0.0.1")
+  own <- paste0("127.0.0.1:",port)
+  server <- processx::process$new(file.path(R.home("bin"),"Rscript"),c("--vanilla","-e",
+    "x<-commandArgs(TRUE);reviewr::run_reviewr(x[1],as.integer(x[2]),FALSE)",root,port),
+    stdout=NULL,stderr=NULL,env=c("current",R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep)))
+  on.exit(server$kill())
+  # Send a request and, for a socket, the page's first message. Return the reply.
+  talk <- function(host,origin=NULL,socket=FALSE) {
+    con <- suppressWarnings(socketConnection("127.0.0.1",port,open="r+b",blocking=FALSE,timeout=5))
+    on.exit(close(con))
+    writeLines(c(paste0("GET ",if (socket) "/websocket/" else "/"," HTTP/1.1"),paste0("Host: ",host),
+      if (!is.null(origin)) paste0("Origin: ",origin),
+      if (socket) c("Upgrade: websocket","Connection: Upgrade","Sec-WebSocket-Version: 13",
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==") else "Connection: close",""),con,sep="\r\n")
+    got <- raw()
+    sent <- !socket
+    stop_at <- Sys.time()+if (socket) 3 else 5
+    while (Sys.time()<stop_at) {
+      got <- c(got,readBin(con,"raw",65536L))
+      text <- rawToChar(got[got!=0])
+      if (!sent && grepl("\r\n\r\n",text,fixed=TRUE,useBytes=TRUE)) {
+        body <- charToRaw('{"method":"init","data":{".clientdata_url_search":""}}')
+        writeBin(c(as.raw(c(129L,128L+length(body),0L,0L,0L,0L)),body),con)
+        sent <- TRUE
+      }
+      if (!socket && grepl("^HTTP/1[.]1 [0-9]+",text,useBytes=TRUE)) break
+      if (socket && grepl('"recent"',text,fixed=TRUE,useBytes=TRUE)) break
+      Sys.sleep(.02)
+    }
+    text
+  }
+  for (i in 1:200) {
+    ready <- tryCatch(grepl("^HTTP/1[.]1 200",talk(own),useBytes=TRUE),error=function(e) FALSE)
+    if (ready || !server$is_alive()) break
+    Sys.sleep(.1)
+  }
+  expect_true(ready)
+  expect_match(talk(paste0("example.invalid:",port)),"^HTTP/1[.]1 403",useBytes=TRUE)
+  expect_true(grepl('"recent"',talk(own,paste0("http://",own),TRUE),fixed=TRUE,useBytes=TRUE))
+  expect_false(grepl('"recent"',talk(own,"http://127.0.0.1:9000",TRUE),fixed=TRUE,useBytes=TRUE))
+  expect_false(grepl('"recent"',talk(own,"null",TRUE),fixed=TRUE,useBytes=TRUE))
+  host <- paste0("example.invalid:",port)
+  expect_false(grepl('"recent"',talk(host,paste0("http://",host),TRUE),fixed=TRUE,useBytes=TRUE))
+})
