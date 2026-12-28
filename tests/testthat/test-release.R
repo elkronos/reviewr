@@ -250,3 +250,13 @@ test_that("RV217 the local server answers only its own page", {
   host <- paste0("example.invalid:",port)
   expect_false(grepl('"recent"',talk(host,paste0("http://",host),TRUE),fixed=TRUE,useBytes=TRUE))
 })
+
+test_that("RV225 the app is served as its own page and never inside another page's frame", {
+  app <- reviewr_app(private_dir(tempfile()))
+  status <- function(...) app$httpHandler(list2env(list(REQUEST_METHOD="GET",PATH_INFO="/",
+    QUERY_STRING="",HTTP_HOST="127.0.0.1:8790",...)))$status
+  for (place in c("iframe","frame","embed","object","IFRAME"))
+    expect_identical(as.integer(status(HTTP_SEC_FETCH_DEST=place)),403L,info=place)
+  expect_equal(status(HTTP_SEC_FETCH_DEST="document"),200)
+  expect_equal(status(),200)
+})

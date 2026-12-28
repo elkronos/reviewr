@@ -300,7 +300,9 @@ reviewr_app <- function(root) {
     shiny::includeScript(assets("app", "writing.js")),
     shiny::includeScript(assets("app", "reviewr.js"))
   )
-  page <- function(req) if (local_request(req)) ui else
+  # Another page could frame the app and place its own controls over it.
+  framed <- function(req) isTRUE(tolower(req[["HTTP_SEC_FETCH_DEST"]]) %in% c("iframe","frame","embed","object","fencedframe"))
+  page <- function(req) if (local_request(req) && !framed(req)) ui else
     shiny::httpResponse(403L,"text/plain","Open reviewr at its own local address.")
   shiny::shinyApp(ui = page, server = reviewr_server(root, workers))
 }

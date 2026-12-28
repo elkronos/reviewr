@@ -22,10 +22,19 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
     const outside=await listen(url);
     assert.equal(outside.closed,true);
     assert.doesNotMatch(outside.text,/"recent"|"opened"|"home"/);
+    // The other page can load the address in a frame but must not get the app.
+    await js("(()=>{const f=document.createElement('iframe');f.src="+JSON.stringify(url)+
+      ";f.onload=()=>{window.framed=true;};document.body.append(f);})()");
+    await until("window.framed===true");
+    const {frameTree}=await call("Page.getFrameTree");
+    assert.equal(frameTree.childFrames?.length??0,1);
+    const {executionContextId}=await call("Page.createIsolatedWorld",{frameId:frameTree.childFrames[0].frame.id});
+    const {result}=await call("Runtime.evaluate",{contextId:executionContextId,expression:"document.body.innerText"});
+    assert.equal(result.value,"Open reviewr at its own local address.");
   } finally {other.close();}
   await call("Page.navigate",{url});
   await until('window.Shiny?.shinyapp?.isConnected() && !!document.getElementById("project")');
-  console.log("PASS  a page from another address cannot open a session");
+  console.log("PASS  a page from another address cannot open a session or frame the app");
 
   // A null character ended a saved note without a warning.
   await click("#new");await until('!document.getElementById("welcome").hidden');
