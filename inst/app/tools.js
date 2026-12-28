@@ -296,11 +296,29 @@ window.reviewrTools = options => {
     search.oninput=filter;
     filter();
   }
-  for(const id of ["codingFile","legacyFile"]) $(id).addEventListener("change",()=>{
-    if ($(id).files.length) loading(true,"Checking the local file…");
-  });
+  let uploading=false;
+  for(const id of ["codingFile","legacyFile","originalFile"]) {
+    $(id).addEventListener("change",()=>{
+      if (!$(id).files.length) return;
+      uploading=true;
+      loading(true,"Checking the local file…");
+    });
+    // A refused upload never reaches our server code, so no reply will
+    // release the dialog. Shiny reports it only on its own hidden control.
+    new MutationObserver(()=>{
+      const bar=$(id+"_progress").querySelector(".progress-bar-danger");
+      if (!bar || !uploading) return;
+      uploading=false;
+      const text="This file could not be added. "+(bar.textContent.trim() || "The upload stopped")+". Files can be up to 61 MB.";
+      $(id).value="";
+      loading(false,"");
+      if(discardReply || !dialog.open) {discardReply=false;options.problem(text);}
+      else notice(text,true);
+    }).observe($(id+"_progress"),{subtree:true,attributes:true,childList:true});
+  }
   Shiny.addCustomMessageHandler("utility",message=>{
     loading(false,"");
+    uploading=false;
     if(discardReply) {discardReply=false;return;}
     if (!dialog.open) return;
     if (message.view==="problem") notice(message.data.message,true);

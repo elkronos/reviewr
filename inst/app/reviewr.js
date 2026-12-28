@@ -24,6 +24,11 @@
     $("warning").hidden = true;
     Shiny.setInputValue("command", {op, project:job?.id, ...data}, {priority:"event"});
   }
+  function warn(text) {
+    $("warning").replaceChildren(el("span",text),
+      button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
+    $("warning").hidden = false;
+  }
   const reading=window.reviewrReading, workflow=window.reviewrWorkflow;
   let place, incoming=null, restoring=false;
   const drafts=new Map();
@@ -83,7 +88,7 @@
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active() && !writer.unsaved(),
     open:id=>{if(leaveProject())send("open",{id});}});
   const projectTools=window.reviewrTools({runMap,
-    current:()=>job,
+    current:()=>job,problem:warn,
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active(),
     open:id=>{if (leaveProject()) send("open",{id});},
     trial:()=>{if (leaveProject()) send("trial");}
@@ -329,9 +334,7 @@
         return;
       }
     }
-    $("warning").replaceChildren(el("span",data.message),
-      button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
-    $("warning").hidden = false;
+    warn(data.message);
     if (data.op==="plan") intake.retry();
     if (!failedSwitch && job && !target && data.op!=="source") render();
   });

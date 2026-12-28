@@ -41,4 +41,17 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   if(!await js('!!document.getElementById("note")'))await click("#open-claim-1");
   await until('document.getElementById("note")?.value==="Rate was 12 per 1000."');
   console.log("PASS  pasted null characters do not shorten a saved note");
+
+  // Shiny refuses a large upload before our server code can reply.
+  await click("#tools");await click("#coding");await until('document.getElementById("readResult")');
+  const large=join(tmp,"large.json");
+  writeFileSync(large,Buffer.alloc(62*1024*1024,32));
+  const {root:page}=await call("DOM.getDocument");
+  const {nodeId}=await call("DOM.querySelector",{nodeId:page.nodeId,selector:"#codingFile"});
+  await call("DOM.setFileInputFiles",{nodeId,files:[large]});
+  await until('document.getElementById("toolsMsg").textContent.includes("61 MB")');
+  assert.equal(await js('document.getElementById("toolsContent").inert'),false);
+  await click("#toolsBack");await click("#backups");await until('document.getElementById("snapshot")');
+  rmSync(large);
+  console.log("PASS  a refused upload explains the limit and releases the tools");
 }
