@@ -181,6 +181,10 @@ test_that("RV224 a base name defined in an unchanged file stops the patch at reg
   refused("assign('round',function(x) x)")
   refused("# \u00e9\nround <- function(x) x\nthis is not R")
   refused(own,file="R/a b.R")
+  refused(own,file="R/unix/a.R")
+  refused(paste0("if (TRUE) {\n",own,"\n}"))
+  refused("half_up <- round <- function(x) x")
+  refused(paste0("\ufeff",own))
   # The original function can be the one that calls it.
   refused(own,before="f <- function(x) round(x)",after="f <- function(x) x")
   # Another meaning, another folder or an unused name changes nothing here.
@@ -188,6 +192,7 @@ test_that("RV224 a base name defined in an unchanged file stops the patch at reg
   ready("rounded <- function(x) x\ng <- function(round) round")
   ready("g <- function(x) { round <- 1; x }")
   ready(own,file="tests/helper.R")
+  ready("round <- 10")
   ready(own,after="f <- function(x) floor(x)")
   ready("not R at all (",file="R/broken.R")
 })

@@ -198,14 +198,25 @@ patch_index <- function(pin,selected) {
 patch_base_names <- c("abs","sqrt","round","floor","ceiling","sign","min","max","is.na","is.finite",
   "+","-","*","/","%%","%/%","^","<","<=",">",">=","==","!=","!","&","|","&&","||","if","(","{")
 patch_defined <- function(text) {
+  text <- sub("^\ufeff","",text)
   code <- tryCatch(parse(text=text,keep.source=FALSE),error=function(e) NULL)
   # Read a file that this R cannot parse line by line instead.
   if (is.null(code)) return(gsub("[`\"' ]","",regmatches(text,gregexpr(
     "(?m)^\\s*\\K[`\"']?[^\\s`\"'(]+[`\"']?(?=\\s*(?:<<?-|=)\\s*(?:function|\\\\))",text,perl=TRUE,useBytes=TRUE))[[1L]],useBytes=TRUE))
-  unlist(lapply(code,function(x) if (is.call(x) && length(x)>=3L) {
-    to <- if (as.character(x[[1L]])[1L] %in% c("<-","=","<<-","assign","setGeneric")) x[[2L]]
-    if (is.symbol(to) || is.character(to)) as.character(to)
-  }),use.names=FALSE)
+  # A definition can sit inside if or braces, or share an assignment.
+  walk <- function(x) {
+    if (!is.call(x)) return(NULL)
+    head <- if (is.symbol(x[[1L]])) as.character(x[[1L]]) else ""
+    if (head %in% c("<-","=","<<-","assign","setGeneric") && length(x)>=2L) {
+      to <- x[[2L]]
+      value <- if (length(x)>=3L) x[[3L]]
+      return(c(if ((is.symbol(to) || is.character(to)) && !(is.atomic(value) && !is.null(value))) as.character(to),
+               walk(value)))
+    }
+    if (head %in% c("{","(","if","for","while","repeat","local","suppressWarnings","suppressMessages"))
+      unlist(lapply(as.list(x)[-1L],function(y) if (!missing(y)) walk(y)),use.names=FALSE)
+  }
+  unlist(lapply(code,walk),use.names=FALSE)
 }
 patch_unseen <- function(git,base,index,sources,chunks) {
   entries <- strsplit(index,"\n",fixed=TRUE)[[1L]]
@@ -218,7 +229,7 @@ patch_unseen <- function(git,base,index,sources,chunks) {
   used <- intersect(patch_base_names,unlist(lapply(c(unlist(sources[code]),after),function(text)
     tryCatch(all.names(parse(text=text,keep.source=FALSE)),error=function(e) character()))))
   # A script normally loads the project's functions from R or beside itself.
-  where <- if (any(startsWith(code,"scripts/"))) "^(?:R|scripts)/[^/]+[.][RrSsq]\"?$" else "^R/[^/]+[.][RrSsq]\"?$"
+  where <- if (any(startsWith(code,"scripts/"))) "^(?:R|scripts)/.+[.][RrSsq]\"?$" else "^R/.+[.][RrSsq]\"?$"
   for (i in which(grepl(where,files,perl=TRUE,useBytes=TRUE) & !files %in% names(sources))) {
     blob <- strsplit(entries[i],"[ \t]")[[1L]]
     if (blob[2L]!="blob" || blob[1L]=="120000") next
