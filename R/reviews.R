@@ -48,6 +48,35 @@ decision_count_sql <- function() {
          " AND name='count_decision' AND tbl_name='history')")
 }
 
+# Citation corrections and the simulated ledger use the same rule. Each of
+# these tables has a row in row_counts and a trigger that updates it with the
+# insert. Databases from earlier builds have neither until they are opened.
+count_rows_sql <- function(tables) {
+  paste0("CREATE TABLE IF NOT EXISTS row_counts(name TEXT PRIMARY KEY, n INTEGER NOT NULL CHECK(n>=0));",
+    paste0("INSERT OR IGNORE INTO row_counts SELECT '",tables,"',count(*) FROM ",tables,";",
+      "CREATE TRIGGER IF NOT EXISTS count_",tables," AFTER INSERT ON ",tables,
+      " BEGIN UPDATE row_counts SET n=n+1 WHERE name='",tables,"'; END;",collapse=""))
+}
+
+rows_counted_sql <- function(name) {
+  paste0("((SELECT n FROM row_counts WHERE name='",name,"') IS (SELECT count(*) FROM ",name,")",
+    " AND (NOT EXISTS (SELECT 1 FROM ",name,") OR EXISTS (SELECT 1 FROM sqlite_schema WHERE type='trigger'",
+    " AND name='count_",name,"' AND tbl_name='",name,"')))")
+}
+
+# A count without its table, or a trigger without its count, is a lost record.
+check_counts <- function(dir,names,db,tables) {
+  known <- if ("row_counts" %in% tables)
+    strsplit(sqlite(dir,"SELECT name FROM row_counts;",TRUE,db),"\n",fixed=TRUE)[[1L]]
+  tests <- vapply(names,function(name) {
+    if (!name %in% known)
+      return(paste0("NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name='count_",name,"')"))
+    if (name %in% tables) rows_counted_sql(name) else
+      paste0("(SELECT n FROM row_counts WHERE name='",name,"')=0")
+  },"")
+  trimws(sqlite(dir,paste0("SELECT ",paste(tests,collapse=" AND "),";"),TRUE,db))=="1"
+}
+
 # Read the count, project and requested records from a single snapshot.
 # Keep IDs and revisions bound to their SQL keys during a live session too.
 decision_rows <- function(dir,id=NULL,history=FALSE) {
@@ -143,6 +172,7 @@ init_reviews <- function(dir) {
     CREATE TABLE IF NOT EXISTS conversation (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
     (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);"))
+  sqlite(dir,paste0("BEGIN IMMEDIATE;",count_rows_sql("reference_history"),"COMMIT;"))
   provider_schema(dir)
   publish_reviews(dir)
 }

@@ -5,6 +5,7 @@
 * The connection rehearsal masks more kinds of keys, including private key blocks, web addresses that contain a password and keys from common services. Still check each selection yourself.
 * Printing ligatures, soft hyphens and hidden characters no longer send a readable paper to the manual list. A sentence under 20 characters gives way to a longer match, and one short coded passage no longer stops the whole review. The review worker changed. A review that an earlier build paused or interrupted cannot resume. Finished reviews are unaffected.
 * A linked review can be backed up, listed and revised while its original review is missing. Its shared simulated balance stays unavailable, and a copy made from such a backup cannot make new simulated requests.
+* reviewr notices when the latest citation correction, simulated request or receipt is missing from a damaged project, and asks for a verified backup. It adds a small table of counts when you open a project. Earlier projects and backups still open.
 
 # reviewr 0.0.1.9033
 

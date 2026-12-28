@@ -63,8 +63,10 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
     if (nzchar(trimws(valid)) && trimws(valid)!="1") stop("Incomplete manuscript history.")
   }
   provider_integrity(dir,db,tables)
+  if (!check_counts(dir,"reference_history",db,tables))
+    stop("A saved reference correction is missing. Restore a verified backup.")
   if ("reference_history" %in% tables)
-    check_references(dir,plan,db,batches="library_history" %in% tables)
+    check_references(dir,plan,db,batches="library_history" %in% tables,counted=FALSE)
   if (any(c("library_history","library_head") %in% tables)) {
     if (!all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
     verify_library(dir,plan,db,references="reference_history" %in% tables)

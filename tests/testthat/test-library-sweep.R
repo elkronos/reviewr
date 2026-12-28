@@ -147,3 +147,37 @@ test_that("RV108 earlier reviews gain a library without changing the original re
   expect_identical(get_review(copy,"finding-1")$notes,"Earlier note")
   expect_length(library_events(d),0L)
 })
+
+test_that("RV238 a lost citation correction is noticed instead of showing the earlier value", {
+  d <- flow_fixture()
+  correct <- function(year) commit_reference(d,preview_reference(d,1L,reference_view(d,1L)$revision,
+    list(title="Library hours",authors="",year=year,edition="",doi=""),"Checked the title page."))
+  correct("2019")
+  correct("2020")
+  library_commit(d,preview11(d,"edit",indices=2L,fields=list(year="2018")))
+  expect_silent(open_project(d))
+  backup <- backup_project(d)
+  copy <- job_path(dirname(d),restore_project(backup,dirname(d),as_copy=TRUE))
+  expect_silent(open_project(copy))
+  expect_identical(reference_view(copy,1L)$fields$year,"2020")
+  # A linked review inherits corrections under its own count.
+  child <- fork9(d)
+  expect_silent(open_project(child))
+  flow_finish(child)
+  sqlite(d,"DELETE FROM reference_history WHERE source=1 AND revision=2;")
+  expect_error(reference_view(d,1L),"correction is missing")
+  expect_error(backup_project(d),"correction is missing")
+  expect_error(open_project(d),"correction is missing")
+  # Neither the count nor its trigger can be started again from what remains.
+  sqlite(d,"DELETE FROM row_counts WHERE name='reference_history';")
+  expect_error(open_project(d),"correction is missing")
+  sqlite(copy,"DROP TRIGGER count_reference_history;")
+  expect_error(open_project(copy),"correction is missing")
+  # A project from the previous build has no counts until it is opened.
+  sqlite(child,"DROP TRIGGER count_reference_history; DROP TABLE row_counts;")
+  # Comparing runs reads the other one before anyone opens it.
+  expect_identical(latest_references(child)[["1"]]$fields$year,"2020")
+  expect_silent(open_project(child))
+  sqlite(child,"DELETE FROM reference_history;")
+  expect_error(open_project(child),"correction is missing")
+})
