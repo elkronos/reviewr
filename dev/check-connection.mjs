@@ -108,8 +108,11 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   await until('document.querySelector(".conflict").hidden && other.find("elsewhere")?.reviews?.some(r=>r.notes==="Saved again elsewhere")');
   assert.equal(await js('document.getElementById("note").value'),"Typing here");
   await click("#save");await until('!document.querySelector(".conflict").hidden');
-  await js('window.confirm=()=>true;document.querySelector(".conflict button").click()');
-  await until('document.getElementById("note").value==="Saved again elsewhere"');
+  // The open comparison follows a third save.
+  await decide("incorrect","Saved a third time");
+  await until('document.querySelector(".conflict").textContent.includes("Saved a third time")');
+  await js('document.querySelector(".conflict button").click()');
+  await until('document.getElementById("note").value==="Saved a third time"');
   await click("#writeManuscript");await until('document.getElementById("paragraph-opening")');
   await js('other.set({writing:{project:other.find("opened").id,revision:other.find("opened").manuscript.revision,token:1,'+
     'action:"edit",block:"opening",from:0,to:0,before:"",after:"From the other window. "}})');
@@ -129,7 +132,12 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   for(const leave of [key,key,()=>click("#toolsBack"),()=>click("#toolsDone")]) {
     await leave();assert.deepEqual(await typed(),[true,"A corrected title",true]);
   }
-  await set("libReason","Checked the title page");await click("#libPreview");await until('document.getElementById("libSave")');await click("#toolsDone");
+  // Escape while the preview loads must not close the dialog.
+  await set("libReason","Checked the title page");await click("#libPreview");await key();
+  assert.equal(await js('document.getElementById("utility").open'),true);
+  await until('document.getElementById("libSave") || document.getElementById("lib-title")?.closest("[inert]")===null');
+  if(await js('!document.getElementById("libSave")'))await click("#libPreview");
+  await until('document.getElementById("libSave")');await click("#toolsDone");
   assert.equal(await js('document.getElementById("utility").open && !!document.getElementById("libSave")'),true);
   await click("#toolsBack");assert.equal((await typed())[1],"A corrected title");
   await click("#toolsDone");await click("#toolsDiscard");

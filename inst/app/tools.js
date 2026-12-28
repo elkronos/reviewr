@@ -55,13 +55,14 @@ window.reviewrTools = options => {
   // would lose typed words, so ask first. A preview holds them until saved.
   // A field can drop a line break from its saved value, so ignore those.
   const plain=text=>text.replace(/[\r\n]/g,"");
-  const typed=()=>Array.from(content.querySelectorAll("[data-keep]")).some(n=>plain(n.value)!==plain(n.defaultValue));
+  const fields=()=>Array.from(content.querySelectorAll("[data-keep]"));
+  const altered=n=>plain(n.value)!==plain(n.defaultValue);
+  const typed=()=>fields().some(altered);
   // A form set aside for its preview or a source page is still unsaved.
-  let held=false;
-  const release=()=>{held=false;};
-  const hold=()=>{const was=held;held=was || typed();return ()=>{held=was;};};
-  // Once its fields are back on the page, they decide.
-  const waiting=()=>held && !content.querySelector("[data-keep]") || typed() || !!content.querySelector("[data-unsaved]");
+  let held=[];
+  const release=()=>{held=[];};
+  const hold=()=>{const was=held;held=[...was,...fields()];return ()=>{held=was;};};
+  const waiting=()=>held.some(altered) || typed() || !!content.querySelector("[data-unsaved]");
   let discarding=false;
   function keep(e,leave) {
     e.preventDefault();
@@ -147,8 +148,10 @@ window.reviewrTools = options => {
   };
   // Handle the key itself. The browser can close a dialog on a second Escape
   // without asking the page.
-  dialog.addEventListener("keydown",e=>{
-    if(e.key!=="Escape" || e.isComposing) return;
+  // While a reply loads, the focus is on the page and not in the dialog.
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Escape" || e.isComposing || !dialog.open) return;
+    if(e.target!==document.body && !dialog.contains(e.target)) return;
     if(!pending && view!=="menu" && !$("toolsBack").hidden) {e.preventDefault();$("toolsBack").click();}
     else if(waiting()) keep(e,()=>dialog.close());
   });
