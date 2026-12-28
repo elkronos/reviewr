@@ -1,3 +1,7 @@
+# reviewr 0.0.1.9036
+
+* The installer and application CI use harnessr 0.9.0 or the development build 0.9.0.9001, which replaces 0.9.0.9000. The code is the same as the build tested with 0.0.1.9035. The new number tells it apart from an earlier development build. A review planned with 0.9.0.9000 opens for reading but cannot start or resume with 0.9.0.9001. Finish it in the earlier installation or start a new review.
+
 # reviewr 0.0.1.9035
 
 * Some PDFs store a printed minus as a soft hyphen, which a browser hides. A change of -0.41 was shown, quoted and checked as 0.41, and a correct -0.41 in your writing was flagged. A new review now keeps the minus. **Check & export** and **Compare passages** also read it in reviews you have already finished, but their saved quotations still hide the character. Start a new review of an affected paper to see its minus.

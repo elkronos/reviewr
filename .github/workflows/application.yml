@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: elkronos/harnessr
-          ref: 9b749fe487de0d499242f4187896d8f081c014eb
+          ref: af34f7371eee38cc683dbd6f290356ee358fb6de
           path: harnessr
           fetch-depth: 0
           persist-credentials: false

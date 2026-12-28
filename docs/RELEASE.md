@@ -7,9 +7,9 @@
 ## Before you start
 
 - Use an Apple silicon Mac with native R 4.6.1, Git, the SQLite command line shell with JSON and `-safe` support, and Poppler 26.08.0 as reported by `pdftools`. The reference machine runs macOS 27.3. Isolated patch checks also require a working `/usr/bin/sandbox-exec`.
-- The installer uses the versions in `packages.lock` next to it. In the repository this file is in `packaging`. The two harnessr configurations under test are 0.9.0 (`f35d9e67`) and the development snapshot 0.9.0.9000 (`9b749fe4`). Use the stable package for a new review. The small ZIP selects packages by version. A different development snapshot can carry the same version. The private installer and the installed app also compare package files against the saved checksums.
+- The installer uses the versions in `packages.lock` next to it. In the repository this file is in `packaging`. The two harnessr configurations under test are 0.9.0 (`f35d9e67`) and the development snapshot 0.9.0.9001 (`af34f737`). Use the stable package for a new review. The small ZIP selects packages by version. A different development snapshot can carry the same version. The private installer and the installed app also compare package files against the saved checksums.
 - Finish or stop any active run. Wait for its final state, save open drafts and stop each reviewr server with Control-C in its Terminal window. Copy the **whole** `~/Documents/reviewr-projects` folder to private storage. It includes sources, notes, writing, linked projects, imports and backups. Keep the copy outside the projects folder.
-- Start with a ZIP from a trusted source. Compare its SHA-256 digest with the recorded value. In the folder containing both files, run `shasum -a 256 -c reviewr-0.0.1.9035-macOS-arm64.zip.sha256`. Checksums detect changes. They do not identify the publisher. If macOS blocks a file, leave the system protections in place and report the problem.
+- Start with a ZIP from a trusted source. Compare its SHA-256 digest with the recorded value. In the folder containing both files, run `shasum -a 256 -c reviewr-0.0.1.9036-macOS-arm64.zip.sha256`. Checksums detect changes. They do not identify the publisher. If macOS blocks a file, leave the system protections in place and report the problem.
 
 ## Install and open
 
@@ -78,7 +78,7 @@ Use the maintainer contact in `DESCRIPTION` or [open a public issue](https://git
 
 Run from a clean checkout that includes the history back to `2010fcd`. Use Node 20 or later, Chrome, testthat and the system tools listed above. The release checks require the isolated patch runner. Set `CHROME` if you keep Chrome outside Applications.
 
-Keep harnessr 0.9.0 and 0.9.0.9000 in separate R libraries. Each argument below is the library directory that contains the corresponding `harnessr` folder. Replace the two sample paths. Use a new output folder outside Git.
+Keep harnessr 0.9.0 and 0.9.0.9001 in separate R libraries. Each argument below is the library directory that contains the corresponding `harnessr` folder. Replace the two sample paths. Use a new output folder outside Git.
 
 ```sh
 out="$HOME/Desktop/reviewr-check-$(git rev-parse --short HEAD)"
