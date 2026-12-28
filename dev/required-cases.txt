@@ -50,6 +50,7 @@ RV49 test-writing-sweep.R 7
 RV50 test-writing-sweep.R 6
 RV51 test-writing-sweep.R 6
 RV52 test-writing-sweep.R 10
+RV211 test-writing-sweep.R 37
 RV53 test-context.R 22
 RV54 test-context.R 14
 RV55 test-context.R 20

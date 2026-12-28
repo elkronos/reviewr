@@ -55,6 +55,13 @@ passage_checks <- function(text,quotes,passages=quotes) {
       if (!any(startsWith(matches,"-")==startsWith(n,"-"))) "Sign" else "Unit or sign"
     add(type,paste("Check",n,"against the cited wording."))
   }
+  limits <- writing_limits(text)
+  source <- writing_limits(paste(passages,collapse="\n"))
+  for (i in seq_along(limits)) {
+    same <- names(source)[source==limits[[i]]]
+    if (length(same) && !names(limits)[i] %in% same)
+      add("Sign",paste("Check the direction of the limit",limits[[i]],"against the cited wording."))
+  }
   direction <- writing_direction(text)
   for (q in unique(passages)) {
     other <- writing_direction(q)

@@ -66,4 +66,25 @@ export async function checkEditing({js,click,until,typeIn,savedWriting}) {
   await savedWriting();
   assert.equal(await js('document.getElementById("reviewChanges").textContent'),"Review changes (0)");
   console.log("PASS  a second suggestion opens its own group and leaves the earlier edit available");
+
+  // Figures with their units and powers are one decision. Accepting half of
+  // a change could otherwise create a value that nobody wrote.
+  const kept=await js('document.querySelector(".manuscript-input").value');
+  const set=text=>js('(()=>{const t=document.querySelector(".manuscript-input");t.focus();t.value='+JSON.stringify(text)+
+    ';t.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  for(const [from,to] of [["5 µg","7 ng"],["5 mmol/L","7 µmol/L"],["5 million","7 billion"],["38 °C","99 °F"],
+      ["3 × 10⁻⁵","5 × 10⁻⁸"],["5e−3","7e−4"],["5 mg per day","7 mL per hour"],["–5.2%","6.1%"]]) {
+    await set("It was "+from+" here.");await savedWriting();
+    await click("#writeSuggest");
+    await typeIn("#suggestText","It was "+to+" here.");
+    await click("#writePropose");
+    await until('document.querySelector("#writeDialog[open] #writeReject")');
+    assert.equal(await js('document.getElementById("writeHeading").textContent'),"Change 1 of 1",from);
+    assert.equal(await js('document.querySelector("#writeBody ins")?.textContent'),to);
+    await click("#writeReject");
+    await until('!document.getElementById("writeDialog").open');
+    await savedWriting();
+  }
+  await set(kept);await savedWriting();
+  console.log("PASS  a figure keeps its sign, power and unit in one tracked change");
 }

@@ -1,17 +1,47 @@
 # Local checks are prompts for inspection, never a support verdict.
 writing_numbers <- function(text) {
-  value <- chartr("\u2212\u00b7\u22c5","-..",text)
+  value <- chartr("\u2212\u00b7\u22c5\u00b5","-..\u03bc",text)
+  # Papers also set a minus as a dash. Directly after a digit, unit or word it
+  # is a range, and with a space on each side it separates.
+  value <- gsub("(?<![\\p{L}\\p{N}%\u00b0)])[\u2010-\u2013](?=\\.?[0-9])",
+                "-",value,perl=TRUE)
+  # Read a superscript as a power only on ten. Elsewhere it can mark a footnote.
+  value <- writing_powers(value)
   # Keep a separated sign with its number. Do not turn a range into a minus.
-  value <- gsub("(?<=[0-9])-(?=[0-9])"," ",value,perl=TRUE)
+  value <- gsub("(?<=[0-9%])-(?=[0-9])"," ",value,perl=TRUE)
   # Keep this unit list aligned with the browser's tracked-change tokenizer.
   unit <- paste0("(?:percentage\\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|",
-    "kg|ms|mg|km|mm|cm|mL|ml|dL|dl|g|s|m|L|hr|hrs|min)(?:\u00b2|\u00b3)?\\b")
-  number <- "(?:[0-9]+(?:[.,][0-9]+|[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))*|\\.[0-9]+)"
-  pattern <- paste0("(*UCP)(?:[+-]\\s*)?",number,"(?:[eE][+-]?[0-9]+)?",
-    "(?:\\s*(?:%|",unit,"(?:\\s*/\\s*",unit,")*))?")
+    "thousand|million|billion|trillion|\u00b0\\s?[CF]|mmHg|mcg|IU|ppm|ppb|",
+    "[kmn\u03bcp]?mol|[kmcn\u03bc]?m|[km\u03bcnp]?g|[md\u03bcn]?[Ll]|[m\u03bcn]?M|[m\u03bcn]?s|",
+    "[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)(?:\u00b2|\u00b3)?\\b")
+  value <- gsub(paste0("(*UCP)\\s*\\.?\\s*(",unit,")[\u207b-]\u00b9"),"/\\1",value,perl=TRUE)
+  number <- "(?:(?:[0-9]{1,3}(?:[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))+|[0-9]+)(?:[.,][0-9]+)*|\\.[0-9]+)"
+  power <- "(?:\\s*[x\u00d7*]\\s*10\\^[+-]?[0-9]+|\\^[+-]?[0-9]+)"
+  pattern <- paste0("(*UCP)(?:[+-]\\s*)?",number,"(?:[eE][+-]?[0-9]+|",power,")?",
+    "(?:\\s*(?:%|",unit,")(?:\\s*(?:/|per\\b)\\s*",unit,")*)?")
   hits <- regmatches(value,gregexpr(pattern,value,perl=TRUE))[[1L]]
-  hits <- gsub("(*UCP)\\s+","",hits,perl=TRUE)
+  hits <- gsub("(*UCP)(?<=[^\\s])\\s*per\\s+","/",hits,perl=TRUE)
+  hits <- chartr("*\u00d7","xx",gsub("(*UCP)\\s+","",hits,perl=TRUE))
   unique(sub("^[+-]?\\K\\.","0.",hits,perl=TRUE))
+}
+
+writing_powers <- function(text) {
+  raised <- "\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079"
+  at <- gregexpr(paste0("(?<![0-9.,])10\\K[\u207a\u207b]?[",raised,"]+"),text,perl=TRUE)
+  regmatches(text,at) <- lapply(regmatches(text,at),function(x) if (length(x))
+    paste0("^",chartr("\u207b\u207a\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079",
+                      "-+0123456789",x)) else x)
+  text
+}
+
+# "p < 0.05" and "p > 0.05" share a figure but say opposite things.
+writing_limits <- function(text) {
+  at <- gregexpr("[<>\u2264\u2265]=?\\s*(?=[-+\u2212\u2010-\u2013.0-9])",text,perl=TRUE)[[1L]]
+  if (at[1L]<0L) return(character())
+  first <- at+attr(at,"match.length")
+  value <- vapply(substring(text,first,first+60L),function(x) writing_numbers(x)[1L],"",USE.NAMES=FALSE)
+  names(value) <- ifelse(substring(text,at,at) %in% c("<","\u2264"),"below","above")
+  value[!is.na(value)]
 }
 
 # Separate excerpts cannot form one thousands group or supply each other's unit.

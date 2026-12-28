@@ -82,3 +82,31 @@ test_that("RV52 an existing review can acquire writing and recover both concurre
   expect_identical(writing_read(copy)$doc,recovered$doc)
   expect_identical(get_review(copy,"finding-1")$status,"verified")
 })
+
+test_that("RV211 powers, dashes, small units and limits stay part of a figure", {
+  n <- writing_numbers
+  expect_identical(n("2.1 \u00d7 10\u2075 against 2.1 \u00d7 10\u207b\u2078"),c("2.1x10^5","2.1x10^-8"))
+  expect_identical(n("10\u2075"),"10^5")
+  expect_identical(n("It fell \u20135.2%."),"-5.2%")
+  expect_identical(n("12\u201315 mg"),c("12","15mg"))
+  expect_identical(n("12 \u2013 15 mg"),c("12","15mg"))
+  expect_identical(n("5 mg\u20137 mg and 5%\u20137%"),c("5mg","7mg","5%","7%"))
+  expect_identical(n("5 \u00b5g"),n("5 \u03bcg"))
+  expect_identical(n("5 mL per hour"),"5mL/hour")
+  expect_identical(n("5 mg kg\u207b\u00b9 h\u207b\u00b9"),"5mg/kg/h")
+  expect_identical(n("In 2019 450 visits, and 1 523 more"),c("2019","450","1523"))
+  expect_identical(n("Five hosts, 5 hosts and 5 dogs"),"5")
+  differs <- function(a,b) length(passage_checks(a,b))>0L
+  pairs <- list(c("5 \u00b5g","5 ng"),c("5 mmol/L","5 \u00b5mol/L"),c("38 \u00b0C","38 \u00b0F"),
+    c("5 h","5 d"),c("5 million","5 billion"),c("5 million","5"),c("5 mL/h","5 mL"),
+    c("5 kPa","5 MPa"),c("5 mg/kg/h","5 mg/kg"),c("\u20135.2%","5.2%"),c("10\u2075","10\u2078"))
+  for (p in pairs) {
+    expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+    expect_false(differs(p[1],p[1]),info=p[1])
+  }
+  sign <- function(a,b) "Sign" %in% vapply(passage_checks(a,b),function(x) x$type,"")
+  expect_true(sign("p < 0.05","p > 0.05"))
+  expect_true(sign("n \u2265 30","n \u2264 30"))
+  expect_false(sign("p < 0.05","p<0.05"))
+  expect_false(sign("p < 0.05","p was below 0.05"))
+})
