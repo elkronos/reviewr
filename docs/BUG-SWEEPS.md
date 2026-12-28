@@ -471,3 +471,7 @@ The [separate run](https://github.com/elkronos/reviewr/actions/runs/52180760374)
 ## 27 December 2026 · Hosted runner recovery
 
 The [first attempt](https://github.com/elkronos/reviewr/actions/runs/52164654339/attempts/1) never received a runner. The [recovery fixtures](../dev/ci/check-recovery.py) exercise that GitHub annotation, a lost runner, a job timeout, both Mac pools, a missed event and competing retries. A failed test, a manual cancellation, an obsolete revision or exhausted attempts must never trigger another run. The installer check changes the recorded CPU architecture, recomputes the checksums and requires the CI installer to refuse the mismatch. Release checks retain their original Apple silicon requirement.
+
+## 27 December 2026 · Headless frame timing
+
+The [hosted walkthrough](https://github.com/elkronos/reviewr/actions/runs/52189567636) still recorded a 131 ms response with separate browsers. CI now controls the frame interval independently of the Mac's virtual display. The [regression check](../dev/check-release-tools.mjs) verifies that a fast frame waits for the full interval and a 131 ms callback counts in full. On the local 100-paper fixture, the longest response took 27.5 ms. All 2,400 rapid changes passed. No measurements are dropped or retried.

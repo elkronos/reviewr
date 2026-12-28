@@ -25,7 +25,7 @@ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>
   ["PATH","TMPDIR","HOME","LANG","R_LIBS","USER","LOGNAME"].includes(k)));
 const server=spawn("Rscript",["--vanilla","dev/browser-server.R"],
   {env:{...env,QA_DIR:root,QA_PORT:String(port)},stdio:["ignore","ignore","inherit"]});
-const chrome=startChrome(join(tmp,"browser"));
+const chrome=startChrome(join(tmp,"browser"),{benchmark:process.env.REVIEWR_CI_DISPLAY==="60"});
 let sessionId;
 const {call,connect,errors,windows}=chromePipe(chrome,()=>sessionId);
 async function js(expression) {

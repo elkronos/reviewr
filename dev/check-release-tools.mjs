@@ -6,8 +6,23 @@ import {existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFi
 import {spawnSync} from "node:child_process";
 import {setTimeout as wait} from "node:timers/promises";
 import {runCheck} from "./paired-check.mjs";
+import {displayFrame} from "./check-acceptance.mjs";
 import {manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
 import {diagnose,eventBase,packageLogs,verifyEngines} from "./ci/evidence.mjs";
+
+// A fast virtual display must still spend a full frame interval. A late
+// callback must count in full, even when it exceeds the response budget.
+try {
+  for(const delay of [1,131]) {
+    globalThis.requestAnimationFrame=callback=>setTimeout(callback,delay);
+    const start=performance.now();
+    await displayFrame(60);
+    assert(performance.now()-start>=(delay===1?16:130));
+  }
+  console.log("PASS  virtual display waits for real frames and retains late callbacks");
+} finally {
+  delete globalThis.requestAnimationFrame;
+}
 
 const dir=mkdtempSync(join(tmpdir(),"reviewr-fixture-"));
 const cases="RV01 test-a.R 3\nRV02 test-b.R 2\n";

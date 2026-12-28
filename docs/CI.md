@@ -14,6 +14,8 @@ The job checks the event revision. Pull requests and merge queues must supply a 
 
 The job builds one archive. Both installations must finish the [offline suite](../dev/check.sh). The two package checks can run together. Each browser walkthrough runs separately so the two timing tests never compete for the same Mac. A failure in the first configuration still lets the second finish. Both must pass.
 
+In CI, headless Chrome renders independently of the virtual display. The [timing check](../dev/check-acceptance.mjs) waits at least one 60 Hz interval and a real browser frame. The clock runs throughout. Each of the 22 page opens must show feedback within 100 ms. Release checks use the browser's usual frame timing.
+
 - Install into a fresh folder, reject changed files, recover an interrupted migration, restore backups and reopen work.
 - Require a clean R package check, zero failures, warnings and skips, and every [registered case](../dev/required-cases.txt) with its required assertions.
 - Exercise the worker, saved coding replay, isolated patch checks, 100-file import, public examples and Chrome walkthroughs. Check keyboard access, citations, search, notes, manuscript edits, run history, stopping and recovery.

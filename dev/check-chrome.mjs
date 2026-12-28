@@ -12,6 +12,10 @@ import {chromeLaunch,chromePipe} from "./chrome-pipe.mjs";
     assert(launch.args.includes("--user-data-dir=empty profile"));
     assert.equal(launch.args.includes("--host-resolver-rules=MAP * ~NOTFOUND"),offline);
     assert.equal(launch.args.includes("--use-mock-keychain"),system==="darwin");
+    assert(!launch.args.includes("--disable-frame-rate-limit"));
+    const bench=chromeLaunch("empty profile",{benchmark:true},system,env);
+    assert(bench.args.includes("--disable-frame-rate-limit"));
+    assert.deepEqual(bench.env,launch.env);
     assert.deepEqual(launch.env,{PATH:"bin",LANG:"C",TMPDIR:"tmp",...(system==="linux"?{HOME:env.HOME}:{})});
   }
   console.log("PASS  disposable browser profiles, macOS mock keychain and isolated launch environment");

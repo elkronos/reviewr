@@ -2,14 +2,19 @@ import {spawn} from "node:child_process";
 
 // Chrome tries to open the login keychain even with an empty profile.
 // A headless test must never need someone to answer a macOS prompt.
-export function chromeLaunch(profile,{offline=false}={},system=process.platform,source=process.env) {
+export function chromeLaunch(profile,{offline=false,benchmark=false}={},system=process.platform,source=process.env) {
   const mac=system==="darwin";
   const keys=mac ? ["PATH","TMPDIR","LANG"] : ["PATH","TMPDIR","LANG","HOME"];
   const env=Object.fromEntries(keys.filter(k=>k in source).map(k=>[k,source[k]]));
-  const args=["--headless","--disable-sync","--disable-background-networking","--disable-gpu",
+  const args=["--headless","--disable-sync","--disable-background-networking",
     "--no-first-run","--no-default-browser-check","--disable-extensions","--remote-debugging-pipe",
     "--user-data-dir="+profile];
   if(mac) args.push("--use-mock-keychain");
+  // A virtual display can throttle frame delivery independently of the app.
+  // The CI walkthrough paces input and checks real frames in check-acceptance.
+  if(benchmark) args.push("--disable-backgrounding-occluded-windows","--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling","--disable-frame-rate-limit");
+  else args.push("--disable-gpu");
   if(offline) args.push("--host-resolver-rules=MAP * ~NOTFOUND");
   return {args,env};
 }
