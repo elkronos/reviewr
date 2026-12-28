@@ -178,3 +178,28 @@ test_that("RV125 a stale confirmation cannot follow a manual reservation or a di
   expect_length(provider_records(d),0L)
   expect_identical(allowance_view(d)$requests,1L)
 })
+
+test_that("RV231 keys from common services are masked and ordinary research text is not", {
+  marker <- short_id()
+  long <- paste0(marker,short_id())
+  keys <- c(paste0("AKIA",toupper(substr(long,1,16))),paste0("AIza",substr(long,1,35)),
+    paste0("xoxb-",marker),paste0("glpat-",marker),paste0("hf_",long),paste0("sk_live_",marker),
+    paste0("rk_live_",marker),paste0("eyJ",marker,".eyJ",marker,".",marker),
+    paste0("pwd=",marker),paste0("pass: ",marker,"1a"),paste0("passphrase: ",marker),
+    paste0("tokens: [\"",marker,"1a\"]"),paste0("My password is ",marker,"1"),
+    paste0("postgres://admin:",marker,"@db.invalid/x"),
+    paste0("-----BEGIN PRIVATE KEY-----\nAAAA\n",marker,"\n-----END PRIVATE KEY-----"),
+    paste0("-----BEGIN RSA PRIVATE KEY-----\nAAAA\n",marker),
+    paste0("jdbc:sqlserver://db.invalid:1433;user=sa;password=a@",marker,";encrypt=true"),
+    paste0("redis://cache.invalid:6379?password=a@",marker),paste0("passwords: a1@",marker))
+  clean <- vapply(paste("Before",keys),provider_clean,"",USE.NAMES=FALSE)
+  expect_false(any(grepl(substr(marker,1,16),clean,ignore.case=TRUE)))
+  expect_true(all(startsWith(clean,"Before")))
+  # Text after a key block stays.
+  expect_match(provider_clean(paste0(keys[15],"\nAfter.")),"After.",fixed=TRUE)
+  plain <- c("Tokens: 1,200,000 per corpus.","Second pass: two reviewers screened 40 titles.",
+    "Pass: p<0.0001 for all arms.","Secrets: a review of 12 archives.","Passwords: a survey.",
+    "The token was removed in 1999.","The password is required at login.",
+    "See https://doi.org/10.1000/xyz123 for details.","Ratio 3:4 at https://example.org:8080/a")
+  expect_identical(vapply(plain,provider_clean,"",USE.NAMES=FALSE),plain)
+})

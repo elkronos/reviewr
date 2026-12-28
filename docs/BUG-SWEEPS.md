@@ -519,3 +519,4 @@ The adversarial review left these for later. Each test below failed on the merge
 |---|---|
 | Limits meant as seconds were written in milliseconds, so a patch that never ended could run for over an hour. | [Use the recorded five seconds](../inst/worker/check-patch.R), and 60 seconds for Git and SQLite. [RV230](../tests/testthat/test-sweep.R) |
 | Checking a repository for uncommitted work could run a filter program named in that repository's settings. | [Blank each filter for that command](../R/patch-git.R). [RV232](../tests/testthat/test-patch-sweep.R) |
+| Keys from several common services, private key blocks and passwords in web addresses were not masked. | [Mask them](../R/provider-scope.R) and leave ordinary research text alone. [RV231](../tests/testthat/test-provider-sweep.R) |
