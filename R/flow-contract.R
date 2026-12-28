@@ -144,6 +144,8 @@ flow_budget_snapshot <- function(dir,dest) {
       INSERT INTO main.provider_attempts SELECT * FROM family.provider_attempts;
       DELETE FROM main.provider_receipts;
       INSERT INTO main.provider_receipts SELECT * FROM family.provider_receipts;
+      UPDATE main.row_counts SET n=(SELECT f.n FROM family.row_counts f WHERE f.name=main.row_counts.name)
+        WHERE name IN ('reservations','provider_attempts','provider_receipts');
       COMMIT; DETACH DATABASE family;"))
 }
 

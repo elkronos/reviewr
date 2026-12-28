@@ -203,3 +203,38 @@ test_that("RV231 keys from common services are masked and ordinary research text
     "See https://doi.org/10.1000/xyz123 for details.","Ratio 3:4 at https://example.org:8080/a")
   expect_identical(vapply(plain,provider_clean,"",USE.NAMES=FALSE),plain)
 })
+
+test_that("RV239 a request that vanishes with its receipt cannot free its held amount", {
+  d <- flow_fixture()
+  v <- session12(d)
+  send12(d,v,request12(d,"timeout"))
+  held <- allowance_view(d)$pending[[1]]$request
+  child <- fork9(d)
+  backup <- backup_project(child)
+  lose <- function(dir) sqlite(dir,paste0("DELETE FROM provider_attempts WHERE request='",held,
+    "'; DELETE FROM provider_receipts WHERE request='",held,"';"))
+  # A copy of a linked review carries the count with the balance.
+  copy <- job_path(dirname(d),restore_project(backup,dirname(d),as_copy=TRUE))
+  expect_silent(open_project(copy))
+  expect_equal(allowance_view(copy)$requests,1L)
+  lose(copy)
+  expect_error(allowance_view(copy),"missing from the spending record")
+  lose(d)
+  expect_error(settle_cost(d,held,0L),"missing from the spending record")
+  expect_error(allowance_view(child),"missing from the spending record")
+  expect_error(backup_project(child),"missing from the spending record")
+  expect_error(provider_ledger(d),"missing from the spending record")
+  sqlite(d,"DELETE FROM reservations;")
+  expect_error(open_project(d),"missing from the spending record")
+  # A project from the previous build gets its count when it is opened.
+  old <- flow_fixture()
+  set_allowance(old,100,0L)
+  reserve_cost(old,short_id(),"chat",10L,1L)
+  sqlite(old,paste0(paste0("DROP TRIGGER count_",c("reference_history",ledger_tables),";",collapse=""),
+                    "DROP TABLE row_counts;"))
+  expect_equal(allowance_view(old)$held,10)
+  expect_silent(open_project(old))
+  settle_cost(old,allowance_view(old)$pending[[1]]$request,4L)
+  sqlite(old,"DELETE FROM reservations;")
+  expect_error(allowance_view(old),"missing from the spending record")
+})

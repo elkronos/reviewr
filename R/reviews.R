@@ -173,7 +173,9 @@ init_reviews <- function(dir) {
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM history h WHERE NOT EXISTS
     (SELECT 1 FROM history h2 WHERE h2.target=h.target AND h2.revision>h.revision);"))
   sqlite(dir,paste0("BEGIN IMMEDIATE;",count_rows_sql("reference_history"),"COMMIT;"))
-  provider_schema(dir)
+  # A linked review keeps its ledger with the original.
+  plan <- check_plan(dir)
+  provider_schema(dir,count=identical(flow_family(plan)$id,plan$id))
   publish_reviews(dir)
 }
 

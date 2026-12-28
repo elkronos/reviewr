@@ -524,3 +524,4 @@ The adversarial review left these for later. Each test below failed on the merge
 | One coded passage under 20 characters stopped the review for every paper. | [Send that paper to manual review](../inst/worker/run.R). [RV235](../tests/testthat/test-coded.R) |
 | A linked review could not be backed up or revised while its original was missing. | [Record that the balance is unknown](../R/flow-contract.R) and refuse only to spend it. [RV236](../tests/testthat/test-workflow-sweep.R) |
 | Losing the latest individual citation correction silently brought back the earlier value. | [Count corrections in the same transaction](../R/reviews.R) and compare on every read. [RV238](../tests/testthat/test-library-sweep.R) |
+| Losing a simulated request with its receipt let its held amount be settled by hand. | [Count requests, receipts and reservations](../R/provider-ledger.R) and carry the counts into backups. [RV239](../tests/testthat/test-provider-sweep.R) |
