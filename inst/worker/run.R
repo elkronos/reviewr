@@ -122,21 +122,38 @@ printed <- function(paper) {
 choose <- function(pages, question, whole=function(page,quote) TRUE) {
   query <- terms(question)
   best <- list(quote = NULL, hits = 0L)
-  mixed <- FALSE
+  mixed <- short <- FALSE
   for (i in seq_along(pages)) {
     check_stop()
     sentences <- strsplit(pages[[i]], "(?<=[.!?]) +", perl = TRUE)[[1]]
     for (s in sentences) {
       if (nchar(s) < 12L || nchar(s) > 700L) next
       hit <- length(intersect(query, terms(s)))
+      if (hit > 0 && brief(s)) {
+        short <- TRUE
+        next
+      }
       rank <- 2L * hit + as.integer(grepl("[[:digit:]]", s))
       if (hit > 0 && rank > (if (is.null(best$rank)) 0L else best$rank)) {
         if (whole(i,s)) best <- list(page = i, quote = s, hits = hit, rank = rank) else mixed <- TRUE
       }
     }
   }
-  list(best = best, mixed = mixed && !best$hits)
+  list(best = best, mixed = mixed && !best$hits, short = short && !best$hits)
 }
+
+# harnessr tidies a document before it looks for a quotation, so it has to be
+# given the same tidied words. The saved quotation keeps the page's own text.
+tidy <- function(x) {
+  x <- gsub("[\u200b\u200e\u200f\ufeff\u00ad]","",enc2utf8(x),perl=TRUE)
+  x <- gsub("[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f]"," ",x,perl=TRUE)
+  from <- c("\ufb00","\ufb01","\ufb02","\ufb03","\ufb04")
+  to <- c("ff","fi","fl","ffi","ffl")
+  for (i in seq_along(from)) x <- gsub(from[i],to[i],x,fixed=TRUE)
+  x
+}
+# It also refuses a document of fewer than 20 characters.
+brief <- function(x) nchar(gsub("\\s+"," ",trimws(tidy(x)),perl=TRUE))<20L
 
 call_script <- function(value) {
   reply <- encode(value)
@@ -160,17 +177,22 @@ run_stage <- function(k, plan) {
         doc$reason <- "Could not uniquely locate both coded passages on the cited page. Check the source manually."
         return(doc)
       }
+      if (brief(doc$matched$quote)) {
+        doc$decision <- "unclear"
+        doc$reason <- "The coded passage is too short to verify. Check the source manually."
+        return(doc)
+      }
       doc$quote <- doc$matched$quote
       doc$page <- doc$matched$page
       doc$decision <- "include"
       doc$reason <- "Both coded passages located on the cited page. Support needs human review."
-      save_text(doc$quote,file.path(dir,paste0("excerpt-",doc$index,".txt")))
+      save_text(tidy(doc$quote),file.path(dir,paste0("excerpt-",doc$index,".txt")))
       return(doc)
     }
     found <- choose(read(paste0("pages-", doc$index, ".json")), plan$question, printed(doc))
     picked <- found$best
     minimum <- plan[["settings"]][["minimum"]]
-    if (!is.null(minimum) && picked$hits<minimum && minimum>1L && !found$mixed) {
+    if (!is.null(minimum) && picked$hits<minimum && minimum>1L && !found$mixed && !found$short) {
       doc$decision <- "unclear"
       doc$reason <- paste("Best sentence matched",picked$hits,"of",minimum,"required words. Review manually.")
       return(doc)
@@ -178,15 +200,17 @@ run_stage <- function(k, plan) {
     if (!picked$hits) {
       doc$decision <- "unclear"
       doc$reason <- if (found$mixed) "The matching text may mix separate columns. Review manually." else
+        if (found$short) "The matching text is too short to verify. Review manually." else
         if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
         "No text layer. This document needs manual review."
       return(doc)
     }
     # Scope the scripted calls to the selected excerpt, never a whole unrelated file.
     path <- file.path(dir, paste0("excerpt-", doc$index, ".txt"))
-    save_text(picked$quote, path)
+    quote <- tidy(picked$quote)
+    save_text(quote, path)
     client <- call_script(list(decision = "include", reason = "Contains question terms.",
-      criterion = "Contains question terms", quote = picked$quote))
+      criterion = "Contains question terms", quote = quote))
     sc <- gr_screen(path, question = plan$question, include = "Contains question terms",
                     client = client, recipe = "fast", max_total_calls = 4L, max_total_usd = 1)
     check_stop()
@@ -201,14 +225,15 @@ run_stage <- function(k, plan) {
     selected <- Filter(function(d) identical(d$decision, "include"), read("stage-3.json"))
     return(lapply(selected, function(doc) {
       check_stop()
-      client <- call_script(list(finding = doc$quote, finding__quote = doc$quote))
+      quote <- tidy(doc$quote)
+      client <- call_script(list(finding = quote, finding__quote = quote))
       ex <- gr_extract(file.path(dir, paste0("excerpt-", doc$index, ".txt")),
               fields = gr_fields(finding = gr_field("A literal passage")), goal = plan$question,
               client = client, recipe = "fast", require_quote = TRUE, on_error = "stop",
               max_total_calls = 4L, max_total_usd = 1)
       check_stop()
       page <- read(paste0("pages-", doc$index, ".json"))[[doc$page]]
-      if (!isTRUE(ex$evidence$verified[1]) || !identical(ex$table$finding[1], doc$quote) ||
+      if (!isTRUE(ex$evidence$verified[1]) || !identical(ex$table$finding[1], quote) ||
           !grepl(doc$quote, page, fixed = TRUE)) stop("An excerpt could not be verified against its page.")
       if (!is.null(doc$coding) && !grepl(doc$matched$finding,page,fixed=TRUE))
         stop("The coded finding could not be verified against its page.")

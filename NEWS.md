@@ -3,6 +3,7 @@
 * A patch check stops each run after five seconds, as the guide says. A mistaken unit had allowed over an hour. The page now says when a version ran past the limit. The patch supervisor changed, so register open code tasks again.
 * Registering a patch no longer runs content filter programs named in the repository's own settings. The notice about uncommitted work no longer covers edits inside a submodule.
 * The connection rehearsal masks more kinds of keys, including private key blocks, web addresses that contain a password and keys from common services. Still check each selection yourself.
+* Printing ligatures, soft hyphens and hidden characters no longer send a readable paper to the manual list. A sentence under 20 characters gives way to a longer match, and one short coded passage no longer stops the whole review. The review worker changed. A review that an earlier build paused or interrupted cannot resume. Finished reviews are unaffected.
 
 # reviewr 0.0.1.9033
 
