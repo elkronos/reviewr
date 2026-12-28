@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {execFileSync} from "node:child_process";
-import {writeFileSync,rmSync} from "node:fs";
+import {writeFileSync,rmSync,utimesSync} from "node:fs";
 import {join} from "node:path";
 
 export async function checkConnection({js,click,until,call,reload,resize,screenshot,url,tmp,server}) {
@@ -74,6 +74,50 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   await click("#writeManuscript");await until('document.querySelector(".manuscript-input") && document.getElementById("companion").hidden');
   await click("#readEvidence");await click("#open-claim-1");await until('document.getElementById("note")');
   console.log("PASS  the Write and Evidence buttons work while a source is open");
+
+  // A second session of the same server, as another window would open.
+  await js("(()=>{const w=new WebSocket("+JSON.stringify(url.replace(/^http/,"ws")+"/websocket/")+");"+
+    'const other=window.other={seen:[],find:key=>other.seen.map(x=>x.custom?.[key]).filter(Boolean).at(-1),'+
+    'set:data=>w.send(JSON.stringify({method:"update",data})),close:()=>w.close()};'+
+    'w.onopen=()=>w.send(JSON.stringify({method:"init",data:{".clientdata_url_search":""}}));'+
+    "w.onmessage=e=>{try {other.seen.push(JSON.parse(e.data));} catch {}};})()");
+  await until('other.find("opened")');
+  const command=async data=>js('other.set({command:{project:other.find("opened").id,...'+JSON.stringify(data)+'}})');
+  let asked=0;
+  const decide=async(status,notes)=>{
+    await command({op:"source",id:"claim-1",page:1,opening:true,request:++asked});
+    await until('other.find("source")?.request==='+asked);
+    await command({op:"save",id:"claim-1",status,notes,revision:await js('other.find("source").review.revision')});
+    await until('other.find("saved")?.review.notes==='+JSON.stringify(notes));
+  };
+  await decide("incorrect","Saved elsewhere");
+  await until('document.getElementById("note").value==="Saved elsewhere" && document.getElementById("verdict").value==="incorrect"');
+  assert.equal(await js('document.getElementById("flag-claim-1").textContent'),"Incorrect");
+  await total(1);
+  // A finished review is sent once. Sending it again detached the open source.
+  const jobs=()=>js("other.seen.filter(x=>x.custom?.job).length"), sent=await jobs();
+  const status=join(tmp,"projects",await js('other.find("opened").id'),"status.json"), later=new Date(Date.now()+5000);
+  utimesSync(status,later,later);await new Promise(done=>setTimeout(done,2600));assert.equal(await jobs(),sent);
+  // Discarding an unfinished edit shows the newer decision, not the replaced one.
+  await set("note","Not kept");await decide("needs_investigation","Saved while typing");
+  await until('other.find("elsewhere")?.reviews?.some(r=>r.notes==="Saved while typing")');
+  await js("window.confirm=()=>true");await click("#discard");
+  await until('document.getElementById("note").value==="Saved while typing" && document.getElementById("verdict").value==="needs_investigation"');
+  // An unfinished edit stays, and saving it offers the comparison.
+  await set("note","Typing here");await decide("verified","Saved again elsewhere");
+  await until('document.querySelector(".conflict").hidden && other.find("elsewhere")?.reviews?.some(r=>r.notes==="Saved again elsewhere")');
+  assert.equal(await js('document.getElementById("note").value'),"Typing here");
+  await click("#save");await until('!document.querySelector(".conflict").hidden');
+  await js('window.confirm=()=>true;document.querySelector(".conflict button").click()');
+  await until('document.getElementById("note").value==="Saved again elsewhere"');
+  await click("#writeManuscript");await until('document.getElementById("paragraph-opening")');
+  await js('other.set({writing:{project:other.find("opened").id,revision:other.find("opened").manuscript.revision,token:1,'+
+    'action:"edit",block:"opening",from:0,to:0,before:"",after:"From the other window. "}})');
+  await until('document.getElementById("writeLatest")');
+  assert.doesNotMatch(await js('document.getElementById("paragraph-opening").value'),/other window/);
+  await click("#writeLatest");await until('document.getElementById("paragraph-opening").value.startsWith("From the other window.")');
+  await js("other.close()");await click("#readEvidence");
+  console.log("PASS  a change saved in another window appears without replacing an unfinished edit");
 
   // Escape, Back and Close dropped typed corrections without asking.
   const key=async()=>{for(const type of ["keyDown","keyUp"])

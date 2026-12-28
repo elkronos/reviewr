@@ -548,7 +548,24 @@
       box.append(details);
     }
   }
-  Shiny.addCustomMessageHandler("referenceLabels",data=>{
+  Shiny.addCustomMessageHandler("referenceLabels",updateLabels);
+  // Another window saved something. Show it unless this window holds an edit
+  // to the same item. Saving that edit then offers a comparison, as before.
+  Shiny.addCustomMessageHandler("elsewhere",data=>{
+    if (job?.id!==data.project || switching) return;
+    writer.elsewhere(data.writing);
+    if (!data.reviews) return;
+    const saved=new Map(data.reviews.map(r=>[r.item_id,r]));
+    for (const c of [...job.claims,...job.findings]) c.noted=!!saved.get(c.id)?.notes?.trim();
+    updateLabels(data);
+    const row=saved.get(target?.id);
+    if (!row || !form || row.revision<=form.revision || !form.conflict.hidden) return;
+    // Discarding the edit then shows this newer review.
+    if (busy || incoming || drafts.has(target.id)) {form.saved=row;return;}
+    applyReview(row);
+    form.feedback.textContent="Updated from another window";
+  });
+  function updateLabels(data) {
     if (job?.id!==data.project) return;
     for (const c of [...job.claims,...job.findings]) {
       const p=data.rows.find(r=>r.index===c.index);
@@ -581,7 +598,7 @@
     }
     if (data.targets) refreshCoverage();
     writer.refresh();
-  });
+  }
   function differentLinks(a,b) {
     return JSON.stringify([...(a||[])].sort())!==JSON.stringify([...(b||[])].sort());
   }

@@ -104,7 +104,7 @@ window.reviewrWriting = options => {
     const token=++nextToken;
     pending={token,action,done};
     if(action!=="edit") {
-      $("writingSheet").inert=true;
+      if($("writingSheet")) $("writingSheet").inert=true;
       content.inert=true;
     }
     status();
@@ -159,6 +159,7 @@ window.reviewrWriting = options => {
   }
   function conflict() {
     show("Save needs attention");
+    $("writingError").hidden=true;
     content.append(el("p",failure.error));
     const newer=failure.latest;
     if(newer) {
@@ -638,7 +639,15 @@ window.reviewrWriting = options => {
     changed.clear();pending=null;failure=null;afterSave=null;moving=null;
     if(modal.open)modal.close();
   }
-  return {inEditor,showWriter,tabs,backlinks,unsaved,reset,returnHere,locate,
+  // Never redraw under the cursor. Offer the newer version instead.
+  function elsewhere(saved) {
+    if(saved<=revision() || unsaved() || modal.open) return;
+    const load=()=>ready(()=>send("latest",{},()=>{if(inEditor()) {draw();$("writingError").hidden=true;}}));
+    if(!inEditor()) return load();
+    message("Another window saved this manuscript. ");
+    $("writingError").append(action("Load the latest version","writeLatest",load));
+  }
+  return {inEditor,elsewhere,showWriter,tabs,backlinks,unsaved,reset,returnHere,locate,
     fromDiscussion:(id,choice)=>mutate("fromDiscussion",{turn:id,choice},reviewGroup),
     refresh:()=>{if(inEditor())doc().blocks.forEach(links);}};
 };

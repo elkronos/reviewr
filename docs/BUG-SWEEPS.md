@@ -530,3 +530,4 @@ The adversarial review left these for later. Each test below failed on the merge
 | Escape, Back or Close discarded a typed metadata correction without asking. | [Ask first](../inst/app/tools.js), in every form that records a change. The [connection check](../dev/check-connection.mjs) covers it. |
 | Opening another review cleared a question typed before any paper was added. | [Keep it while the page is open](../inst/app/intake.js). The [connection check](../dev/check-connection.mjs) covers it. |
 | **Write** and **Evidence** did nothing while a source was open. | [Close the source on the way](../inst/app/writing.js). The [connection check](../dev/check-connection.mjs) covers it. |
+| A second window kept showing old decisions, citation details and writing. | [Check for saved changes every two seconds](../R/app.R). [RV240](../tests/testthat/test-navigation-sweep.R) and the [connection check](../dev/check-connection.mjs) cover it. |

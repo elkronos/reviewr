@@ -11,6 +11,7 @@
 * **Back**, **Close** and Escape ask before they discard a typed correction, link, repair request or revised question.
 * A question you typed before adding papers stays while you look at another review. Reloading the page still clears it.
 * **Write** and **Evidence** work while a source is open. They close it first. An unfinished note is kept.
+* Decisions, citation details and evidence links saved in another window appear within a few seconds. An unfinished edit is never replaced. The manuscript offers **Load the latest version**.
 
 # reviewr 0.0.1.9033
 
