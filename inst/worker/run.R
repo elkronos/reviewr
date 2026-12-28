@@ -11,10 +11,21 @@ watch <- file.path(dir, attempt)
 read <- function(file) jsonlite::read_json(file.path(dir, file), simplifyVector = FALSE)
 encode <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA,
                                                      null = "null", na = "null"))
+# A full disk can show up only as a warning when a file closes. Never publish
+# or record a file that is shorter than its contents.
+save_text <- function(text, path) {
+  bytes <- charToRaw(paste0(paste(enc2utf8(text),collapse="\n"),"\n"))
+  done <- tryCatch({
+    writeBin(bytes,path)
+    TRUE
+  },error=function(e) FALSE,warning=function(w) FALSE)
+  if (!done || !isTRUE(file.size(path)==length(bytes)))
+    stop("A step could not be saved. Check the free disk space, then resume.")
+}
 put <- function(file, x) {
   tmp <- tempfile(".pending-", dir)
   on.exit(unlink(tmp))
-  writeLines(encode(x), tmp, useBytes = TRUE)
+  save_text(encode(x), tmp)
   if (!file.rename(tmp, file.path(dir, file))) stop("Could not save a checkpoint.")
 }
 for (n in seq_len(200L)) {
@@ -115,7 +126,7 @@ run_stage <- function(k, plan) {
       doc$page <- doc$matched$page
       doc$decision <- "include"
       doc$reason <- "Both coded passages located on the cited page. Support needs human review."
-      writeLines(enc2utf8(doc$quote),file.path(dir,paste0("excerpt-",doc$index,".txt")),useBytes=TRUE)
+      save_text(doc$quote,file.path(dir,paste0("excerpt-",doc$index,".txt")))
       return(doc)
     }
     picked <- choose(read(paste0("pages-", doc$index, ".json")), plan$question)
@@ -133,7 +144,7 @@ run_stage <- function(k, plan) {
     }
     # Scope the scripted calls to the selected excerpt, never a whole unrelated file.
     path <- file.path(dir, paste0("excerpt-", doc$index, ".txt"))
-    writeLines(enc2utf8(picked$quote), path, useBytes = TRUE)
+    save_text(picked$quote, path)
     client <- call_script(list(decision = "include", reason = "Contains question terms.",
       criterion = "Contains question terms", quote = picked$quote))
     sc <- gr_screen(path, question = plan$question, include = "Contains question terms",
@@ -211,7 +222,7 @@ main <- function() {
     check_sources(plan)
     # Publish the checksum before the checkpoint becomes eligible for reuse.
     temp <- tempfile(".pending-",dir)
-    writeLines(encode(result),temp,useBytes=TRUE)
+    save_text(encode(result),temp)
     extras <- if (k == 2L) paste0("pages-",seq_along(plan$papers),".json") else
       if (k == 3L) unlist(lapply(result, function(r) {
         if (identical(r$decision,"include")) paste0("excerpt-",r$index,".txt")

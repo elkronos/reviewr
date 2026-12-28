@@ -9,10 +9,25 @@ as_json <- function(x) {
 
 read_json <- function(path) jsonlite::read_json(path, simplifyVector = FALSE)
 
+# A full disk can show up only as a warning when a file closes. Compare the
+# size on disk so that a short file never replaces a good one.
+write_bytes <- function(path, bytes) {
+  done <- tryCatch({
+    writeBin(bytes,path)
+    TRUE
+  },error=function(e) FALSE,warning=function(w) FALSE)
+  if (!done || !isTRUE(file.size(path)==length(bytes)))
+    stop("The save did not finish. Check the free disk space, then try again.")
+}
+
+text_bytes <- function(text) {
+  if (length(text)) charToRaw(paste0(paste(enc2utf8(text),collapse="\n"),"\n")) else raw()
+}
+
 replace_text <- function(path, text) {
   tmp <- tempfile(".pending-", dirname(path))
   on.exit(unlink(tmp,expand=FALSE))
-  writeLines(enc2utf8(text), tmp, useBytes = TRUE)
+  write_bytes(tmp, text_bytes(text))
   if (!file.rename(tmp, path)) stop("Could not finish the local save.")
 }
 

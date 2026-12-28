@@ -10,7 +10,7 @@ patch_git <- function(dir,args,input=NULL) {
   if (!is.null(input)) {
     path <- tempfile()
     on.exit(unlink(path,expand=FALSE))
-    writeBin(charToRaw(enc2utf8(input)),path)
+    write_bytes(path,charToRaw(enc2utf8(input)))
   }
   res <- processx::run(Sys.which("git"),c("--no-pager","-c","core.hooksPath=/dev/null",
       "-c","core.fsmonitor=false","-c","core.autocrlf=false","-c","core.quotePath=true",args),

@@ -175,3 +175,42 @@ test_that("RV18 imported coding results reveal only declared fields and preserve
   write_json(p,list(unrelated="data"))
   expect_error(coding_summary(p),"result.json")
 })
+
+# Run with a small limit on file size. Like a full disk, a write past it can
+# fail only when the file closes.
+limited_disk <- function(d,code,blocks) {
+  script <- tempfile(fileext=".R")
+  writeLines(c("space <- new.env(parent=asNamespace('reviewr'))","space$d <- commandArgs(TRUE)[1]",
+    "space$tell <- function(x) cat(tryCatch({force(x);'saved'},error=conditionMessage),'\\n')",
+    paste0("suppressWarnings(evalq({",code,"},space))")),script)
+  processx::run("/bin/sh",c("-c",paste0("trap '' XFSZ; ulimit -f ",blocks,"; exec \"$0\" \"$@\""),
+    file.path(R.home("bin"),"Rscript"),"--vanilla",script,d),
+    env=c("current",R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep)),error_on_status=FALSE)
+}
+
+test_that("RV218 a write that runs out of space never replaces or claims a saved file", {
+  d <- example_job()
+  before <- file_hash(file.path(d,"plan.json"))
+  notes <- length(read_thread(d))
+  out <- limited_disk(d,"tell(write_json(file.path(d,'plan.json'),check_plan(d)));
+    tell(sqlite(d,'SELECT 1;'));tell(sqlite(d,'SELECT 1;',TRUE));tell(ask_step(d,3L,'check'))",0)
+  lines <- trimws(strsplit(out$stdout,"\n",fixed=TRUE)[[1]])
+  expect_length(lines,4L)
+  expect_true(all(grepl("free disk space",lines)))
+  expect_identical(file_hash(file.path(d,"plan.json")),before)
+  expect_length(list.files(d,pattern="^[.]pending|^[.]query",all.files=TRUE),0L)
+  expect_length(read_thread(d),notes)
+  # The worker stops at the first step that does not fit and resumes later.
+  root <- private_dir(tempfile())
+  file <- tempfile(fileext=".txt")
+  writeLines(c("Weekend visits rose from 450 to 523.",rep("The rota did not change that month.",590L)),file)
+  d <- job_path(root,new_plan(root,"How did weekend visits change?",data.frame(name="Long.txt",datapath=file)))
+  open_project(d)
+  limited_disk(d,"w<-start_worker(d);w$wait(25000)",40)
+  state <- job_status(d)
+  expect_identical(state$state,"failed")
+  expect_match(state$message,"free disk space")
+  expect_false(file.exists(file.path(d,"pages-1.json")))
+  expect_identical(flow_finish(d)$state,"complete")
+  expect_length(catalogue(d)$claims,1L)
+})
