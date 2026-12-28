@@ -155,3 +155,13 @@ test_that("RV228 a sentence from a right-to-left PDF can still be quoted", {
   expect_identical(catalogue(d)$papers[[1]]$decision,"include")
   expect_match(catalogue(d)$claims[[1]]$quote,"450",fixed=TRUE)
 })
+
+test_that("RV229 a combining accent does not make an English sentence right-to-left", {
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"Weekend visits branch mean",
+    data.frame(name="combining-accent.pdf",datapath=test_path("combining-accent.pdf"))))
+  open_project(d)
+  flow_finish(d)
+  expect_identical(catalogue(d)$papers[[1]]$decision,"include")
+  expect_match(catalogue(d)$claims[[1]]$quote,"x\u0304 of 450",fixed=TRUE)
+})

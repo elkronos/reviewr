@@ -92,10 +92,12 @@ printed <- function(paper) {
   plain <- function(x) gsub("[\\s\u00ad\u2010-]+","",enc2utf8(x),perl=TRUE)
   # Poppler lists right-to-left words from the left and reverses their letters.
   # Restore each line and compare letters and digits alone.
-  right <- "[\\p{Hebrew}\\p{Arabic}\\p{Syriac}\\p{Thaana}\\p{Nko}]"
+  right <- "[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]"
   letters <- function(x) gsub("[^\\p{L}\\p{N}]+","",enc2utf8(x),perl=TRUE)
+  data <- NULL
   restored <- function(page) {
-    words <- pdftools::pdf_data(file.path(dir,paper$file))[[page]]
+    if (is.null(data)) data <<- pdftools::pdf_data(file.path(dir,paper$file))
+    words <- data[[page]]
     turned <- grepl(right,words$text,perl=TRUE)
     text <- words$text
     text[turned] <- vapply(text[turned],function(x) intToUtf8(rev(utf8ToInt(x))),"")
