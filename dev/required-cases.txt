@@ -55,7 +55,7 @@ RV49 test-writing-sweep.R 7
 RV50 test-writing-sweep.R 6
 RV51 test-writing-sweep.R 6
 RV52 test-writing-sweep.R 10
-RV211 test-writing-sweep.R 62
+RV211 test-writing-sweep.R 85
 RV53 test-context.R 22
 RV54 test-context.R 14
 RV55 test-context.R 20
@@ -138,6 +138,7 @@ RV127 test-writing-assist.R 22
 RV128 test-writing-assist.R 7
 RV129 test-writing-assist.R 6
 RV216 test-writing-assist.R 31
+RV226 test-writing-assist.R 20
 RV130 test-assist-sweep.R 12
 RV131 test-assist-sweep.R 6
 RV132 test-assist-sweep.R 9

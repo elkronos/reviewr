@@ -6,6 +6,7 @@ writing_numbers <- function(text) {
   value <- gsub("\u00ba(?=\\s?[CF]\\b)","\u00b0",value,perl=TRUE)
   value <- gsub("\u2109","\u00b0F",gsub("\u2103","\u00b0C",value,fixed=TRUE),fixed=TRUE)
   value <- chartr("\u2212\u00b7\u22c5\u00b5","-..\u03bc",value)
+  value <- gsub("\\b[Mm]inus\\s+(?=\\.?[0-9])","-",value,perl=TRUE)
   # Papers also set a minus as a dash. Directly after a digit, unit or word it
   # is a range, and with a space on each side it separates.
   value <- gsub("(?<![\\p{L}\\p{N}%\u00b0)])(?<![0-9%]\\s)[\u2010-\u2013](?=\\.?[0-9])",
@@ -16,7 +17,8 @@ writing_numbers <- function(text) {
   value <- gsub("(?<=[0-9%])-(?=[0-9])"," ",value,perl=TRUE)
   # Keep this unit list aligned with the browser's tracked-change tokenizer.
   unit <- paste0("(?:percentage\\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|",
-    "thousand|million|billion|trillion|\u00b0\\s?[CF]|mmHg|mcg|IU|k?U|[kMGT]B|ppm|ppb|",
+    "thousand|million|billion|trillion|\u00b0\\s?[CF]|mm\\s?Hg|mcg|IU|k?U|fold|miles?|acres?|hectares?|degrees\\s(?:C|F|Celsius|Fahrenheit)|",
+    "(?:kilo|centi|milli|micro|nano)?(?:grams?|lit(?:re|er)s?|met(?:re|er)s?|moles?)|[kMGT]B|ppm|ppb|",
     "[kmn\u03bcp]?mol|[kmcn\u03bc]?m|[km\u03bcnp]?g|[md\u03bcn]?[Ll]|[m\u03bcnpf]?M|[m\u03bcn]?s|",
     "[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)(?:\u00b2|\u00b3)?\\b")
   value <- gsub(paste0("(*UCP)\\s*\\.?\\s*(",unit,")[\u207b-]\u00b9"),"/\\1",value,perl=TRUE)
@@ -29,7 +31,15 @@ writing_numbers <- function(text) {
   hits <- regmatches(value,gregexpr(pattern,value,perl=TRUE))[[1L]]
   hits <- gsub("(*UCP)(?<=[^\\s])\\s*per\\s+","/",hits,perl=TRUE)
   hits <- chartr("*\u00d7","xx",gsub("(*UCP)\\s+","",hits,perl=TRUE))
-  # Full and short names of a period are the same unit.
+  # Full and short names are the same unit.
+  prefix <- c(kilo="k",centi="c",milli="m",micro="\u03bc",nano="n")
+  words <- c("g"="grams?","L"="lit(?:re|er)s?","m"="met(?:re|er)s?","mol"="moles?")
+  for (short in names(words)) {
+    for (p in names(prefix)) hits <- gsub(paste0("(?<![\\p{L}])",p,words[[short]],"(?![\\p{L}])"),
+                                          paste0(prefix[[p]],short),hits,perl=TRUE)
+    hits <- gsub(paste0("(?<![\\p{L}])",words[[short]],"(?![\\p{L}])"),short,hits,perl=TRUE)
+  }
+  hits <- gsub("degrees(C|F)[a-z]*","\u00b0\\1",hits,perl=TRUE)
   periods <- c("s"="seconds?","min"="minutes?","h"="hours?|hrs?","d"="days?","wk"="weeks?",
                "month"="months","yr"="years?")
   for (short in names(periods)) hits <- gsub(paste0("(?<=[^\\p{L}])(?:",periods[[short]],")(?![\\p{L}])"),
@@ -44,6 +54,17 @@ writing_powers <- function(text) {
     paste0("^",chartr("\u207b\u207a\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079",
                       "-+0123456789",x)) else x)
   text
+}
+
+# The same amount in another currency is another figure. A source that names
+# no currency says nothing about it.
+writing_currency <- function(text) {
+  text <- gsub("\\bUSD\\b","$",gsub("\\bEUR\\b","\u20ac",gsub("\\bGBP\\b","\u00a3",text)))
+  figure <- "[0-9][0-9.,]*"
+  hits <- regmatches(text,gregexpr(paste0("[$\u00a3\u20ac\u00a5]\\s*",figure,"|",figure,"\\s*[$\u00a3\u20ac\u00a5]"),text,perl=TRUE))[[1L]]
+  value <- sub("[.,]+$","",gsub("[^0-9.,]","",hits))
+  names(value) <- gsub("[0-9.,\\s]","",hits,perl=TRUE)
+  value
 }
 
 # "p < 0.05" and "p > 0.05" share a figure but say opposite things.

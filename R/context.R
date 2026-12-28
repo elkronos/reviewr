@@ -96,6 +96,8 @@ wording_edits <- function(text) {
   # Skip quoted passages, including an unfinished quote while drafting.
   # Apostrophes inside a word do not start or end a single-quoted passage.
   protected <- paste0("(?:\"[^\"]*(?:\"|$)|\u201c[^\u201d]*(?:\u201d|$)|",
+    "\u201e[^\u201c\u201d]*(?:[\u201c\u201d]|$)|\u201a[^\u2018\u2019]*(?:[\u2018\u2019](?!\\w)|$)|\u300c[^\u300d]*(?:\u300d|$)|",
+    "\u2039[^\u203a]*(?:\u203a|$)|\u203a[^\u2039\u203a]*\u2039|\u00bb[^\u00ab\u00bb]*\u00ab|",
     "\u00ab[^\u00bb]*(?:\u00bb|$)|(?<!\\w)['\u2018](?s:.*?)(?:['\u2019](?!\\w)|$))(*SKIP)(*F)")
   at <- gregexpr(paste0("(*UCP)(?i)",protected,"|\\b(?:",paste(names(phrases),collapse="|"),
                        ")\\b"),text,perl=TRUE)[[1L]]

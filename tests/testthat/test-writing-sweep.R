@@ -116,6 +116,16 @@ test_that("RV211 powers, dashes, small units and limits stay part of a figure", 
   same <- list(c("38\u2103","38 \u00b0C"),c("5 kg m\u207b\u00b2","5 kg/m\u00b2"),c("5 mg per day","5 mg/d"),
     c("5 \u20137 mg","5\u20137 mg"),c("a 30-day stay","30 days"),c("2.1\u00b710\u2075","2.1 \u00d7 10\u2075"))
   for (p in same) expect_false(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+  # Written names count as units, and so does a currency.
+  pairs <- list(c("5 grams","5 kilograms"),c("5 litres","5 millilitres"),c("38 degrees C","38 degrees F"),
+    c("5 miles","5 meters"),c("a 5-fold rise","5"),c("minus 5","5"),c("\u00a35","$5"),c("5 EUR","$5"))
+  for (p in pairs) {
+    expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+    expect_false(differs(p[1],p[1]),info=p[1])
+  }
+  same <- list(c("5 kilograms","5 kg"),c("5 liters","5 L"),c("5 mm Hg","5 mmHg"),c("38 degrees Celsius","38 \u00b0C"),
+    c("minus 5","\u22125"),c("$450","450 dollars"),c("USD 5","$5"))
+  for (p in same) expect_false(differs(p[1],p[2]),info=paste(p,collapse=" / "))
   sign <- function(a,b) "Sign" %in% vapply(passage_checks(a,b),function(x) x$type,"")
   expect_true(sign("p < 0.05","p > 0.05"))
   expect_true(sign("n \u2265 30","n \u2264 30"))

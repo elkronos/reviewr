@@ -74,7 +74,7 @@ export async function checkEditing({js,click,until,typeIn,savedWriting}) {
     ';t.dispatchEvent(new Event("input",{bubbles:true}));})()');
   for(const [from,to] of [["5 µg","7 ng"],["5 mmol/L","7 µmol/L"],["5 million","7 billion"],["38 °C","99 °F"],
       ["3 × 10⁻⁵","5 × 10⁻⁸"],["5e−3","7e−4"],["5 mg per day","7 mL per hour"],["–5.2%","6.1%"],
-      ["p < 0.05","p > 0.01"],["2.1·10⁵","3.4·10⁸"],["38℃","99℉"],["5 kg m⁻²","7 kg m⁻³"],["5-mg","7-µg"]]) {
+      ["< 0.05","> 0.01"],["2.1·10⁵","3.4·10⁸"],["38℃","99℉"],["5 kg m⁻²","7 kg m⁻³"],["5-mg","7-µg"],["5 grams","7 kilograms"]]) {
     await set("It was "+from+" here.");await savedWriting();
     await click("#writeSuggest");
     await typeIn("#suggestText","It was "+to+" here.");

@@ -150,3 +150,13 @@ test_that("RV216 altered quotations are checked in every mark the export recogni
   row <- save("edit",from=0,to=0,before="",after="Reportedly, ")
   expect_identical(quote_flags(row),1L)
 })
+
+test_that("RV226 concise wording never edits a quotation in any mark that is checked", {
+  marks <- list(c("\u201c","\u201d"),c("\"","\""),c("\u2018","\u2019"),c("\u00ab","\u00bb"),c("\u00bb","\u00ab"),
+                c("\u201e","\u201c"),c("\u201a","\u2018"),c("\u2039","\u203a"),c("\u203a","\u2039"),c("\u300c","\u300d"))
+  for (m in marks) {
+    text <- paste0("They wrote ",m[1],"we met in order to vote",m[2],".")
+    expect_length(wording_edits(text),0L)
+    expect_length(wording_edits(paste(text,"We met in order to vote.")),1L)
+  }
+})

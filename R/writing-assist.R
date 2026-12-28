@@ -96,6 +96,13 @@ passage_checks <- function(text,quotes,passages=quotes) {
     if (length(same) && !names(limits)[i] %in% same)
       add("Sign",paste("Check the direction of the limit",limits[[i]],"against the cited wording."))
   }
+  money <- writing_currency(text)
+  source <- writing_currency(paste(passages,collapse="\n"))
+  for (i in seq_along(money)) {
+    same <- names(source)[source==money[[i]]]
+    if (length(same) && !names(money)[i] %in% same)
+      add("Unit or sign",paste("Check the currency of",money[[i]],"against the cited wording."))
+  }
   direction <- writing_direction(text)
   for (q in unique(passages)) {
     other <- writing_direction(q)
