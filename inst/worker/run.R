@@ -84,20 +84,22 @@ terms <- function(text) {
 }
 
 # Layout text can run across two columns and join the halves of unrelated
-# sentences. Word positions keep each column together, so accept wording from
-# a PDF only if its words follow one another there. Hyphens may differ.
+# sentences. Accept wording from a PDF only if its words follow one another
+# both by position and in the order the page was drawn. Either one alone misses
+# a narrow gap or a page drawn row by row. Hyphens may differ.
 printed <- function(paper) {
   if (!endsWith(paper$file,".pdf")) return(function(page,quote) TRUE)
   plain <- function(x) gsub("[\\s\u00ad\u2010-]+","",enc2utf8(x),perl=TRUE)
-  words <- NULL
+  placed <- drawn <- NULL
   function(page,quote) {
-    if (is.null(words)) {
+    if (is.null(drawn)) {
       path <- file.path(dir,paper$file)
-      # Older Poppler builds have no word positions. Use the drawing order.
-      words <<- tryCatch(vapply(pdftools::pdf_data(path),function(x) plain(paste(x$text,collapse="")),""),
-                         error=function(e) plain(pdftools::pdf_text(path,raw=TRUE)))
+      drawn <<- plain(pdftools::pdf_text(path,raw=TRUE))
+      # Older Poppler builds have no word positions.
+      placed <<- tryCatch(vapply(pdftools::pdf_data(path),function(x) plain(paste(x$text,collapse="")),""),
+                          error=function(e) drawn)
     }
-    grepl(plain(quote),words[page],fixed=TRUE)
+    grepl(plain(quote),drawn[page],fixed=TRUE) && grepl(plain(quote),placed[page],fixed=TRUE)
   }
 }
 

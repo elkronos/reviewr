@@ -113,18 +113,31 @@ test_that("RV221 a sentence joined across two PDF columns is never offered as a 
   right <- c("The control library reported that weekend","visits fell from 610 to 320 over the same","months.")
   files <- c(draw(left,right),draw(c(left,right),NULL),
              draw(c(left,"","Weekend visits grew."),c(right,"","")),draw(left,right,TRUE))
+  # With a narrow gap, word positions run across both columns as well.
+  narrow <- tempfile(fileext=".pdf")
+  grDevices::pdf(narrow,width=8.5,height=11)
+  graphics::par(mar=rep(0,4),family="Courier")
+  graphics::plot.new()
+  graphics::plot.window(c(0,612),c(0,792),xaxs="i",yaxs="i")
+  halves <- list(c("Weekend visits to the treatment","library rose from 450 to 523 in","the months after hours extended"),
+    c("the control library had reported","that visits fell from 610 to 32","over the same months this year."))
+  for (k in 1:2) graphics::text(50+(k-1)*(graphics::strwidth(halves[[1]][1],cex=.9)+8),700-13*(1:3),
+                                halves[[k]],adj=0,cex=.9)
+  grDevices::dev.off()
+  files <- c(files,narrow)
   root <- private_dir(tempfile())
   d <- job_path(root,new_plan(root,"How did weekend visits change?",
-    data.frame(name=c("two.pdf","one.pdf","both.pdf","rows.pdf"),datapath=files)))
+    data.frame(name=c("two.pdf","one.pdf","both.pdf","rows.pdf","narrow.pdf"),datapath=files)))
   open_project(d)
   flow_finish(d)
   papers <- catalogue(d)$papers
-  expect_length(papers,4L)
+  expect_length(papers,5L)
   expect_identical(papers[[1]]$decision,"unclear")
   expect_match(papers[[1]]$reason,"columns")
   # Never a joined sentence, whichever of the two outcomes applies here.
-  joined <- "treatment library The control|were visits fell"
+  joined <- "treatment library The control|were visits fell|treatment the control"
   expect_false(any(grepl(joined,vapply(catalogue(d)$claims,function(x) x$quote,""))))
+  expect_identical(papers[[5]]$decision,"unclear")
   quotes <- vapply(catalogue(d)$claims,function(x) x$quote,"")
   # One column still matches across its line breaks.
   expect_identical(quotes[[1]],"Weekend visits to the treatment library rose from 450 to 523 after hours were extended.")
