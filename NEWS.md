@@ -7,6 +7,7 @@
 * A linked review can be backed up, listed and revised while its original review is missing. Its shared simulated balance stays unavailable, and a copy made from such a backup cannot make new simulated requests.
 * reviewr notices when the latest citation correction, simulated request or receipt is missing from a damaged project, and asks for a verified backup. It adds a small table of counts when you open a project. Earlier projects and backups still open.
 * Projects from 0.0.1.9012 and 0.0.1.9013 open again if they hold no source library changes or simulated requests.
+* The patch panel keeps your place, your open details and the keyboard focus while checks run.
 
 # reviewr 0.0.1.9033
 

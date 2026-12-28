@@ -44,6 +44,13 @@ window.reviewrTools = options => {
       op==="restore"?"Verifying and restoring a new copy…":"Loading…");
     Shiny.setInputValue("utility",{op,id,...fields,project:current()?.id},{priority:"event"});
   }
+  // Ask for progress without blocking the panel. A click during the wait
+  // still works, and its own reply replaces this one.
+  function poll(op,id) {
+    if(pending) return false;
+    Shiny.setInputValue("utility",{op,id,project:current()?.id},{priority:"event"});
+    return true;
+  }
   function show(name,title,back=menu) {
     view=name;
     // A home shortcut skips the tools menu. Escape returns to its launcher.
@@ -60,7 +67,7 @@ window.reviewrTools = options => {
   const library=window.reviewrLibrary({el,action,row,show,request,content,notice,current,ready,dialog});
   const controls=window.reviewrControls({el,action,row,show,request,content,notice,current,ready});
   const runs=window.reviewrRuns({runMap,el,action,row,show,request,content,notice,current,ready,open,dialog});
-  const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,content,notice,dialog});
+  const patchesUI=window.reviewrPatch({runMap,el,action,row,show,request,poll,content,notice,dialog});
   function menu() {
     shortcut="";
     show("menu","Project tools",null);
@@ -319,6 +326,10 @@ window.reviewrTools = options => {
     }).observe($(id+"_progress"),{subtree:true,attributes:true,childList:true});
   }
   Shiny.addCustomMessageHandler("utility",message=>{
+    if(message.view==="patchPoll") {
+      if(!pending && dialog.open && view==="patch") patchesUI.patchPoll(message.data);
+      return;
+    }
     loading(false,"");
     uploading=false;
     const problem=message.view==="problem" && message.data.message;

@@ -69,6 +69,18 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   assert.match(counts[0],/^Not checked · 0 of 1/);assert.match(counts[1],/^0 of 1/);
   console.log("PASS  a claim that needs a check is not counted as reviewed");
 
+  // Each progress reply moved the panel to the top and closed its details.
+  await click("#tools");await click("#patches");await click("#examplePatch");await click("#checkPatch");
+  await until('document.getElementById("stopChecks")');
+  const panel='(()=>{const d=document.getElementById("utility"),n=[...d.querySelectorAll("summary")].find(x=>x.textContent.startsWith("Test plan"));';
+  await js(panel+'n.parentElement.open=true;n.focus({preventScroll:true});d.scrollTop=160;})()');
+  const kept=()=>js(panel+'return [n.parentElement.open,document.activeElement===n,Math.round(d.scrollTop)];})()');
+  const start=await kept();assert(start[2]>0);
+  await new Promise(done=>setTimeout(done,1500));assert.deepEqual(await kept(),start);
+  await until('!document.getElementById("stopChecks") && document.getElementById("checkPatch")');
+  assert.deepEqual(await kept(),start);await click("#toolsDone");
+  console.log("PASS  patch progress keeps the reader's place in the panel");
+
   // An earlier reader that is still open keeps its newest rows elsewhere.
   const send=async (selector,file)=>{const root=await call("DOM.getDocument");
     const {nodeId}=await call("DOM.querySelector",{nodeId:root.root.nodeId,selector});
