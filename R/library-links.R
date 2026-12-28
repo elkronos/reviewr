@@ -12,11 +12,19 @@ library_pages <- function(dir,p) {
   checked_output(dir,2L,paste0("pages-",p$index,".json"))
 }
 
+# Papers keep figures and units together with fixed spaces. Read each one as
+# an ordinary space for matching only, so every offset still fits the page.
+plain_spaces <- function(text) {
+  fixed <- "\u00a0\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
+  chartr(fixed,strrep(" ",nchar(fixed)),text)
+}
+
 library_matches <- function(pages,quote) {
-  needle <- trimws(gsub("[[:space:]]+"," ",library_string(quote,4000L,TRUE)))
+  needle <- trimws(gsub("[[:space:]]+"," ",plain_spaces(library_string(quote,4000L,TRUE))))
   sizes <- vapply(pages,nchar,integer(1))
   if (!any(sizes>0)) stop("No readable text. Inspect the original for image-only pages.")
-  text <- paste(unlist(pages),collapse=" ")
+  original <- paste(unlist(pages),collapse=" ")
+  text <- plain_spaces(original)
   ends <- cumsum(sizes+1L)-1L
   starts <- ends-sizes
   # Look ahead so that two overlapping occurrences remain distinct.
@@ -42,7 +50,7 @@ library_matches <- function(pages,quote) {
       right <- min(sizes[i],last-starts[i])
       list(page=i,from=left,to=right,text=substr(pages[[i]],left+1L,right))
     })
-    list(quote=needle,spans=spans,context=substr(text,max(1L,first-47L),last+48L))
+    list(quote=substr(original,first+1L,last),spans=spans,context=substr(original,max(1L,first-47L),last+48L))
   })
 }
 

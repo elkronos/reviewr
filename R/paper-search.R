@@ -33,7 +33,7 @@ paper_search_hits <- function(pages,query,page,offset,limit) {
     while (offset+width<=size) {
       end <- min(offset+65536L,size)
       chunk <- substr(text,offset+1L,min(end+width-1L,size))
-      positions <- gregexpr(pattern,chunk,perl=TRUE)[[1L]]
+      positions <- gregexpr(pattern,plain_spaces(chunk),perl=TRUE)[[1L]]
       for (pos in positions[positions>0L & positions<=end-offset]) {
         first <- offset+pos-1L
         last <- first+width

@@ -168,3 +168,22 @@ test_that("RV206 a partial scan cannot open other projects or publish an early n
   expect_error(paper_search_step(d,final,final$token,"invalid"),"Search again")
   expect_length(search_complete(d,paper_search_start(d,"not present"))$hits,0L)
 })
+
+test_that("RV215 fixed spaces in a paper match an ordinary space without moving a range", {
+  for (gap in c("\u00a0","\u202f","\u2007","\u2009")) {
+    text <- paste0("\U0001f4da Take 5",gap,"mg daily.")
+    hit <- paper_search_hits(list(text),"5 mg",1L,0L,5L)
+    expect_length(hit,1L)
+    expect_equal(c(hit[[1]]$span$from,hit[[1]]$span$to),c(7,11))
+    expect_identical(hit[[1]]$span$text,paste0("5",gap,"mg"))
+    # A saved passage keeps the characters on the page.
+    found <- library_matches(list(text),"5 mg")
+    expect_length(found,1L)
+    expect_identical(found[[1]]$quote,paste0("5",gap,"mg"))
+    expect_identical(found[[1]]$spans[[1]]$text,paste0("5",gap,"mg"))
+    expect_identical(library_matches(list(text),found[[1]]$quote),found)
+  }
+  d <- search_sample(list(c("Take 5\u202fmg daily.","Rest.")))
+  out <- paper_search_results(search_complete(d,paper_search_start(d,"5 mg")))
+  expect_length(out$hits,1L)
+})
