@@ -151,3 +151,21 @@ test_that("RV208 whole-number case inputs behave as ordinary R numbers", {
   expect_identical(run("if (is.na(x)) 1 else 2","NA","x")$values,"1")
   expect_identical(run("!x",TRUE,"x")$values,"false")
 })
+
+test_that("RV209 a function that reuses a base name is never checked against base R", {
+  case <- function(id,file,fn,input) list(id=id,file=file,fn=fn,input=input)
+  own <- "round <- function(x) floor(x + 0.5)\n"
+  one <- sweep_evaluate(list("R/a.R"=paste0(own,"score <- function(x) round(x)")),
+    list(case("a","R/a.R","score",2.5),case("b","R/a.R","round",2.5)))
+  expect_identical(one$status,41L)
+  # The definition can come from another file in the same patch.
+  two <- sweep_evaluate(list("R/a.R"="score <- function(x) abs(x)","R/b.R"="abs <- function(x) x"),
+    list(case("a","R/a.R","score",-2),case("b","R/b.R","abs",-2)))
+  expect_identical(two$status,41L)
+  # Defining the name without calling it leaves nothing ambiguous.
+  alone <- sweep_evaluate(list("R/a.R"=own),list(case("b","R/a.R","round",2.5)))
+  expect_identical(alone$status,0L)
+  expect_identical(alone$values,"3")
+  plain <- sweep_evaluate(list("R/a.R"="score <- function(x) round(x)"),list(case("a","R/a.R","score",2.5)))
+  expect_identical(plain$values,"2")
+})

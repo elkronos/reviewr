@@ -15,12 +15,18 @@ run <- function() {
     if (depth>64L) stop("Too deeply nested")
     if (is.symbol(x) && as.character(x) %in% arg) return(invisible(TRUE))
     if (is.atomic(x) && length(x)==1L && typeof(x) %in% c("double","integer","logical")) return(invisible(TRUE))
-    if (!is.call(x) || !is.symbol(x[[1]]) || !as.character(x[[1]]) %in% allowed ||
+    if (!is.call(x) || !is.symbol(x[[1]]) || !as.character(x[[1]]) %in% permitted ||
         !is.null(names(x))) stop("Unsupported expression")
     for (i in seq_along(x)[-1]) validate(x[[i]],arg,depth+1L)
   }
   functions <- list()
   tables <- list()
+  # A source may define its own round() or abs(). A call to that name would
+  # reach base R here but the project's version in use, so refuse to judge it.
+  own <- unlist(lapply(inputs$sources[!endsWith(names(inputs$sources),".csv")],function(src)
+    lapply(parse(text=src,keep.source=FALSE),function(x)
+      if (is.call(x) && length(x)==3L && is.symbol(x[[2]])) as.character(x[[2]]))),use.names=FALSE)
+  permitted <- setdiff(allowed,own)
   for (file in names(inputs$sources)) {
     src <- inputs$sources[[file]]
     if (endsWith(file,".csv")) {
