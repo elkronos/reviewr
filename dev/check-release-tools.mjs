@@ -6,23 +6,8 @@ import {existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFi
 import {spawnSync} from "node:child_process";
 import {setTimeout as wait} from "node:timers/promises";
 import {runCheck} from "./paired-check.mjs";
-import {displayFrame} from "./check-acceptance.mjs";
-import {manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
+import {navigation,manifest,preserves,successful,files,stages,review} from "./release-evidence.mjs";
 import {diagnose,eventBase,packageLogs,verifyEngines} from "./ci/evidence.mjs";
-
-// A fast virtual display must still spend a full frame interval. A late
-// callback must count in full, even when it exceeds the response budget.
-try {
-  for(const delay of [1,131]) {
-    globalThis.requestAnimationFrame=callback=>setTimeout(callback,delay);
-    const start=performance.now();
-    await displayFrame(60);
-    assert(performance.now()-start>=(delay===1?16:130));
-  }
-  console.log("PASS  virtual display waits for real frames and retains late callbacks");
-} finally {
-  delete globalThis.requestAnimationFrame;
-}
 
 const dir=mkdtempSync(join(tmpdir(),"reviewr-fixture-"));
 const cases="RV01 test-a.R 3\nRV02 test-b.R 2\n";
@@ -131,6 +116,15 @@ try {
     {cold:{...page,feedback:144,elapsed:1081},maxFeedback:144},
     {warmP95:90},{warm:Array(20).fill({...page,elapsed:900}),warmP95:900}])
     refuse("acceptance.json",JSON.stringify({...timings,...delta}));
+  // CI records a slow response without failing. A release check refuses it,
+  // and neither accepts a wrong page or a misreported timing.
+  const slow={...timings,cold:{...page,feedback:144},maxFeedback:144,withinTargets:false};
+  assert.equal(navigation(slow,false).withinTargets,false);
+  assert.throws(()=>navigation(slow),/Navigation targets missed/);
+  assert.equal(navigation(timings).withinTargets,true);
+  for(const delta of [{withinTargets:true},{maxFeedback:15},{extraWindows:1},
+    {passes:[{...pass,stale:["old"]},...timings.passes.slice(1)]}])
+    assert.throws(()=>navigation({...slow,...delta},false));
   write("required.txt",cases);
   for(const log of [records,passed+passed+records,passed.replace("SKIP 0","SKIP 1")+records,
     passed+records.replace("test-a.R","test-c.R"),passed+records.replace("RV02","RV01"),

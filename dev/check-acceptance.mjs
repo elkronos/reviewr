@@ -6,6 +6,7 @@ import {dirname,join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {arch,platform,release,totalmem} from "node:os";
 import {setTimeout as wait} from "node:timers/promises";
+import {patience} from "./chrome-pipe.mjs";
 import {checkLargeSearch} from "./check-paper-search.mjs";
 
 async function access({js,call,until,resize,reload,click,screenshot}) {
@@ -89,22 +90,10 @@ async function access({js,call,until,resize,reload,click,screenshot}) {
   console.log("PASS  keyboard page turns, text alternative, accessibility tree, saved focus, touch, reflow and composition");
 }
 
-// Run in the renderer. CI uses a virtual display. Keep every real frame wait,
-// and allow at least one 60 Hz interval per observation even on a faster host.
-// A slow callback consumes its full wall time. No samples are discarded.
-export async function displayFrame(hz) {
-  const start=performance.now();
-  await new Promise(resolve=>requestAnimationFrame(resolve));
-  if(hz) {
-    const remaining=1000/hz-(performance.now()-start);
-    if(remaining>0) {
-      await new Promise(resolve=>setTimeout(resolve,Math.ceil(remaining)));
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-    }
-  }
-}
-
-async function timePage(frame,button,number) {
+// Run in the renderer. Count the first frame with feedback and wait for a
+// decoded image and a frame boundary before recording page latency.
+async function timePage(button,number) {
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const $=id=>document.getElementById(id);
   // A synthetic click can target an offscreen citation before Chrome has
   // even painted the list. Require a visible, hit-testable control first.
@@ -131,8 +120,9 @@ async function timePage(frame,button,number) {
 
 // Observe every panel replacement, including a stale mount corrected before
 // the next assertion. The previously visible page may stay while loading.
-async function burst(frame) {
+async function burst() {
   const $=id=>document.getElementById(id);
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const panel=$("companion"),stale=[];
   let wanted, mounted=0, requests=0;
   const watch=new MutationObserver(()=>{
@@ -206,7 +196,7 @@ async function library({root,url,call,js,click,until,resize,screenshot,windows})
     const reply=join(dirname(root),"memory.json");
     rmSync(reply,{force:true});
     writeFileSync(join(dirname(root),"measure"),"",{flag:"wx"});
-    for(let i=0;i<100 && !existsSync(reply);i++) await wait(50);
+    for(let i=0;i<100*patience && !existsSync(reply);i++) await wait(50);
     const server=JSON.parse(readFileSync(reply,"utf8"));
     assert(server.heapMiB>0 && server.rssBytes>0);
     return {usedSize,nodes,documents,jsEventListeners,server};
@@ -223,9 +213,7 @@ async function library({root,url,call,js,click,until,resize,screenshot,windows})
     }
     requestAnimationFrame(check);
   })`);
-  const hz=process.env.REVIEWR_CI_DISPLAY==="60"?60:0;
-  const frame="()=>("+displayFrame+")("+hz+")";
-  const measure=(button,n)=>js("("+timePage+")("+frame+","+JSON.stringify(button)+","+n+")");
+  const measure=(button,n)=>js("("+timePage+")("+JSON.stringify(button)+","+n+")");
   results.cold=await measure("open-claim-10",179);
   results.secondPage=await measure("nextPage",180);
   for(let i=0;i<20;i++) results.warm.push(await (i%2?measure("nextPage",180):measure("prevPage",179)));
@@ -235,7 +223,7 @@ async function library({root,url,call,js,click,until,resize,screenshot,windows})
   await screenshot("large-project");
   results.initial=await memory();
   for(let i=0;i<24;i++){
-    const pass=await js("("+burst+")("+frame+")");
+    const pass=await js("("+burst+")()");
     assert.deepEqual(pass.stale,[]);
     assert(pass.mounted>0 && pass.requests>0 && pass.requests<=pass.changes);
     assert.equal(windows.length,opened);

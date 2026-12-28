@@ -1,7 +1,7 @@
 // Exercise the static examples with a disposable Chrome profile and no network.
 // Run from the repository root with Node 20 or later.
 import {mkdtempSync, writeFileSync, rmSync} from "node:fs";
-import {chromePipe,startChrome} from "./chrome-pipe.mjs";
+import {chromePipe,startChrome,patience} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ async function js(expression) {
   return got.result?.value;
 }
 async function until(expr){
-  for(let i=0;i<140;i++){if(await js(expr))return;await wait(100);}
+  for(let i=0;i<140*patience;i++){if(await js(expr))return;await wait(100);}
   throw new Error("Timed out waiting for "+expr);
 }
 async function screenshot(label){

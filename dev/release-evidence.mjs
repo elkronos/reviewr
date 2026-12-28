@@ -51,7 +51,9 @@ export function checkCases(log,csv,expected) {
   return {cases:actual.size,passed};
 }
 
-export function navigation(data) {
+// Response limits describe a person's Mac. A shared hosted Mac reports its
+// timings without failing on them. Every other rule applies in both places.
+export function navigation(data,timed=true) {
   assert.equal(data.extraWindows,0);
   assert.equal(data.passes.length,24);
   for(const pass of data.passes) {
@@ -70,12 +72,14 @@ export function navigation(data) {
   assert.equal(warm,data.warmP95);
   assert.equal(feedback,data.maxFeedback);
   const ms=value=>positive(value)?Math.ceil(value):"invalid";
-  assert(positive(data.libraryOpen) && data.libraryOpen>0 && data.libraryOpen<=2000 &&
-    data.cold.elapsed<=2000 && warm<=500 && feedback<=100 && data.withinTargets===true,
+  assert(positive(data.libraryOpen) && data.libraryOpen>0,"Missing library timing");
+  const within=data.libraryOpen<=2000 && data.cold.elapsed<=2000 && warm<=500 && feedback<=100;
+  assert.equal(data.withinTargets,within);
+  assert(within || !timed,
     "Navigation targets missed (ms). Library "+ms(data.libraryOpen)+", first PDF "+ms(data.cold.elapsed)+
     ", warm p95 "+ms(warm)+", feedback "+ms(feedback));
   return {libraryMs:data.libraryOpen,firstPdfMs:data.cold.elapsed,warmP95Ms:warm,
-    feedbackMs:feedback,changes:2400,extraWindows:0,stale:0,browser:data.system.browser};
+    feedbackMs:feedback,withinTargets:within,changes:2400,extraWindows:0,stale:0,browser:data.system.browser};
 }
 
 export const stages={
@@ -121,6 +125,6 @@ export function review(dir,ctx) {
       assert(lines.some(x=>x.startsWith(marker)),"Missing "+name+" result "+marker);
   }
   const tests=checkCases(get("testthat.Rout"),get("cases.csv"),ctx.expected);
-  return {harnessr:ctx.engine,engineSha256:engine,...tests,navigation:navigation(JSON.parse(get("acceptance.json"))),
+  return {harnessr:ctx.engine,engineSha256:engine,...tests,navigation:navigation(JSON.parse(get("acceptance.json")),ctx.timed),
     records:Object.fromEntries(files.map(name=>[name,digest(entries[name])]))};
 }

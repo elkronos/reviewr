@@ -4,7 +4,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {setTimeout as wait} from "node:timers/promises";
-import {chromePipe,startChrome} from "./chrome-pipe.mjs";
+import {chromePipe,startChrome,patience} from "./chrome-pipe.mjs";
 
 export async function recoveredWindow(url,folder,output) {
   const copy=JSON.parse(readFileSync(join(folder,"recovered.json"))).id;
@@ -19,7 +19,7 @@ export async function recoveredWindow(url,folder,output) {
     return data.result.value;
   }
   async function until(expression) {
-    for(let i=0;i<180;i++) {
+    for(let i=0;i<180*patience;i++) {
       if (await inspect(expression)) return;
       await wait(100);
     }

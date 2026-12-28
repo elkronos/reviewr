@@ -46,13 +46,14 @@ if(mode==="diagnose") {
     assert.equal(result.commit,head);
     const records=read(out,"engines.txt").toString();
     const lines=["## Application checks","", "Tested reviewr "+head+" on one disposable Mac archive.",
-      "", "| harnessr | Commit | Cases | Assertions | Rapid changes | Stale pages | Extra windows | Warm p95 |",
-      "|---|---|---:|---:|---:|---:|---:|---:|"];
+      "", "| harnessr | Commit | Cases | Assertions | Rapid changes | Stale pages | Extra windows | Warm p95 | Slowest feedback | Speed targets |",
+      "|---|---|---:|---:|---:|---:|---:|---:|---:|---|"];
     verifyEngines(pins,result.checks,records);
     for(const [i,role] of roles.entries()) {
       const r=result.checks[role],n=r.navigation;
       lines.push("| "+[r.harnessr,engines[i].slice(0,8),r.cases,r.passed,n.changes,n.stale,
-        n.extraWindows,Math.round(n.warmP95Ms)+" ms"].join(" | ")+" |");
+        n.extraWindows,Math.round(n.warmP95Ms)+" ms",Math.round(n.feedbackMs)+" ms",
+        n.withinTargets?"met":"missed (not required in CI)"].join(" | ")+" |");
     }
     console.log([...lines,"","Both installations, restore, migration, browser and patch checks passed.",
       "The CI archive uses runner dependencies. Release verification is separate."].join("\n"));

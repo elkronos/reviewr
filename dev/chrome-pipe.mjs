@@ -1,20 +1,19 @@
 import {spawn} from "node:child_process";
 
+// A hosted Mac can be several times slower than a person's own. In CI, wait
+// longer for a result before calling it missing. The result must still arrive.
+export const patience=process.env.REVIEWR_CI==="1"?5:1;
+
 // Chrome tries to open the login keychain even with an empty profile.
 // A headless test must never need someone to answer a macOS prompt.
-export function chromeLaunch(profile,{offline=false,benchmark=false}={},system=process.platform,source=process.env) {
+export function chromeLaunch(profile,{offline=false}={},system=process.platform,source=process.env) {
   const mac=system==="darwin";
   const keys=mac ? ["PATH","TMPDIR","LANG"] : ["PATH","TMPDIR","LANG","HOME"];
   const env=Object.fromEntries(keys.filter(k=>k in source).map(k=>[k,source[k]]));
-  const args=["--headless","--disable-sync","--disable-background-networking",
+  const args=["--headless","--disable-sync","--disable-background-networking","--disable-gpu",
     "--no-first-run","--no-default-browser-check","--disable-extensions","--remote-debugging-pipe",
     "--user-data-dir="+profile];
   if(mac) args.push("--use-mock-keychain");
-  // A virtual display can throttle frame delivery independently of the app.
-  // The CI walkthrough paces input and checks real frames in check-acceptance.
-  if(benchmark) args.push("--disable-backgrounding-occluded-windows","--disable-renderer-backgrounding",
-    "--disable-background-timer-throttling","--disable-frame-rate-limit");
-  else args.push("--disable-gpu");
   if(offline) args.push("--host-resolver-rules=MAP * ~NOTFOUND");
   return {args,env};
 }
@@ -27,7 +26,7 @@ export function startChrome(profile,options) {
 
 // The first connection includes a cold browser launch and renderer startup.
 // Bound them separately from ordinary commands. Never replay a test action.
-export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {
+export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000*patience}={}) {
   let ticket=0,buffer="",failure;
   const pending=new Map(),errors=[],windows=[];
   const input=chrome.stdio[3],output=chrome.stdio[4];
@@ -61,11 +60,13 @@ export function chromePipe(chrome,session,{startupMs=60000,commandMs=8000}={}) {
   });
   function call(method,params={},limit=commandMs) {
     if(failure)return Promise.reject(failure);
+    // A timer has no caller. Keep the walkthrough step in the stack trace.
+    const late=new Error(method+" did not respond within "+limit+" ms");
     return new Promise((resolve,reject)=>{
       const id=++ticket;
       const timer=setTimeout(()=>{
         pending.delete(id);
-        reject(new Error(method+" did not respond within "+limit+" ms"));
+        reject(late);
       },limit);
       pending.set(id,{
         resolve:value=>{clearTimeout(timer);resolve(value);},

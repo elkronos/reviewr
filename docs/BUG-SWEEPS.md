@@ -475,3 +475,9 @@ The [first attempt](https://github.com/elkronos/reviewr/actions/runs/52164654339
 ## 27 December 2026 · Headless frame timing
 
 The [hosted walkthrough](https://github.com/elkronos/reviewr/actions/runs/52189567636) still recorded a 131 ms response with separate browsers. CI now controls the frame interval independently of the Mac's virtual display. The [regression check](../dev/check-release-tools.mjs) verifies that a fast frame waits for the full interval and a 131 ms callback counts in full. On the local 100-paper fixture, the longest response took 27.5 ms. All 2,400 rapid changes passed. No measurements are dropped or retried.
+
+## 28 December 2026 · Response times on hosted Macs
+
+The [Intel retry](https://github.com/elkronos/reviewr/actions/runs/52194093822) stopped in both browser walkthroughs. A separate probe reproduced it. With other work running on that Mac, an 11-file review took 23 to 27 seconds against a 14-second wait and Chrome went up to 15 seconds without replying against an 8-second limit. On Apple silicon the click handlers took about a millisecond, while Spotlight indexing and uneven frame delivery pushed some feedback past 100 ms.
+
+CI now [reports response times](../dev/release-evidence.mjs) without failing on them and gives browser steps longer to finish. The [fixtures](../dev/check-release-tools.mjs) require a release check to refuse the same slow result, and both modes to refuse stale pages, extra windows and misreported timings. The separate CI frame pacing from the previous entry made page turns slower on the probe and has been removed. A browser timeout now names the walkthrough step that was waiting.

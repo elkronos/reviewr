@@ -6,7 +6,7 @@
 
 The first attempt uses Apple silicon. Retries alternate between the [standard Intel and Apple silicon Mac pools](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). The job has two hours to finish. A separate [recovery workflow](../.github/workflows/recover-application.yml) reads GitHub metadata on Ubuntu without checking out project code. It asks GitHub to rerun the same revision when GitHub reports that no Mac picked up the job or that the runner disconnected. It can recover a job-level timeout once. A scheduled check looks for missed events on the latest push to main. Recovery stops after five total attempts.
 
-An application failure, a missed response target or a manual cancellation stays visible. Recovery checks that the branch or pull request is still current and that a new attempt has not already started. Only a complete application pass counts. CI archives record the architecture they were tested on. Release installers still require native Apple silicon.
+An application failure or a manual cancellation stays visible. Recovery checks that the branch or pull request is still current and that a new attempt has not already started. Only a complete application pass counts. CI archives record the architecture they were tested on. Release installers still require native Apple silicon.
 
 ## What a pass means
 
@@ -14,7 +14,7 @@ The job checks the event revision. Pull requests and merge queues must supply a 
 
 The job builds one archive. Both installations must finish the [offline suite](../dev/check.sh). The two package checks can run together. Each browser walkthrough runs separately so the two timing tests never compete for the same Mac. A failure in the first configuration still lets the second finish. Both must pass.
 
-In CI, headless Chrome renders independently of the virtual display. The [timing check](../dev/check-acceptance.mjs) waits at least one 60 Hz interval and a real browser frame. The clock runs throughout. Each of the 22 page opens must show feedback within 100 ms. Release checks use the browser's usual frame timing.
+Hosted Macs are shared and vary in speed, so CI does not fail on response times. The job summary lists the slowest feedback, the warm page time and whether the [speed targets](PLAN.md) were met. Browser steps also get five times the usual time to finish, but each result must still appear. The [release check](RELEASE.md#build-and-verify-the-bundle) on your own Mac enforces every speed target.
 
 - Install into a fresh folder, reject changed files, recover an interrupted migration, restore backups and reopen work.
 - Require a clean R package check, zero failures, warnings and skips, and every [registered case](../dev/required-cases.txt) with its required assertions.

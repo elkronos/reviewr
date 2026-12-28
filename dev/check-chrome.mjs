@@ -12,10 +12,6 @@ import {chromeLaunch,chromePipe} from "./chrome-pipe.mjs";
     assert(launch.args.includes("--user-data-dir=empty profile"));
     assert.equal(launch.args.includes("--host-resolver-rules=MAP * ~NOTFOUND"),offline);
     assert.equal(launch.args.includes("--use-mock-keychain"),system==="darwin");
-    assert(!launch.args.includes("--disable-frame-rate-limit"));
-    const bench=chromeLaunch("empty profile",{benchmark:true},system,env);
-    assert(bench.args.includes("--disable-frame-rate-limit"));
-    assert.deepEqual(bench.env,launch.env);
     assert.deepEqual(launch.env,{PATH:"bin",LANG:"C",TMPDIR:"tmp",...(system==="linux"?{HOME:env.HOME}:{})});
   }
   console.log("PASS  disposable browser profiles, macOS mock keychain and isolated launch environment");
@@ -48,7 +44,8 @@ function fixture(startupMs=5000) {
   assert.equal(reply("Target.attachToTarget",{sessionId:"first"}).params.targetId,"tab");
   page.session=await start;
   assert.equal(page.session,"first");
-  await assert.rejects(pipe.call("Page.reload"),/Page.reload did not respond/);
+  await assert.rejects(async function walkthrough() {await pipe.call("Page.reload");},
+    error=>/Page.reload did not respond/.test(error.message) && error.stack.includes("walkthrough"));
   assert.equal(requests.length,1,"A slow command must never be replayed");
   assert.equal(reply("Page.reload",{}).sessionId,"first");
   page.session="second";

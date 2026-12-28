@@ -42,7 +42,7 @@ const verify=args[0]==="--verify" || args[0]==="--verify-ci";
 if(ci || verify) args.shift();
 assert(args.length===(verify?1:3) && !args[0].startsWith("--"),
   "Use node dev/release.mjs [--ci] OUT STABLE_LIBRARY DEVELOPMENT_LIBRARY or --verify[-ci] OUT");
-if(ci) Object.assign(env,{R_LIBS_USER:"NULL",R_LIBS_SITE:"NULL",REVIEWR_CI_DISPLAY:"60"});
+if(ci) Object.assign(env,{R_LIBS_USER:"NULL",R_LIBS_SITE:"NULL",REVIEWR_CI:"1"});
 const out=resolve(args[0]);
 const receipt=join(out,ci?"ci.json":"release.json");
 const artifact=join(out,filename);
@@ -79,7 +79,7 @@ function inspect(expectedZip) {
   const receipt={format:1,status:"passed",scope:ci?"ci":"offline",commit,baseline,version,
     sourceSha256:digest(initial),archive:filename,zipSha256:zip,packageSha256:tar,checks:{}};
   for(const [index,role] of roles.entries()) {
-    receipt.checks[role]=review(join(out,role),{commit,zip,tar,engine:engines[index],source:initial,expected});
+    receipt.checks[role]=review(join(out,role),{commit,zip,tar,engine:engines[index],source:initial,expected,timed:!ci});
   }
   const {stable,candidate}=receipt.checks;
   assert.equal(stable.records["cases.csv"],candidate.records["cases.csv"],"Unequal individual test results");

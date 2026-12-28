@@ -10,7 +10,7 @@ import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
 import {checkComparison} from "./check-comparison.mjs";
 import {checkPaperSearch} from "./check-paper-search.mjs";
-import {chromePipe,startChrome} from "./chrome-pipe.mjs";
+import {chromePipe,startChrome,patience} from "./chrome-pipe.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
@@ -25,7 +25,7 @@ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>
   ["PATH","TMPDIR","HOME","LANG","R_LIBS","USER","LOGNAME"].includes(k)));
 const server=spawn("Rscript",["--vanilla","dev/browser-server.R"],
   {env:{...env,QA_DIR:root,QA_PORT:String(port)},stdio:["ignore","ignore","inherit"]});
-const chrome=startChrome(join(tmp,"browser"),{benchmark:process.env.REVIEWR_CI_DISPLAY==="60"});
+const chrome=startChrome(join(tmp,"browser"));
 let sessionId;
 const {call,connect,errors,windows}=chromePipe(chrome,()=>sessionId);
 async function js(expression) {
@@ -34,7 +34,7 @@ async function js(expression) {
   return got.result?.value;
 }
 async function until(expr){
-  for(let i=0;i<140;i++){if(await js(expr))return;await wait(100);}
+  for(let i=0;i<140*patience;i++){if(await js(expr))return;await wait(100);}
   throw new Error("Timed out waiting for "+expr);
 }
 async function reload(){
