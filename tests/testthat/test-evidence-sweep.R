@@ -144,3 +144,14 @@ test_that("RV221 a sentence joined across two PDF columns is never offered as a 
   # A sentence that is printed whole is offered instead of a joined one.
   expect_true("Weekend visits grew." %in% quotes)
 })
+
+test_that("RV228 a sentence from a right-to-left PDF can still be quoted", {
+  # A fictional one-column page in Hebrew.
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"\u05d1\u05d9\u05e7\u05d5\u05e8\u05d9\u05dd 450",
+    data.frame(name="right-to-left.pdf",datapath=test_path("right-to-left.pdf"))))
+  open_project(d)
+  flow_finish(d)
+  expect_identical(catalogue(d)$papers[[1]]$decision,"include")
+  expect_match(catalogue(d)$claims[[1]]$quote,"450",fixed=TRUE)
+})

@@ -90,8 +90,22 @@ terms <- function(text) {
 printed <- function(paper) {
   if (!endsWith(paper$file,".pdf")) return(function(page,quote) TRUE)
   plain <- function(x) gsub("[\\s\u00ad\u2010-]+","",enc2utf8(x),perl=TRUE)
+  # Poppler lists right-to-left words from the left and reverses their letters.
+  # Restore each line and compare letters and digits alone.
+  right <- "[\\p{Hebrew}\\p{Arabic}\\p{Syriac}\\p{Thaana}\\p{Nko}]"
+  letters <- function(x) gsub("[^\\p{L}\\p{N}]+","",enc2utf8(x),perl=TRUE)
+  restored <- function(page) {
+    words <- pdftools::pdf_data(file.path(dir,paper$file))[[page]]
+    turned <- grepl(right,words$text,perl=TRUE)
+    text <- words$text
+    text[turned] <- vapply(text[turned],function(x) intToUtf8(rev(utf8ToInt(x))),"")
+    line <- cumsum(c(TRUE,abs(diff(words$y))>3))
+    letters(paste(unlist(lapply(split(seq_along(text),line),function(i) text[rev(i)])),collapse=""))
+  }
   placed <- drawn <- NULL
   function(page,quote) {
+    if (grepl(right,quote,perl=TRUE))
+      return(isTRUE(tryCatch(grepl(letters(quote),restored(page),fixed=TRUE),error=function(e) FALSE)))
     if (is.null(drawn)) {
       path <- file.path(dir,paper$file)
       drawn <<- plain(pdftools::pdf_text(path,raw=TRUE))
