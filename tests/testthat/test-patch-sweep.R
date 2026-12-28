@@ -126,3 +126,28 @@ test_that("RV69 checks stop at the supported language and never authorize unexpe
   info <- sweep_repo(after=c("f <- function(x) x + 2","g <- function(x) x * 3"))
   expect_identical(sweep_check(sweep_register(info))$status,"incomplete")
 })
+
+# Run the restricted evaluator directly. The operating system sandbox is a
+# separate layer and has its own cases.
+sweep_evaluate <- function(sources,cases) {
+  box <- normalizePath(private_dir(tempfile()))
+  file.copy(assets("worker","check-functions.R"),file.path(box,"check.R"))
+  saveRDS(list(sources=sources,cases=cases,guard=file.path(box,"missing")),file.path(box,"inputs.rds"))
+  out <- processx::run(file.path(R.home("bin"),"Rscript"),c("--vanilla","check.R"),wd=box,
+    env=c("current",HOME=box),error_on_status=FALSE)
+  list(status=out$status,values=sub("^[^\t]*\t","",strsplit(out$stdout,"\n",fixed=TRUE)[[1L]]))
+}
+
+test_that("RV208 whole-number case inputs behave as ordinary R numbers", {
+  run <- function(body,input,arg="v,d") sweep_evaluate(
+    list("R/a.R"=paste0("f <- function(",arg,") ",body)),
+    list(list(id="a",file="R/a.R",fn="f",input=input)))
+  expect_identical(run("if (is.na(v %/% d)) 0 else v %/% d",list(450L,0L))$values,"error")
+  expect_identical(run("if (is.na(v %% d)) 0 else 1",list(7L,0L))$values,"0")
+  expect_identical(run("v * d",list(100000L,50000L))$values,"5000000000")
+  expect_identical(run("v + d",list(.Machine$integer.max,1L))$values,"2147483648")
+  expect_identical(run("v * d",list(1000L,5000L))$values,"5000000")
+  # Missing and logical inputs keep their own meaning.
+  expect_identical(run("if (is.na(x)) 1 else 2","NA","x")$values,"1")
+  expect_identical(run("!x",TRUE,"x")$values,"false")
+})

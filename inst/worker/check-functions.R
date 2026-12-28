@@ -61,8 +61,12 @@ run <- function() {
     frame <- new.env(parent=safe)
     args <- if (is.list(r$input)) r$input else list(r$input)
     if (length(args)!=length(f$arg)) stop("Case arity does not match function")
-    for (i in seq_along(args))
-      assign(f$arg[i],if (identical(args[[i]],"NA")) NA_real_ else args[[i]],envir=frame)
+    # JSON does not say whether 450 is an integer. Use the ordinary R number,
+    # as a caller typing 450 would, so division by zero and large products agree.
+    for (i in seq_along(args)) {
+      x <- args[[i]]
+      assign(f$arg[i],if (identical(x,"NA")) NA_real_ else if (is.numeric(x)) as.numeric(x) else x,envir=frame)
+    }
     value <- tryCatch({
       y <- eval(f$expr,frame)
       if (length(y)!=1L || !(is.numeric(y) || is.logical(y)) || !is.finite(y)) "error" else
