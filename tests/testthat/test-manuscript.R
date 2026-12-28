@@ -206,6 +206,16 @@ test_that("RV213 joining text to a cited or suggested figure asks for a check", 
   write_action(d,"edit",from=4,to=4,before="",after="abo")
   write_action(d,"edit",from=7,to=7,before="",after="ut ")
   expect_error(write_action(d,"accept",proposal=p$doc$pending[[1]]$id),"overlaps")
+  # Accepting a neighbor that completes the word does not remove it either.
+  d <- writing_fixture()
+  write_action(d,"edit",from=0,to=0,before="",after="saw 523 now and Harbor grew")
+  p <- write_action(d,"propose",changes=list(list(from=4,to=7,before="523",after="450")),reason="x")
+  write_action(d,"cite",from=16,to=22,target="finding-1")
+  write_action(d,"edit",from=4,to=4,before="",after="abo")
+  q <- write_action(d,"propose",changes=list(list(from=4,to=7,before="abo",after="about ")),reason="y")
+  q <- write_action(d,"accept",proposal=q$doc$pending[[2]]$id)
+  expect_true(q$doc$pending[[1]]$conflict)
+  expect_error(write_action(d,"accept",proposal=p$doc$pending[[1]]$id),"overlaps")
 })
 
 test_that("RV214 exported Markdown shows the characters in the manuscript", {

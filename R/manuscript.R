@@ -222,7 +222,7 @@ writing_change <- function(dir,old,x) {
             !identical(expected$changes[[1]]$before,r$before) || identical(block$style,"quotation"))
           stop("This suggestion changed. Ask again.")
       }
-      doc <- writing_replace(doc,i,r$from,r$to,r$after)
+      doc <- writing_replace(doc,i,r$from,r$to,r$after,function(r) writing_typed(dir,old$revision,r$id))
       for (attach in r$attach) {
         evidence <- r$evidence[[writing_index(r$evidence,attach$id)]]
         span <- writing_span(doc$blocks[[i]]$text,list(from=r$from+attach$from,to=r$from+attach$to))
