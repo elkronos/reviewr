@@ -26,4 +26,19 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   await call("Page.navigate",{url});
   await until('window.Shiny?.shinyapp?.isConnected() && !!document.getElementById("project")');
   console.log("PASS  a page from another address cannot open a session");
+
+  // A null character ended a saved note without a warning.
+  await click("#new");await until('!document.getElementById("welcome").hidden');
+  await click("#example");await until('document.querySelector("#manual") && !document.getElementById("project").hidden');
+  await click("#controls .primary");await until('document.querySelectorAll(".citation").length===2');
+  await click("#open-claim-1");await until('document.getElementById("note")');
+  await js('(()=>{const n=document.getElementById("note");n.value="Rate was 12\\0 per 1000.";'+
+    'n.setSelectionRange(12,12);n.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  assert.equal(await js('document.getElementById("note").value'),"Rate was 12 per 1000.");
+  assert.equal(await js('document.getElementById("note").selectionStart'),11);
+  await click("#save");await until('document.querySelector(".claim .decision,#companion .hint")');
+  await reload();await until('document.getElementById("note")||document.getElementById("open-claim-1")');
+  if(!await js('!!document.getElementById("note")'))await click("#open-claim-1");
+  await until('document.getElementById("note")?.value==="Rate was 12 per 1000."');
+  console.log("PASS  pasted null characters do not shorten a saved note");
 }

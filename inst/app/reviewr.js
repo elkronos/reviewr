@@ -68,6 +68,17 @@
     e.preventDefault();
     e.returnValue = "";
   });
+  // Copied PDF and terminal text can hold a null character. The server's
+  // reader stops there and would save only the words before it.
+  window.addEventListener("input",e=>{
+    const node=e.target;
+    if (typeof node.value!=="string" || !node.value.includes("\0")) return;
+    const clean=text=>text.replaceAll("\0","");
+    const from=clean(node.value.slice(0,node.selectionStart ?? 0)).length;
+    const to=clean(node.value.slice(0,node.selectionEnd ?? 0)).length;
+    node.value=clean(node.value);
+    if (node.selectionStart!=null) node.setSelectionRange(from,to);
+  },true);
   const runMap=window.reviewrMap({el,button,current:()=>job,inspect,
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active() && !writer.unsaved(),
     open:id=>{if(leaveProject())send("open",{id});}});
