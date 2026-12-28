@@ -134,7 +134,8 @@ window.reviewrRuns = options=>{
       }
       const b=view.budget;
       content.append(list,el("p",view.reason),el("p","Citation corrections carry over. Notes, verdicts and writing stay with the original."),
-        el("p","Local only · No charges. Shared simulation · "+b.remaining+"¢ remaining, "+b.spent+"¢ spent, "+b.held+"¢ held.","muted"));
+        el("p","Local only · No charges. "+(b?"Shared simulation · "+b.remaining+"¢ remaining, "+b.spent+"¢ spent, "+b.held+"¢ held.":
+          "The shared simulation is unavailable because the original review is missing."),"muted"));
     } else content.append(el("p",view.impact),el("p",view.cost));
     content.append(group(action(revision?"Save revision":"Save settings","saveRun",()=>request("saveRun",token),"primary"),
       action("Edit again","editAgain",back)));

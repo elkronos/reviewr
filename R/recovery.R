@@ -254,7 +254,8 @@ restore_project <- function(backup, root, as_copy=FALSE, original=FALSE) {
   # A command line restore into an empty folder also needs to stand alone.
   # Keep its project ID but detach the captured ledger from the absent root.
   link <- flow_link(plan)
-  if (!as_copy && !is.null(link) && !dir.exists(job_path(root,link$family)))
+  if (!as_copy && !is.null(link) && !dir.exists(job_path(root,link$family)) &&
+      !allowance_gap(dir))
     plan$restored_from <- meta$id
   if (as_copy) {
     plan$id <- id

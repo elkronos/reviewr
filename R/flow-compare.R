@@ -18,7 +18,7 @@ flow_overview <- function(dir) {
   list(run=flow_summary(dir,p),editable=workflow_info(dir,p)$editable,
        papers=lapply(p$papers,function(x) list(index=x$index,name=x$name,coded=!is.null(x$coding))),
        others=Filter(Negate(is.null),others),templates=Filter(Negate(is.null),templates),
-       unavailable=sum(vapply(templates,is.null,logical(1))),budget=allowance_view(dir)$remaining)
+       unavailable=sum(vapply(templates,is.null,logical(1))),budget=allowance_known(allowance_view(dir))$remaining)
 }
 
 flow_results <- function(dir,p) {
