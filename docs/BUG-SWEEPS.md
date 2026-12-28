@@ -506,3 +506,5 @@ Fresh reviewers searched for defects without seeing this history. Others reprodu
 | A changed source made an unreviewed claim count as reviewed. | Count saved decisions only. [RV223](../tests/testthat/test-library.R) |
 
 The first version of all five manuscript fixes failed its independent check. An autosaved half-typed word left a lasting warning on the next citation, web addresses gained backslashes, two adjacent fixed spaces stopped matching, a possessive ended a quotation early and a middle dot still hid a power of ten. The cases above now include those inputs.
+
+Deliberate faults in the code showed that no test refused to resume a paused review after its worker changed. [RV227](../tests/testthat/test-workflow-sweep.R) now does.
