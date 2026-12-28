@@ -169,3 +169,22 @@ test_that("RV209 a function that reuses a base name is never checked against bas
   plain <- sweep_evaluate(list("R/a.R"="score <- function(x) round(x)"),list(case("a","R/a.R","score",2.5)))
   expect_identical(plain$values,"2")
 })
+
+test_that("RV210 a returned decimal keeps its last digit without extended precision", {
+  # Reproduce a platform whose as.numeric() lands one step away.
+  compare <- patch_compare
+  environment(compare) <- list2env(list(as.numeric=function(x) base::as.numeric(x)*(1+2^-52)),
+                                   parent=environment(patch_compare))
+  check <- function(text,expected,f=compare) {
+    rows <- list(list(id="a",value=list(number=text)))
+    pass <- list(base=rows,candidate=rows)
+    f(list(list(id="a",expected=expected,base="pass")),list(passes=list(pass,pass)))$status
+  }
+  for (x in c(.09,.82,.83)) expect_identical(check(sprintf("%.17g",x),x),"passed")
+  expect_identical(check(sprintf("%.17g",.09*(1+2^-52)),.09),"incomplete")
+  expect_identical(check("5000000000",5e9),"passed")
+  expect_identical(check("1.0000000000000001e-05",1e-5),"passed")
+  expect_identical(check("-0",0),"passed")
+  values <- (1:9999)/100
+  expect_true(all(vapply(values,function(x) check(sprintf("%.17g",x),x,patch_compare)=="passed",logical(1))))
+})
