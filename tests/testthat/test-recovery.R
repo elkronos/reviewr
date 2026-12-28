@@ -216,9 +216,10 @@ test_that("RV218 a write that runs out of space never replaces or claims a saved
   expect_length(list.files(d,pattern="^[.]pending|^[.]query",all.files=TRUE),0L)
   expect_length(read_thread(d),notes)
   # The worker stops at the first step that does not fit and resumes later.
+  # A block is 512 bytes in some shells and 1024 in others. The paper exceeds 40 of either.
   root <- private_dir(tempfile())
   file <- tempfile(fileext=".txt")
-  writeLines(c("Weekend visits rose from 450 to 523.",rep("The rota did not change that month.",590L)),file)
+  writeLines(c("Weekend visits rose from 450 to 523.",rep("The rota did not change that month.",1400L)),file)
   d <- job_path(root,new_plan(root,"How did weekend visits change?",data.frame(name="Long.txt",datapath=file)))
   open_project(d)
   limited_disk(d,"w<-start_worker(d);w$wait(25000)",40)
