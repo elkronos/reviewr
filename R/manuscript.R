@@ -99,7 +99,7 @@ writing_joined <- function(text,at) {
 # without entering its range, so ask for a check. A new word joins the next one
 # until its space is typed, and an autosave can fall in between. Remove that
 # request once the wording stands alone again and is unchanged.
-writing_edges <- function(r,old,before,after,link=FALSE) {
+writing_edges <- function(r,old,before,after,link=FALSE,typed=function(r) TRUE) {
   point <- r$from==r$to
   was <- c(!point && writing_joined(before,old$from),writing_joined(before,old$to))
   now <- c(!point && writing_joined(after,r$from),writing_joined(after,r$to))
@@ -108,7 +108,7 @@ writing_edges <- function(r,old,before,after,link=FALSE) {
   # A range that grew over a joined word can hold the original words again.
   if (link && !point && !is.null(words)) {
     end <- r$from+nchar(words)
-    if (end<r$to && identical(substr(after,r$from+1L,end),words) && !writing_joined(after,end) &&
+    if (end<=r$to && identical(substr(after,r$from+1L,end),words) && !writing_joined(after,end) &&
         writing_joined(before,old$from+nchar(words))) {
       r$to <- end
       was[2L] <- TRUE
@@ -118,7 +118,7 @@ writing_edges <- function(r,old,before,after,link=FALSE) {
   if (any(now & !was)) r[[flag]] <- TRUE
   else if (!point && any(was) && !any(now) && is.null(r$editorial) &&
            !isTRUE(r$author %in% c("local rules","harnessr")) &&
-           identical(writing_span(after,r)$before,words)) r[[flag]] <- FALSE
+           identical(writing_span(after,r)$before,words) && typed(r)) r[[flag]] <- FALSE
   # Keep the footnote after the whole word.
   if (link && now[2L] && !was[2L]) {
     while (writing_joined(after,r$to)) r$to <- r$to+1L
@@ -127,7 +127,20 @@ writing_edges <- function(r,old,before,after,link=FALSE) {
   r
 }
 
-writing_replace <- function(doc,i,a,b,value) {
+# Did typing alone set this suggestion's conflict? Citing, moving a citation or
+# changing the style also sets it, and later typing must not remove that.
+writing_typed <- function(dir,revision,id) {
+  for (n in seq.int(revision,max(1L,revision-50L))) {
+    row <- writing_read(dir,n)
+    found <- Filter(function(r) identical(r$id,id),row$doc$pending)
+    if (length(found)!=1L) return(FALSE)
+    if (!isTRUE(found[[1L]]$conflict)) return(TRUE)
+    if (row$action!="edit") return(FALSE)
+  }
+  FALSE
+}
+
+writing_replace <- function(doc,i,a,b,value,typed=function(r) TRUE) {
   block <- doc$blocks[[i]]
   before <- block$text
   block$text <- after <- paste0(substr(before,1L,a),value,substring(before,b+1L))
@@ -141,7 +154,7 @@ writing_replace <- function(doc,i,a,b,value) {
   doc$pending <- lapply(doc$pending,function(r) {
     if (r$block!=block$id) return(r)
     if (!is.null(r$editorial)) r$conflict <- TRUE
-    writing_edges(writing_shift(r,a,b,size),r,before,after)
+    writing_edges(writing_shift(r,a,b,size),r,before,after,typed=typed)
   })
   doc$blocks[[i]] <- block
   doc
@@ -261,7 +274,7 @@ writing_change <- function(dir,old,x) {
       span <- writing_span(block$text,x)
       value <- writing_text(x[["after"]])
       if (!identical(span$before,x[["before"]])) stop("This text has changed.")
-      doc <- writing_replace(doc,i,span$from,span$to,value)
+      doc <- writing_replace(doc,i,span$from,span$to,value,function(r) writing_typed(dir,old$revision,r$id))
       detail <- c(span,list(after=value))
     } else if (action %in% c("cite","relocate","unlink")) {
       if (action!="cite") {

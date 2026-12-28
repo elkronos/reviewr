@@ -2,7 +2,7 @@
 
 * **Check & export** and **Compare passages** read powers of ten, micro and nano units, temperatures, hours and days, millions, compound units, written unit names, folds, currencies, minus signs set as a dash and the direction of a limit. A figure that differed only in one of these was reported as found. A tracked change keeps the whole figure together. Altered quotations are caught in single, angled and low marks and in Quotation paragraphs. Suggested wording edits skip all of them.
 * A citation at the cursor stays with the words before it. Joining text to a cited word or figure asks for a recheck, and a suggestion for the old figure then needs rework.
-* `manuscript.md` shows the characters you typed. Asterisks, angle brackets, leading numbers and pasted footnotes no longer change the rendered text or replace a citation. Web addresses stay as typed.
+* `manuscript.md` shows the characters you typed. Asterisks, angle brackets, leading numbers and pasted footnotes no longer change the rendered text or replace a citation. Ordinary web addresses stay as typed.
 * **Find in papers** and **Find wording** match an ordinary space with the fixed spaces that papers set between a figure and its unit.
 * A full disk can no longer replace a saved file with an empty one or report an unsaved note as saved. The app and the worker stop and ask you to free space. If reviewr closes while a review is starting, you can start it again.
 * A sentence joined from two PDF columns is no longer offered as a quotation. If the only match may mix columns, the paper stays in the manual list. Expect this more often for two-column papers. Check the quotations from two-column papers in reviews you have already finished.

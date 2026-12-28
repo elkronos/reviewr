@@ -177,6 +177,11 @@ test_that("RV213 joining text to a cited or suggested figure asks for a check", 
   expect_equal(c(link$from,link$to),c(4,7))
   expect_false(link$recheck)
   expect_false(whole$pending[[1]]$conflict)
+  # A mistyped character can be taken back.
+  back <- writing_replace(writing_replace(doc,1L,7L,7L,"0"),1L,7L,8L,"")
+  link <- back$blocks[[1]]$links[[1]]
+  expect_equal(c(link$from,link$to),c(4,7))
+  expect_false(link$recheck)
   # A changed figure keeps its request.
   half <- writing_replace(doc,1L,4L,4L,"abo")
   other <- writing_replace(writing_replace(half,1L,8L,9L,"9"),1L,7L,7L,"ut ")
@@ -194,6 +199,13 @@ test_that("RV213 joining text to a cited or suggested figure asks for a check", 
   write_action(d,"edit",from=7,to=7,before="",after="0")
   expect_error(write_action(d,"accept",proposal=p$doc$pending[[1]]$id),"overlaps")
   expect_identical(writing_read(d)$doc$blocks[[1]]$text,"saw 5230 now")
+  # Typing removes only the conflict that typing made.
+  write_action(d,"edit",from=7,to=8,before="0",after="")
+  expect_false(isTRUE(writing_read(d)$doc$pending[[1]]$conflict))
+  write_action(d,"cite",target="finding-1",from=0,to=3)
+  write_action(d,"edit",from=4,to=4,before="",after="abo")
+  write_action(d,"edit",from=7,to=7,before="",after="ut ")
+  expect_error(write_action(d,"accept",proposal=p$doc$pending[[1]]$id),"overlaps")
 })
 
 test_that("RV214 exported Markdown shows the characters in the manuscript", {
