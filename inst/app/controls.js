@@ -42,6 +42,9 @@ window.reviewrControls = options => {
     }
     fields.year.inputMode="numeric";
     const reason=field(form,"ref-reason","Reason for correction",draft?.reason||"",1000);
+    // Compare with the saved reference, also after returning from a preview.
+    for(const key in names) {fields[key].defaultValue=data.fields[key];fields[key].value=(draft?.fields||data.fields)[key];}
+    for(const input of [...Object.values(fields),reason]) input.dataset.keep="";
     reason.rows=2;
     const next=action("Preview changes","preview",null,"primary");
     next.type="submit";
@@ -82,6 +85,8 @@ window.reviewrControls = options => {
     for(const link of p.affected) content.append(el("p","Page "+link.page+" · “"+link.quote+"”","impact"));
     content.append(el("p","This updates the reference and future exports. Screening used the source text, so the evidence and your judgments stay unchanged.","hint"),
       action("Save correction","correct",()=>request("correct",data.token),"primary"));
+    // The typed values stay in this preview until they are saved.
+    document.getElementById("correct").dataset.unsaved="";
   }
   function exportOptions() {
     show("exportOptions","Export evidence");

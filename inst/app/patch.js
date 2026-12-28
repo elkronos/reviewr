@@ -73,6 +73,7 @@ window.reviewrPatch=options=>{
     }
     const input=Object.assign(el("textarea"),{id:"repairDiff",rows:7,spellcheck:false,placeholder:"diff --git a/… b/…"});
     input.setAttribute("aria-label","Replacement Git patch");
+    input.dataset.keep="";
     const run=action("Check revised patch","checkRepair",()=>check("replace",input.value),"primary");
     run.disabled=true;
     input.oninput=()=>{run.disabled=!input.value.trim();};
@@ -209,6 +210,7 @@ window.reviewrPatch=options=>{
       actions.append(verify,action("Request repair","repairPatch",()=>{
         show("requestRepair","Request a repair",()=>patch(data));
         const reason=Object.assign(el("textarea"),{id:"repairReason",maxLength:240,rows:3,placeholder:"What should change?"});
+        reason.dataset.keep="";
         reason.setAttribute("aria-label","Repair request");
         content.append(el("p","Save your reason to close this review. Then check a repair separately. The request stays on this computer."),reason,
           action("Save repair request","saveRepair",()=>change("repair",{reason:reason.value}),"primary"));

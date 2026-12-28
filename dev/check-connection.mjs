@@ -69,6 +69,24 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   assert.match(counts[0],/^Not checked · 0 of 1/);assert.match(counts[1],/^0 of 1/);
   console.log("PASS  a claim that needs a check is not counted as reviewed");
 
+  const set=(id,value)=>js('((n)=>{n.focus();n.value='+JSON.stringify(value)+';n.dispatchEvent(new Event("input",{bubbles:true}));})(document.getElementById('+JSON.stringify(id)+'))');
+  // Escape, Back and Close dropped typed corrections without asking.
+  const key=async()=>{for(const type of ["keyDown","keyUp"])
+    await call("Input.dispatchKeyEvent",{type,key:"Escape",code:"Escape",windowsVirtualKeyCode:27});};
+  const typed=()=>js('[document.getElementById("utility").open,document.getElementById("lib-title")?.value,!!document.getElementById("toolsDiscard")]');
+  await click("#tools");await click("#library");await click("#libSource1");await key();
+  await until('document.getElementById("librarySearch")');
+  await click("#libSource1");await set("lib-title","A corrected title");
+  for(const leave of [key,key,()=>click("#toolsBack"),()=>click("#toolsDone")]) {
+    await leave();assert.deepEqual(await typed(),[true,"A corrected title",true]);
+  }
+  await set("libReason","Checked the title page");await click("#libPreview");await until('document.getElementById("libSave")');await click("#toolsDone");
+  assert.equal(await js('document.getElementById("utility").open && !!document.getElementById("libSave")'),true);
+  await click("#toolsBack");assert.equal((await typed())[1],"A corrected title");
+  await click("#toolsDone");await click("#toolsDiscard");
+  assert.equal(await js('document.getElementById("utility").open'),false);
+  console.log("PASS  leaving a correction form asks before typed words are lost");
+
   // Each progress reply moved the panel to the top and closed its details.
   await click("#tools");await click("#patches");await click("#examplePatch");await click("#checkPatch");
   await until('document.getElementById("stopChecks")');
