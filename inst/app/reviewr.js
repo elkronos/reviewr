@@ -559,7 +559,14 @@
     for (const c of [...job.claims,...job.findings]) c.noted=!!saved.get(c.id)?.notes?.trim();
     updateLabels(data);
     const row=saved.get(target?.id);
-    if (!row || !form || row.revision<=form.revision || !form.conflict.hidden) return;
+    if (!row || !form || row.revision<=(form.saved?.revision ?? form.revision)) return;
+    // An open comparison must offer this newer review.
+    if (!busy && !form.conflict.hidden) {
+      const active=document.activeElement;
+      compare(row);
+      if (active.isConnected && active!==document.body) active.focus({preventScroll:true});
+      return;
+    }
     // Discarding the edit then shows this newer review.
     if (busy || incoming || drafts.has(target.id)) {form.saved=row;return;}
     applyReview(row);

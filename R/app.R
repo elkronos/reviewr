@@ -125,6 +125,8 @@ reviewr_server <- function(root, workers) {
       seen <<- start
       state <<- view$state
       current(id)
+      # Opening the same running review again must keep following it.
+      if (state == "running") tick(shiny::isolate(tick()) + 1L)
       dispatch("opened", view)
       dispatch("thread", list(project = id, entries = entries))
     }
