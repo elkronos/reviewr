@@ -9,7 +9,7 @@ window.reviewrWorkflow = (() => {
     const included=job.papers.filter(p=>p.decision==="include").length;
     const pages=job.papers.reduce((sum,p)=>sum+p.count,0);
     const targets=window.reviewrQueue.items(job,place);
-    const count=targets.filter(c=>c.available && c.verdict!=="unreviewed").length;
+    const count=targets.filter(c=>c.available && c.judged).length;
     const metrics=[n+(n===1?" file":" files"),
       Number.isFinite(pages)?pages+(pages===1?" page":" pages"):"Page count pending",
       included+" of "+n+" matched",included+(included===1?" passage":" passages"),

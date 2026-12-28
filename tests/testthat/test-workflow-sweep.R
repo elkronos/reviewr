@@ -105,3 +105,24 @@ test_that("RV80 equal-length changed bytes and a stale allowance cannot survive 
   expect_length(recent_plans(dirname(d)),1)
   expect_equal(proposal9(d,indices=c(1,3))$link$first,2)
 })
+
+test_that("RV227 a paused review never resumes with a different worker", {
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"Weekend visits?",example_files()))
+  open_project(d)
+  for (i in 1:2) start_worker(d,TRUE)$wait(25000)
+  job <- job_status(d)
+  expect_equal(job$state,"paused")
+  last <- verify_steps(d,check_plan(d))
+  expect_gte(last,2L)
+  saved <- job
+  saved$pipeline$keys[[1]] <- strrep("0",64L)
+  write_json(file.path(d,"status.json"),saved)
+  before <- file_hash(file.path(d,"status.json"))
+  expect_error(start_worker(d,TRUE),"dependencies changed")
+  # The refusal changes nothing, and the matching worker still continues.
+  expect_identical(file_hash(file.path(d,"status.json")),before)
+  write_json(file.path(d,"status.json"),job)
+  start_worker(d,TRUE)$wait(25000)
+  expect_identical(verify_steps(d,check_plan(d)),last+1L)
+})

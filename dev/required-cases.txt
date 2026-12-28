@@ -16,6 +16,9 @@ RV15 test-recovery.R 5
 RV16 test-recovery.R 6
 RV17 test-recovery.R 13
 RV18 test-recovery.R 9
+RV218 test-recovery.R 10
+RV222 test-recovery.R 5
+RV219 test-recovery.R 10
 RV19 test-controls.R 20
 RV20 test-controls.R 18
 RV21 test-controls.R 16
@@ -46,10 +49,14 @@ RV45 test-sweep-coded.R 6
 RV46 test-manuscript.R 16
 RV47 test-manuscript.R 16
 RV48 test-manuscript.R 19
+RV212 test-manuscript.R 6
+RV213 test-manuscript.R 35
+RV214 test-manuscript.R 26
 RV49 test-writing-sweep.R 7
 RV50 test-writing-sweep.R 6
 RV51 test-writing-sweep.R 6
 RV52 test-writing-sweep.R 10
+RV211 test-writing-sweep.R 87
 RV53 test-context.R 22
 RV54 test-context.R 14
 RV55 test-context.R 20
@@ -67,6 +74,10 @@ RV66 test-patch-sweep.R 4
 RV67 test-patch-sweep.R 10
 RV68 test-patch-sweep.R 4
 RV69 test-patch-sweep.R 4
+RV208 test-patch-sweep.R 7
+RV209 test-patch-sweep.R 5
+RV210 test-patch-sweep.R 8
+RV224 test-patch-sweep.R 17
 RV70 test-workflow.R 19
 RV71 test-workflow.R 9
 RV72 test-workflow.R 8
@@ -78,6 +89,7 @@ RV77 test-workflow-sweep.R 6
 RV78 test-workflow-sweep.R 4
 RV79 test-workflow-sweep.R 5
 RV80 test-workflow-sweep.R 5
+RV227 test-workflow-sweep.R 5
 RV81 test-map.R 15
 RV82 test-map.R 13
 RV83 test-map.R 16
@@ -95,6 +107,7 @@ RV94 test-library.R 12
 RV95 test-library.R 16
 RV96 test-library.R 14
 RV97 test-library.R 12
+RV223 test-library.R 4
 RV98 test-library.R 9
 RV99 test-library.R 10
 RV100 test-library-sweep.R 6
@@ -127,6 +140,8 @@ RV126 test-writing-assist.R 17
 RV127 test-writing-assist.R 22
 RV128 test-writing-assist.R 7
 RV129 test-writing-assist.R 6
+RV216 test-writing-assist.R 31
+RV226 test-writing-assist.R 20
 RV130 test-assist-sweep.R 12
 RV131 test-assist-sweep.R 6
 RV132 test-assist-sweep.R 9
@@ -157,6 +172,9 @@ RV156 test-evidence-sweep.R 9
 RV157 test-evidence-sweep.R 7
 RV158 test-evidence-sweep.R 6
 RV159 test-evidence-sweep.R 6
+RV221 test-evidence-sweep.R 7
+RV228 test-evidence-sweep.R 2
+RV229 test-evidence-sweep.R 2
 RV160 test-editorial.R 19
 RV161 test-editorial.R 17
 RV162 test-editorial.R 14
@@ -190,6 +208,7 @@ RV189 test-workspace-recovery.R 15
 RV190 test-workspace-recovery.R 7
 RV191 test-workspace-recovery.R 5
 RV192 test-workspace-recovery.R 4
+RV220 test-workspace-recovery.R 3
 RV193 test-passage-comparison.R 16
 RV194 test-passage-comparison.R 14
 RV195 test-passage-comparison.R 11
@@ -204,4 +223,7 @@ RV203 test-paper-search.R 14
 RV204 test-paper-search.R 9
 RV205 test-paper-search.R 6
 RV206 test-paper-search.R 10
+RV215 test-paper-search.R 46
 RV207 test-release.R 10
+RV217 test-release.R 23
+RV225 test-release.R 7

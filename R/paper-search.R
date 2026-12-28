@@ -22,9 +22,10 @@ paper_search_check <- function(dir,state,token) {
 # PCRE literal matching keeps the original character offsets when letter
 # case differs. Look ahead for overlapping matches, including at chunk edges.
 paper_search_hits <- function(pages,query,page,offset,limit) {
+  words <- spaced_words(query)
   width <- nchar(query)
-  escaped <- gsub("\\E","\\E\\\\E\\Q",query,fixed=TRUE)
-  pattern <- paste0("(*UCP)(?i)(?=\\Q",escaped,"\\E)")
+  longest <- sum(nchar(words))+15L*(length(words)-1L)
+  pattern <- paste0("(*UCP)(?i)",spaced_pattern(words))
   hits <- list()
   for (p in seq.int(page,length(pages))) {
     text <- pages[[p]]
@@ -32,11 +33,11 @@ paper_search_hits <- function(pages,query,page,offset,limit) {
     if (p!=page) offset <- 0L
     while (offset+width<=size) {
       end <- min(offset+65536L,size)
-      chunk <- substr(text,offset+1L,min(end+width-1L,size))
+      chunk <- substr(text,offset+1L,min(end+longest-1L,size))
       positions <- gregexpr(pattern,chunk,perl=TRUE)[[1L]]
-      for (pos in positions[positions>0L & positions<=end-offset]) {
-        first <- offset+pos-1L
-        last <- first+width
+      for (k in which(positions>0L & positions<=end-offset)) {
+        first <- offset+positions[k]-1L
+        last <- first+attr(positions,"capture.length")[[k,1L]]
         before <- substr(text,max(1L,first-55L),first)
         after <- substr(text,last+1L,last+76L)
         if (first>56L) before <- paste0("\u2026",sub("^[^ ]* ","",before))

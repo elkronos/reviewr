@@ -263,7 +263,9 @@ window.reviewrTools = options => {
   }
   function archive(data) {
     show("archive","Review history",()=>request("archives"));
-    if (data.imported) notice("Database copy verified. All revisions were preserved.");
+    if (data.imported && data.logged) notice("All revisions in this file were preserved. If the earlier reader was open or closed unexpectedly, "+
+      "its newest decisions can be in a separate file. Check that the latest one is listed. If it is missing, open and close the reader, then import again.",true);
+    else if (data.imported) notice("Database copy verified. All revisions were preserved.");
     const search=el("input");search.type="search";search.id="archiveFilter";
     search.placeholder="Search claims, findings or notes";
     search.setAttribute("aria-label",search.placeholder);
@@ -296,14 +298,38 @@ window.reviewrTools = options => {
     search.oninput=filter;
     filter();
   }
-  for(const id of ["codingFile","legacyFile"]) $(id).addEventListener("change",()=>{
-    if ($(id).files.length) loading(true,"Checking the local file…");
-  });
+  let uploading=false;
+  for(const id of ["codingFile","legacyFile","originalFile"]) {
+    $(id).addEventListener("change",()=>{
+      if (!$(id).files.length) return;
+      uploading=true;
+      loading(true,"Checking the local file…");
+    });
+    // A refused upload never reaches our server code, so no reply will
+    // release the dialog. Shiny reports it only on its own hidden control.
+    new MutationObserver(()=>{
+      const bar=$(id+"_progress").querySelector(".progress-bar-danger");
+      if (!bar || !uploading) return;
+      uploading=false;
+      const text="This file could not be added. "+(bar.textContent.trim() || "The upload stopped")+". Files can be up to 61 MB.";
+      $(id).value="";
+      loading(false,"");
+      if(discardReply || !dialog.open) {discardReply=false;options.problem(text);}
+      else notice(text,true);
+    }).observe($(id+"_progress"),{subtree:true,attributes:true,childList:true});
+  }
   Shiny.addCustomMessageHandler("utility",message=>{
     loading(false,"");
-    if(discardReply) {discardReply=false;return;}
-    if (!dialog.open) return;
-    if (message.view==="problem") notice(message.data.message,true);
+    uploading=false;
+    const problem=message.view==="problem" && message.data.message;
+    // Closing the dialog does not undo a request. Say so if it failed.
+    if(discardReply || !dialog.open) {
+      discardReply=false;
+      if(problem && dialog.open) notice(problem,true);
+      else if(problem) options.problem(problem);
+      return;
+    }
+    if (problem) notice(problem,true);
     else ({backups,restored,attempts,coding,archives,archive,manualPage,...patchesUI,...controls.views,...library.views,...runs})[message.view](message.data);
   });
   return {code(op) {

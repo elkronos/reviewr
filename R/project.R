@@ -9,10 +9,25 @@ as_json <- function(x) {
 
 read_json <- function(path) jsonlite::read_json(path, simplifyVector = FALSE)
 
+# A full disk can show up only as a warning when a file closes. Compare the
+# size on disk so that a short file never replaces a good one.
+write_bytes <- function(path, bytes) {
+  done <- tryCatch({
+    writeBin(bytes,path)
+    TRUE
+  },error=function(e) FALSE,warning=function(w) FALSE)
+  if (!done || !isTRUE(file.size(path)==length(bytes)))
+    stop("The save did not finish. Check the free disk space, then try again.")
+}
+
+text_bytes <- function(text) {
+  if (length(text)) charToRaw(paste0(paste(enc2utf8(text),collapse="\n"),"\n")) else raw()
+}
+
 replace_text <- function(path, text) {
   tmp <- tempfile(".pending-", dirname(path))
   on.exit(unlink(tmp,expand=FALSE))
-  writeLines(enc2utf8(text), tmp, useBytes = TRUE)
+  write_bytes(tmp, text_bytes(text))
   if (!file.rename(tmp, path)) stop("Could not finish the local save.")
 }
 
@@ -130,16 +145,29 @@ local_env <- function() {
     R_ENVIRON_USER = "/dev/null", R_PROFILE_USER = "/dev/null")
 }
 
+# The attempt is written to status.json before its worker starts. If the app
+# closed in between, the folder holds at most the launch record. A worker log
+# or a finished step means that work was done and its record has been lost.
+never_started <- function(dir, receipts=FALSE) {
+  if (!receipts && length(list.files(dir,pattern="^(stage|receipt|pages|excerpt)-[0-9]+[.](json|txt)$"))) return(FALSE)
+  all(vapply(list.files(dir,pattern="^[0-9a-f]{20}$",full.names=TRUE),function(path) {
+    files <- list.files(path)
+    if (!length(files)) return(TRUE)
+    identical(files,"attempt.json") && identical(tryCatch(
+      read_json(file.path(path,files))[["state"]],error=function(e) "dispatching"),"dispatching")
+  },logical(1)))
+}
+
 job_status <- function(dir) {
   path <- file.path(dir, "status.json")
   if (!file.exists(path)) {
-    if (length(list.files(dir,pattern="^([a-f0-9]{20}|stage-[2-5][.]json)$")))
+    if (!never_started(dir))
       stop("The current attempt record is missing. Restore a verified backup.")
     return(list(state = "planned", step = 1L))
   }
   x <- read_json(path)
   if (identical(x,list(state="planned",step=1L)) && !is.null(check_plan(dir)[["lineage"]]) &&
-      !length(list.files(dir,pattern="^[0-9a-f]{20}$"))) return(x)
+      never_started(dir,receipts=TRUE)) return(x)
   if (!valid_id(x$attempt)) stop("Invalid attempt record.")
   if (x$state == "running") {
     live <- tryCatch({

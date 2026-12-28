@@ -82,3 +82,54 @@ test_that("RV52 an existing review can acquire writing and recover both concurre
   expect_identical(writing_read(copy)$doc,recovered$doc)
   expect_identical(get_review(copy,"finding-1")$status,"verified")
 })
+
+test_that("RV211 powers, dashes, small units and limits stay part of a figure", {
+  n <- writing_numbers
+  expect_identical(n("2.1 \u00d7 10\u2075 against 2.1 \u00d7 10\u207b\u2078"),c("2.1x10^5","2.1x10^-8"))
+  expect_identical(n("10\u2075"),"10^5")
+  expect_identical(n("It fell \u20135.2%."),"-5.2%")
+  expect_identical(n("12\u201315 mg"),c("12","15mg"))
+  expect_identical(n("12 \u2013 15 mg"),c("12","15mg"))
+  expect_identical(n("5 mg\u20137 mg and 5%\u20137%"),c("5mg","7mg","5%","7%"))
+  expect_identical(n("5 \u00b5g"),n("5 \u03bcg"))
+  expect_identical(n("5 mL per hour"),"5mL/h")
+  expect_identical(n("5 mg kg\u207b\u00b9 h\u207b\u00b9"),"5mg/kg/h")
+  expect_identical(n("In 2019 450 visits, and 1 523 more"),c("2019","450","1523"))
+  expect_identical(n("Five hosts, 5 hosts and 5 dogs"),"5")
+  differs <- function(a,b) length(passage_checks(a,b))>0L
+  pairs <- list(c("5 \u00b5g","5 ng"),c("5 mmol/L","5 \u00b5mol/L"),c("38 \u00b0C","38 \u00b0F"),
+    c("5 h","5 d"),c("5 million","5 billion"),c("5 million","5"),c("5 mL/h","5 mL"),
+    c("5 kPa","5 MPa"),c("5 mg/kg/h","5 mg/kg"),c("\u20135.2%","5.2%"),c("10\u2075","10\u2078"))
+  for (p in pairs) {
+    expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+    expect_false(differs(p[1],p[1]),info=p[1])
+  }
+  # A middle dot multiplies, one character can hold a temperature unit and a
+  # negative power divides.
+  pairs <- list(c("2.1\u00b710\u2075","2.1\u00b710\u2078"),c("2 \u22c5 10\u2075","2 \u22c5 10\u2078"),
+    c("38\u2103","38\u2109"),c("38 \u00baC","38 \u00baF"),c("5 kg m\u207b\u00b2","5 kg m\u207b\u00b3"),
+    c("a 5-mg dose","a 5-\u00b5g dose"),c("5 U","5 kU"),c("5 pM","5 fM"),c("5 GB","5 MB"))
+  for (p in pairs) {
+    expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+    expect_false(differs(p[1],p[1]),info=p[1])
+  }
+  same <- list(c("38\u2103","38 \u00b0C"),c("5 kg m\u207b\u00b2","5 kg/m\u00b2"),c("5 mg per day","5 mg/d"),
+    c("5 \u20137 mg","5\u20137 mg"),c("a 30-day stay","30 days"),c("2.1\u00b710\u2075","2.1 \u00d7 10\u2075"))
+  for (p in same) expect_false(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+  # Written names count as units, and so does a currency.
+  pairs <- list(c("5 grams","5 kilograms"),c("5 litres","5 millilitres"),c("38 degrees C","38 degrees F"),
+    c("5 miles","5 meters"),c("a 5-fold rise","5"),c("minus 5","5"),c("\u00a35","$5"),c("5 EUR","$5"))
+  for (p in pairs) {
+    expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+    expect_false(differs(p[1],p[1]),info=p[1])
+  }
+  same <- list(c("5 kilograms","5 kg"),c("5 mcg","5 \u00b5g"),c("2-yr","2 yrs"),c("5 liters","5 L"),c("5 mm Hg","5 mmHg"),c("38 degrees Celsius","38 \u00b0C"),
+    c("minus 5","\u22125"),c("$450","450 dollars"),c("USD 5","$5"))
+  for (p in same) expect_false(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+  sign <- function(a,b) "Sign" %in% vapply(passage_checks(a,b),function(x) x$type,"")
+  expect_true(sign("p < 0.05","p > 0.05"))
+  expect_true(sign("n \u2265 30","n \u2264 30"))
+  expect_true(sign("n \u2a7e 30","n \u2a7d 30"))
+  expect_false(sign("p < 0.05","p<0.05"))
+  expect_false(sign("p < 0.05","p was below 0.05"))
+})

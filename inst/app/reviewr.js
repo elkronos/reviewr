@@ -24,6 +24,11 @@
     $("warning").hidden = true;
     Shiny.setInputValue("command", {op, project:job?.id, ...data}, {priority:"event"});
   }
+  function warn(text) {
+    $("warning").replaceChildren(el("span",text),
+      button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
+    $("warning").hidden = false;
+  }
   const reading=window.reviewrReading, workflow=window.reviewrWorkflow;
   let place, incoming=null, restoring=false;
   const drafts=new Map();
@@ -68,11 +73,34 @@
     e.preventDefault();
     e.returnValue = "";
   });
+  // Copied PDF and terminal text can hold a null character. The server's
+  // reader stops there and would save only the words before it.
+  window.addEventListener("input",e=>{
+    const node=e.target;
+    if (typeof node.value!=="string" || !node.value.includes("\0")) return;
+    const clean=text=>text.replaceAll("\0","");
+    const from=clean(node.value.slice(0,node.selectionStart ?? 0)).length;
+    const to=clean(node.value.slice(0,node.selectionEnd ?? 0)).length;
+    node.value=clean(node.value);
+    if (node.selectionStart!=null) node.setSelectionRange(from,to);
+  },true);
+  // Nothing can be saved once the server stops. An open dialog covers the
+  // page, so say it there too.
+  window.jQuery(document).on("shiny:disconnected",()=>{
+    if (document.querySelector(".stopped")) return;
+    for (const place of [document.body,...document.querySelectorAll("dialog")]) {
+      const note=el("div",null,"stopped");
+      note.setAttribute("role","alert");
+      note.append(el("strong","reviewr has stopped. New changes are not being saved."),
+        el("span","Copy any text you still need, open reviewr again and reload this page."));
+      place.prepend(note);
+    }
+  });
   const runMap=window.reviewrMap({el,button,current:()=>job,inspect,
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active() && !writer.unsaved(),
     open:id=>{if(leaveProject())send("open",{id});}});
   const projectTools=window.reviewrTools({runMap,
-    current:()=>job,
+    current:()=>job,problem:warn,
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active(),
     open:id=>{if (leaveProject()) send("open",{id});},
     trial:()=>{if (leaveProject()) send("trial");}
@@ -318,9 +346,7 @@
         return;
       }
     }
-    $("warning").replaceChildren(el("span",data.message),
-      button("Dismiss",() => {$("warning").hidden = true;},"quiet"));
-    $("warning").hidden = false;
+    warn(data.message);
     if (data.op==="plan") intake.retry();
     if (!failedSwitch && job && !target && data.op!=="source") render();
   });
@@ -535,6 +561,7 @@
         c.invalidLink=data.links.some(l=>l.target===c.id && !l.current);
         c.links=data.links.filter(l=>l.target===c.id).map(l=>l.id);
         c.verdict=c.recheck?"needs_investigation":latest.saved;
+        c.judged=latest.saved!=="unreviewed";
         badgeFor(c);
         if (target?.id===c.id) {
           updateEvidenceButton(c);
@@ -872,6 +899,7 @@
     drafts.delete(target.id);
     target.recheck=target.invalidLink || (row.revision>0 && differentLinks(row.context?.links,target.links));
     target.verdict=target.recheck?"needs_investigation":row.status;
+    target.judged=row.status!=="unreviewed";
     form.status.value=target.verdict;
     updateEvidenceButton(target);
     target.noted=!!row.notes?.trim();
@@ -948,6 +976,7 @@
     target.recheck=data.recheck;
     target.invalidLink=data.invalidLink;
     target.verdict=target.recheck?"needs_investigation":data.review.status;
+    target.judged=data.review.status!=="unreviewed";
     target.noted=!!data.review.notes?.trim();
     const panel=$("companion");
     panel.hidden=false;

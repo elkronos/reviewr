@@ -34,6 +34,12 @@ reader_records <- function(path) {
        latest=strsplit(current,"\n",fixed=TRUE)[[1]])
 }
 
+# With a write-ahead log, SQLite keeps the newest rows in a second file until
+# the reader closes. A browser upload carries only the first file.
+reader_logged <- function(path) {
+  identical(readBin(path,"raw",20L)[19:20],as.raw(c(2L,2L)))
+}
+
 import_reader <- function(root, path) {
   if (!file.exists(path) || file.size(path)<1L ||
       any(file.exists(paste0(path,c("-wal","-journal")))))

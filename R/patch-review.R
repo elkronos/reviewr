@@ -171,7 +171,7 @@ patch_approved <- function(dir,revision,x) {
 
 patch_download <- function(dir,revision,file) patch_lock(dir,revision,{
   candidate <- patch_approved(dir,revision,patch_read(dir))
-  writeBin(charToRaw(enc2utf8(candidate$patch)),file)
+  write_bytes(file,charToRaw(enc2utf8(candidate$patch)))
   if (!identical(file_hash(file),candidate$hash)) stop("The download differs from the checked patch.")
   invisible(TRUE)
 })

@@ -94,3 +94,74 @@ test_that("RV159 losing either side of a metadata batch is not a legacy upgrade"
   expect_error(export_bundle(copy),"reference")
   expect_false("library_history" %in% review_tables(copy))
 })
+
+test_that("RV221 a sentence joined across two PDF columns is never offered as a quotation", {
+  draw <- function(left,right,rows=FALSE) {
+    file <- tempfile(fileext=".pdf")
+    grDevices::pdf(file,width=8.5,height=11)
+    graphics::par(mar=rep(0,4))
+    graphics::plot.new()
+    graphics::plot.window(c(0,1),c(0,1))
+    # Some programs write a page line by line across both columns.
+    if (rows) for (i in seq_along(left)) graphics::text(c(.05,.55),.9-.02*i,c(left[i],right[i]),adj=0,cex=.8)
+    else graphics::text(.05,.9-.02*seq_along(left),left,adj=0,cex=.8)
+    if (length(right) && !rows) graphics::text(.55,.9-.02*seq_along(right),right,adj=0,cex=.8)
+    grDevices::dev.off()
+    file
+  }
+  left <- c("Weekend visits to the treatment library","rose from 450 to 523 after hours were","extended.")
+  right <- c("The control library reported that weekend","visits fell from 610 to 320 over the same","months.")
+  files <- c(draw(left,right),draw(c(left,right),NULL),
+             draw(c(left,"","Weekend visits grew."),c(right,"","")),draw(left,right,TRUE))
+  # With a narrow gap, word positions run across both columns as well.
+  narrow <- tempfile(fileext=".pdf")
+  grDevices::pdf(narrow,width=8.5,height=11)
+  graphics::par(mar=rep(0,4),family="Courier")
+  graphics::plot.new()
+  graphics::plot.window(c(0,612),c(0,792),xaxs="i",yaxs="i")
+  halves <- list(c("Weekend visits to the treatment","library rose from 450 to 523 in","the months after hours extended"),
+    c("the control library had reported","that visits fell from 610 to 32","over the same months this year."))
+  for (k in 1:2) graphics::text(50+(k-1)*(graphics::strwidth(halves[[1]][1],cex=.9)+8),700-13*(1:3),
+                                halves[[k]],adj=0,cex=.9)
+  grDevices::dev.off()
+  files <- c(files,narrow)
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"How did weekend visits change?",
+    data.frame(name=c("two.pdf","one.pdf","both.pdf","rows.pdf","narrow.pdf"),datapath=files)))
+  open_project(d)
+  flow_finish(d)
+  papers <- catalogue(d)$papers
+  expect_length(papers,5L)
+  expect_identical(papers[[1]]$decision,"unclear")
+  expect_match(papers[[1]]$reason,"columns")
+  # Never a joined sentence, whichever of the two outcomes applies here.
+  joined <- "treatment library The control|were visits fell|treatment the control"
+  expect_false(any(grepl(joined,vapply(catalogue(d)$claims,function(x) x$quote,""))))
+  expect_identical(papers[[5]]$decision,"unclear")
+  quotes <- vapply(catalogue(d)$claims,function(x) x$quote,"")
+  # One column still matches across its line breaks.
+  expect_identical(quotes[[1]],"Weekend visits to the treatment library rose from 450 to 523 after hours were extended.")
+  # A sentence that is printed whole is offered instead of a joined one.
+  expect_true("Weekend visits grew." %in% quotes)
+})
+
+test_that("RV228 a sentence from a right-to-left PDF can still be quoted", {
+  # A fictional one-column page in Hebrew.
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"\u05d1\u05d9\u05e7\u05d5\u05e8\u05d9\u05dd 450",
+    data.frame(name="right-to-left.pdf",datapath=test_path("right-to-left.pdf"))))
+  open_project(d)
+  flow_finish(d)
+  expect_identical(catalogue(d)$papers[[1]]$decision,"include")
+  expect_match(catalogue(d)$claims[[1]]$quote,"450",fixed=TRUE)
+})
+
+test_that("RV229 a combining accent does not make an English sentence right-to-left", {
+  root <- private_dir(tempfile())
+  d <- job_path(root,new_plan(root,"Weekend visits branch mean",
+    data.frame(name="combining-accent.pdf",datapath=test_path("combining-accent.pdf"))))
+  open_project(d)
+  flow_finish(d)
+  expect_identical(catalogue(d)$papers[[1]]$decision,"include")
+  expect_match(catalogue(d)$claims[[1]]$quote,"x\u0304 of 450",fixed=TRUE)
+})

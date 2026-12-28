@@ -11,10 +11,21 @@ watch <- file.path(dir, attempt)
 read <- function(file) jsonlite::read_json(file.path(dir, file), simplifyVector = FALSE)
 encode <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA,
                                                      null = "null", na = "null"))
+# A full disk can show up only as a warning when a file closes. Never publish
+# or record a file that is shorter than its contents.
+save_text <- function(text, path) {
+  bytes <- charToRaw(paste0(paste(enc2utf8(text),collapse="\n"),"\n"))
+  done <- tryCatch({
+    writeBin(bytes,path)
+    TRUE
+  },error=function(e) FALSE,warning=function(w) FALSE)
+  if (!done || !isTRUE(file.size(path)==length(bytes)))
+    stop("A step could not be saved. Check the free disk space, then resume.")
+}
 put <- function(file, x) {
   tmp <- tempfile(".pending-", dir)
   on.exit(unlink(tmp))
-  writeLines(encode(x), tmp, useBytes = TRUE)
+  save_text(encode(x), tmp)
   if (!file.rename(tmp, file.path(dir, file))) stop("Could not save a checkpoint.")
 }
 for (n in seq_len(200L)) {
@@ -72,9 +83,46 @@ terms <- function(text) {
     "their","such","there","review","find","summarize","results","papers","studies"))
 }
 
-choose <- function(pages, question) {
+# Layout text can run across two columns and join the halves of unrelated
+# sentences. Accept wording from a PDF only if its words follow one another
+# both by position and in the order the page was drawn. Either one alone misses
+# a narrow gap or a page drawn row by row. Hyphens may differ.
+printed <- function(paper) {
+  if (!endsWith(paper$file,".pdf")) return(function(page,quote) TRUE)
+  plain <- function(x) gsub("[\\s\u00ad\u2010-]+","",enc2utf8(x),perl=TRUE)
+  # Poppler lists right-to-left words from the left and reverses their letters.
+  # Restore each line and compare letters and digits alone.
+  right <- "[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]"
+  letters <- function(x) gsub("[^\\p{L}\\p{N}]+","",enc2utf8(x),perl=TRUE)
+  data <- NULL
+  restored <- function(page) {
+    if (is.null(data)) data <<- pdftools::pdf_data(file.path(dir,paper$file))
+    words <- data[[page]]
+    turned <- grepl(right,words$text,perl=TRUE)
+    text <- words$text
+    text[turned] <- vapply(text[turned],function(x) intToUtf8(rev(utf8ToInt(x))),"")
+    line <- cumsum(c(TRUE,abs(diff(words$y))>3))
+    letters(paste(unlist(lapply(split(seq_along(text),line),function(i) text[rev(i)])),collapse=""))
+  }
+  placed <- drawn <- NULL
+  function(page,quote) {
+    if (grepl(right,quote,perl=TRUE))
+      return(isTRUE(tryCatch(grepl(letters(quote),restored(page),fixed=TRUE),error=function(e) FALSE)))
+    if (is.null(drawn)) {
+      path <- file.path(dir,paper$file)
+      drawn <<- plain(pdftools::pdf_text(path,raw=TRUE))
+      # Older Poppler builds have no word positions.
+      placed <<- tryCatch(vapply(pdftools::pdf_data(path),function(x) plain(paste(x$text,collapse="")),""),
+                          error=function(e) drawn)
+    }
+    grepl(plain(quote),drawn[page],fixed=TRUE) && grepl(plain(quote),placed[page],fixed=TRUE)
+  }
+}
+
+choose <- function(pages, question, whole=function(page,quote) TRUE) {
   query <- terms(question)
   best <- list(quote = NULL, hits = 0L)
+  mixed <- FALSE
   for (i in seq_along(pages)) {
     check_stop()
     sentences <- strsplit(pages[[i]], "(?<=[.!?]) +", perl = TRUE)[[1]]
@@ -82,11 +130,12 @@ choose <- function(pages, question) {
       if (nchar(s) < 12L || nchar(s) > 700L) next
       hit <- length(intersect(query, terms(s)))
       rank <- 2L * hit + as.integer(grepl("[[:digit:]]", s))
-      if (hit > 0 && rank > (if (is.null(best$rank)) 0L else best$rank))
-        best <- list(page = i, quote = s, hits = hit, rank = rank)
+      if (hit > 0 && rank > (if (is.null(best$rank)) 0L else best$rank)) {
+        if (whole(i,s)) best <- list(page = i, quote = s, hits = hit, rank = rank) else mixed <- TRUE
+      }
     }
   }
-  best
+  list(best = best, mixed = mixed && !best$hits)
 }
 
 call_script <- function(value) {
@@ -115,25 +164,27 @@ run_stage <- function(k, plan) {
       doc$page <- doc$matched$page
       doc$decision <- "include"
       doc$reason <- "Both coded passages located on the cited page. Support needs human review."
-      writeLines(enc2utf8(doc$quote),file.path(dir,paste0("excerpt-",doc$index,".txt")),useBytes=TRUE)
+      save_text(doc$quote,file.path(dir,paste0("excerpt-",doc$index,".txt")))
       return(doc)
     }
-    picked <- choose(read(paste0("pages-", doc$index, ".json")), plan$question)
+    found <- choose(read(paste0("pages-", doc$index, ".json")), plan$question, printed(doc))
+    picked <- found$best
     minimum <- plan[["settings"]][["minimum"]]
-    if (!is.null(minimum) && picked$hits<minimum && minimum>1L) {
+    if (!is.null(minimum) && picked$hits<minimum && minimum>1L && !found$mixed) {
       doc$decision <- "unclear"
       doc$reason <- paste("Best sentence matched",picked$hits,"of",minimum,"required words. Review manually.")
       return(doc)
     }
     if (!picked$hits) {
       doc$decision <- "unclear"
-      doc$reason <- if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
+      doc$reason <- if (found$mixed) "The matching text may mix separate columns. Review manually." else
+        if (isTRUE(doc$readable)) "No matching sentence. Review manually." else
         "No text layer. This document needs manual review."
       return(doc)
     }
     # Scope the scripted calls to the selected excerpt, never a whole unrelated file.
     path <- file.path(dir, paste0("excerpt-", doc$index, ".txt"))
-    writeLines(enc2utf8(picked$quote), path, useBytes = TRUE)
+    save_text(picked$quote, path)
     client <- call_script(list(decision = "include", reason = "Contains question terms.",
       criterion = "Contains question terms", quote = picked$quote))
     sc <- gr_screen(path, question = plan$question, include = "Contains question terms",
@@ -211,7 +262,7 @@ main <- function() {
     check_sources(plan)
     # Publish the checksum before the checkpoint becomes eligible for reuse.
     temp <- tempfile(".pending-",dir)
-    writeLines(encode(result),temp,useBytes=TRUE)
+    save_text(encode(result),temp)
     extras <- if (k == 2L) paste0("pages-",seq_along(plan$papers),".json") else
       if (k == 3L) unlist(lapply(result, function(r) {
         if (identical(r$decision,"include")) paste0("excerpt-",r$index,".txt")

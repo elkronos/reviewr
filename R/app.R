@@ -65,10 +65,23 @@ source_view <- function(dir, claim, page, render_page = page_cache()) {
        review = row)
 }
 
+# Listening on 127.0.0.1 does not stop a web page open in the same browser.
+# A browser names the page that opened a connection. Serve only our own page,
+# under a name that can only mean this computer.
+local_request <- function(req) {
+  host <- req[["HTTP_HOST"]]
+  origin <- req[["HTTP_ORIGIN"]]
+  # Only a browser is steered by another page, and a browser always sends Host.
+  if (is.null(host)) return(is.null(origin))
+  grepl("^(?:127[.]0[.]0[.]1|localhost)(?::[0-9]{1,5})?$",host,ignore.case=TRUE) &&
+    (is.null(origin) || identical(tolower(origin),paste0("http://",tolower(host))))
+}
+
 reviewr_server <- function(root, workers) {
   force(root)
   force(workers)
   function(input, output, session) {
+    if (!local_request(session$request)) return(session$close())
     current <- shiny::reactiveVal(NULL)
     render_page <- page_cache()
     slot <- NULL
@@ -287,7 +300,11 @@ reviewr_app <- function(root) {
     shiny::includeScript(assets("app", "writing.js")),
     shiny::includeScript(assets("app", "reviewr.js"))
   )
-  shiny::shinyApp(ui = ui, server = reviewr_server(root, workers))
+  # Another page could frame the app and place its own controls over it.
+  framed <- function(req) isTRUE(tolower(req[["HTTP_SEC_FETCH_DEST"]]) %in% c("iframe","frame","embed","object","fencedframe"))
+  page <- function(req) if (local_request(req) && !framed(req)) ui else
+    shiny::httpResponse(403L,"text/plain","Open reviewr at its own local address.")
+  shiny::shinyApp(ui = page, server = reviewr_server(root, workers))
 }
 
 run_reviewr <- function(root = file.path(path.expand("~"), "Documents", "reviewr-projects"),

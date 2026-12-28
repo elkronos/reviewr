@@ -152,3 +152,21 @@ test_that("RV99 versioned library exports exclude private reasons and retain exa
   writeLines("changed",file.path(b$folder,"links.jsonl"))
   expect_error(verify_bundle(b),"changed")
 })
+
+test_that("RV223 a changed source asks for a check without counting as a review", {
+  d <- flow_fixture()
+  judged <- function() vapply(catalogue(d)$claims,function(x) x$judged,logical(1))
+  before <- judged()
+  library_commit(d,link11(d))
+  expect_identical(judged(),before)
+  # The passage linked to claim 2 comes from the first paper.
+  file <- file.path(d,read_json(file.path(d,"plan.json"))$papers[[1]]$file)
+  kept <- readBin(file,"raw",file.size(file))
+  cat("changed",file=file,append=TRUE)
+  item <- catalogue(d)$claims[[2]]
+  expect_identical(item$verdict,"needs_investigation")
+  expect_false(item$judged)
+  writeBin(kept,file)
+  save_review(d,resolve_claim(d,"claim-2"),"verified","",0L)
+  expect_true(catalogue(d)$claims[[2]]$judged)
+})

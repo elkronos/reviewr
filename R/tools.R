@@ -140,7 +140,7 @@ project_tools <- function(input, output, session, root, current, render_page=pag
       if (nrow(upload)!=1L || tolower(tools::file_ext(upload$name))!="sqlite3")
         stop("Choose a standalone reviews.sqlite3 backup.")
       id <- import_reader(root,upload$datapath)
-      reply("archive",list(rows=archive_rows(root,id),imported=TRUE))
+      reply("archive",list(rows=archive_rows(root,id),imported=TRUE,logged=reader_logged(upload$datapath)))
     },error=problem)
   })
   shiny::observeEvent(input$codingFile, {

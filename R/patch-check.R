@@ -62,7 +62,9 @@ patch_compare <- function(cases,result) {
       raw <- value[["number"]]
       if (!is.character(raw) || length(raw)!=1L || !isTRUE(grepl(
           "^-?[0-9]+([.][0-9]+)?(e[+-]?[0-9]+)?$",raw))) return("unavailable")
-      value <- as.numeric(raw)
+      # as.numeric() can miss the last digit where long doubles are short, as
+      # on Apple silicon. The JSON reader rounds correctly everywhere.
+      value <- tryCatch(jsonlite::fromJSON(raw),error=function(e) NULL)
     }
     if (length(value)!=1L ||
         !(is.numeric(value) || is.logical(value)) || !is.finite(value)) return("unavailable")

@@ -175,3 +175,91 @@ test_that("RV18 imported coding results reveal only declared fields and preserve
   write_json(p,list(unrelated="data"))
   expect_error(coding_summary(p),"result.json")
 })
+
+# Run with a small limit on file size. Like a full disk, a write past it can
+# fail only when the file closes.
+limited_disk <- function(d,code,blocks) {
+  script <- tempfile(fileext=".R")
+  writeLines(c("space <- new.env(parent=asNamespace('reviewr'))","space$d <- commandArgs(TRUE)[1]",
+    "space$tell <- function(x) cat(tryCatch({force(x);'saved'},error=conditionMessage),'\\n')",
+    paste0("suppressWarnings(evalq({",code,"},space))")),script)
+  processx::run("/bin/sh",c("-c",paste0("trap '' XFSZ; ulimit -f ",blocks,"; exec \"$0\" \"$@\""),
+    file.path(R.home("bin"),"Rscript"),"--vanilla",script,d),
+    env=c("current",R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep)),error_on_status=FALSE)
+}
+
+test_that("RV222 an earlier reader file that can lack its newest rows is recognized", {
+  source <- private_dir(tempfile())
+  path <- file.path(source,"reviews.sqlite3")
+  sqlite(source,"CREATE TABLE metadata(project TEXT,store_id TEXT);")
+  expect_false(reader_logged(path))
+  sqlite(source,"PRAGMA journal_mode=WAL; INSERT INTO metadata VALUES('demo','original');")
+  expect_true(reader_logged(path))
+  sqlite(source,"PRAGMA journal_mode=DELETE;")
+  expect_false(reader_logged(path))
+  # An upload that is too short to be a database is refused, not misread.
+  writeLines("x",path)
+  expect_false(reader_logged(path))
+  expect_error(import_reader(source,path))
+})
+
+test_that("RV218 a write that runs out of space never replaces or claims a saved file", {
+  d <- example_job()
+  before <- file_hash(file.path(d,"plan.json"))
+  notes <- length(read_thread(d))
+  out <- limited_disk(d,"tell(write_json(file.path(d,'plan.json'),check_plan(d)));
+    tell(sqlite(d,'SELECT 1;'));tell(sqlite(d,'SELECT 1;',TRUE));tell(ask_step(d,3L,'check'))",0)
+  lines <- trimws(strsplit(out$stdout,"\n",fixed=TRUE)[[1]])
+  expect_length(lines,4L)
+  expect_true(all(grepl("free disk space",lines)))
+  expect_identical(file_hash(file.path(d,"plan.json")),before)
+  expect_length(list.files(d,pattern="^[.]pending|^[.]query",all.files=TRUE),0L)
+  expect_length(read_thread(d),notes)
+  # The worker stops at the first step that does not fit and resumes later.
+  # A block is 512 bytes in some shells and 1024 in others. The paper exceeds 40 of either.
+  root <- private_dir(tempfile())
+  file <- tempfile(fileext=".txt")
+  writeLines(c("Weekend visits rose from 450 to 523.",rep("The rota did not change that month.",1400L)),file)
+  d <- job_path(root,new_plan(root,"How did weekend visits change?",data.frame(name="Long.txt",datapath=file)))
+  open_project(d)
+  limited_disk(d,"w<-start_worker(d);w$wait(25000)",40)
+  state <- job_status(d)
+  expect_identical(state$state,"failed")
+  expect_match(state$message,"free disk space")
+  expect_false(file.exists(file.path(d,"pages-1.json")))
+  expect_identical(flow_finish(d)$state,"complete")
+  expect_length(catalogue(d)$claims,1L)
+})
+
+test_that("RV219 a start interrupted before its worker leaves the review ready to start", {
+  begin <- function(d,record) {
+    id <- short_id()
+    private_dir(file.path(d,id))
+    if (record) write_json(file.path(d,id,"attempt.json"),list(state="dispatching",attempt=id,step=2L,first=2L))
+    file.path(d,id)
+  }
+  for (record in c(FALSE,TRUE)) {
+    root <- private_dir(tempfile())
+    d <- job_path(root,new_plan(root,"How did weekend visits change?",example_files()))
+    open_project(d)
+    begin(d,record)
+    expect_identical(job_status(d)$state,"planned")
+    open_project(d)
+    copy <- job_path(root,restore_project(backup_project(d),root,TRUE))
+    expect_identical(flow_finish(d)$state,"complete")
+    open_project(copy)
+    expect_identical(flow_finish(copy)$state,"complete")
+  }
+  # Linked revisions begin with a planned record.
+  child <- fork9(flow_fixture())
+  begin(child,TRUE)
+  expect_identical(job_status(child)$state,"planned")
+  expect_identical(flow_finish(child)$state,"complete")
+  # A lost record after work began still needs a backup.
+  unlink(file.path(d,"status.json"))
+  expect_error(job_status(d),"missing")
+  root <- private_dir(tempfile())
+  e <- job_path(root,new_plan(root,"How did weekend visits change?",example_files()))
+  replace_text(file.path(begin(e,TRUE),"worker.log"),"Started")
+  expect_error(job_status(e),"missing")
+})

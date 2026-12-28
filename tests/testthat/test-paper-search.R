@@ -168,3 +168,39 @@ test_that("RV206 a partial scan cannot open other projects or publish an early n
   expect_error(paper_search_step(d,final,final$token,"invalid"),"Search again")
   expect_length(search_complete(d,paper_search_start(d,"not present"))$hits,0L)
 })
+
+test_that("RV215 fixed spaces in a paper match an ordinary space without moving a range", {
+  for (gap in c("\u00a0","\u202f","\u2007","\u2009")) {
+    text <- paste0("\U0001f4da Take 5",gap,"mg daily.")
+    hit <- paper_search_hits(list(text),"5 mg",1L,0L,5L)
+    expect_length(hit,1L)
+    expect_equal(c(hit[[1]]$span$from,hit[[1]]$span$to),c(7,11))
+    expect_identical(hit[[1]]$span$text,paste0("5",gap,"mg"))
+    # A saved passage keeps the characters on the page.
+    found <- library_matches(list(text),"5 mg")
+    expect_length(found,1L)
+    expect_identical(found[[1]]$quote,paste0("5",gap,"mg"))
+    expect_identical(found[[1]]$spans[[1]]$text,paste0("5",gap,"mg"))
+    expect_identical(library_matches(list(text),found[[1]]$quote),found)
+  }
+  # Several fixed spaces match as one, from either wording.
+  for (gap in c("\u00a0\u00a0"," \u00a0")) for (query in c("7 mg",paste0("7",gap,"mg"))) {
+    text <- paste0("Take 7",gap,"mg now.")
+    expect_identical(library_matches(list(text),query)[[1]]$quote,paste0("7",gap,"mg"))
+    hit <- paper_search_hits(list(text),query,1L,0L,5L)[[1]]$span
+    expect_identical(hit$text,paste0("7",gap,"mg"))
+    expect_equal(hit$to,10)
+  }
+  expect_error(library_matches(list("a"),"\u00a0"),"required")
+  # An empty page is not a space, and a long quotation of short words works.
+  expect_error(library_matches(list("a","","b"),"a b"),"No match")
+  text <- paste(rep("a b",990L),collapse=" ")
+  expect_equal(library_matches(list(text),text)[[1]]$spans[[1]]$to,nchar(text))
+  # A match can cross the edge of a search chunk with a wide gap.
+  text <- paste0(strrep("x",65534L),"7",strrep("\u00a0",6L),"mg")
+  expect_equal(library_matches(list(text),"7 mg")[[1]]$spans[[1]]$to,65543)
+  expect_equal(paper_search_hits(list(text),"7 mg",1L,0L,5L)[[1]]$span$to,65543)
+  d <- search_sample(list(c("Take 5\u202fmg daily.","Rest.")))
+  out <- paper_search_results(search_complete(d,paper_search_start(d,"5 mg")))
+  expect_length(out$hits,1L)
+})

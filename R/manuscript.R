@@ -74,14 +74,87 @@ writing_shift <- function(r,a,b,size,link=FALSE) {
   r
 }
 
-writing_replace <- function(doc,i,a,b,value) {
+# Does this position fall inside one word, number or signed value? Scripts
+# written without spaces have no such boundary to read.
+writing_joined <- function(text,at) {
+  if (at<=0L || at>=nchar(text)) return(FALSE)
+  left <- substr(text,max(1L,at-1L),at)
+  right <- substr(text,at+1L,at+5L)
+  has <- function(x,pattern) grepl(paste0("(*UCP)",pattern),x,perl=TRUE)
+  unspaced <- "[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}\\p{Lao}\\p{Khmer}\\p{Myanmar}]"
+  if (has(right,"^\\p{M}")) return(TRUE)
+  if (has(left,"[\\p{L}\\p{M}\\p{N}_]$") && has(right,"^[\\p{L}\\p{N}_]"))
+    return(!has(left,paste0(unspaced,"\\p{M}*$")) && !has(right,paste0("^",unspaced)))
+  mark <- "[.,\u00b7\u22c5]"
+  # A fixed space inside a figure separates its thousands.
+  gap <- "[\u00a0\u2009\u202f]"
+  if ((has(left,"[0-9]$") && has(right,paste0("^",gap,"[0-9]{3}(?![0-9])"))) ||
+      (has(left,paste0("[0-9]",gap,"$")) && has(right,"^[0-9]{3}(?![0-9])"))) return(TRUE)
+  (has(left,"[0-9]$") && has(right,paste0("^(?:",mark,"[0-9]|%)"))) ||
+    (has(left,paste0(mark,"$")) && has(left,paste0("^(?:[0-9]|",mark,"$|\\s)")) && has(right,"^[0-9]")) ||
+    (has(left,"^(?:[^\\p{L}\\p{N}%)]?)[-+\u2212\u2010-\u2013]$") && has(right,"^[.]?[0-9]"))
+}
+
+# A new character against either edge can change the cited word or figure
+# without entering its range, so ask for a check. A new word joins the next one
+# until its space is typed, and an autosave can fall in between. Remove that
+# request once the wording stands alone again and is unchanged.
+writing_edges <- function(r,old,before,after,link=FALSE,typed=function(r) TRUE) {
+  point <- r$from==r$to
+  was <- c(!point && writing_joined(before,old$from),writing_joined(before,old$to))
+  now <- c(!point && writing_joined(after,r$from),writing_joined(after,r$to))
+  flag <- if (link) "recheck" else "conflict"
+  words <- if (link) r$anchor else r$before
+  # A range that grew over a joined word can hold the original words again.
+  if (link && !point && !is.null(words)) {
+    end <- r$from+nchar(words)
+    if (end<=r$to && identical(substr(after,r$from+1L,end),words) && !writing_joined(after,end) &&
+        writing_joined(before,old$from+nchar(words))) {
+      r$to <- end
+      was[2L] <- TRUE
+      now[2L] <- FALSE
+    }
+  }
+  if (any(now & !was)) r[[flag]] <- TRUE
+  else if (!point && any(was) && !any(now) && is.null(r$editorial) &&
+           !isTRUE(r$author %in% c("local rules","harnessr")) &&
+           identical(writing_span(after,r)$before,words) && typed(r)) r[[flag]] <- FALSE
+  # Keep the footnote after the whole word.
+  if (link && now[2L] && !was[2L]) {
+    while (writing_joined(after,r$to)) r$to <- r$to+1L
+    if (point) r$from <- r$to
+  }
+  r
+}
+
+# Did typing alone set this suggestion's conflict? Citing, moving a citation or
+# changing the style also sets it, and later typing must not remove that.
+writing_typed <- function(dir,revision,id) {
+  for (n in seq.int(revision,max(1L,revision-50L))) {
+    row <- writing_read(dir,n)
+    found <- Filter(function(r) identical(r$id,id),row$doc$pending)
+    if (length(found)!=1L) return(FALSE)
+    if (!isTRUE(found[[1L]]$conflict)) return(TRUE)
+    if (row$action!="edit") return(FALSE)
+  }
+  FALSE
+}
+
+writing_replace <- function(doc,i,a,b,value,typed=function(r) TRUE) {
   block <- doc$blocks[[i]]
-  block$text <- paste0(substr(block$text,1L,a),value,substring(block$text,b+1L))
-  block$links <- lapply(block$links,writing_shift,a=a,b=b,size=nchar(value),link=TRUE)
+  before <- block$text
+  block$text <- after <- paste0(substr(before,1L,a),value,substring(before,b+1L))
+  size <- nchar(value)
+  block$links <- lapply(block$links,function(r) {
+    # A citation at the cursor belongs to the words already before it.
+    stays <- a==b && r$from==a && r$to==a && nzchar(trimws(substr(before,1L,a)))
+    moved <- if (stays) r else writing_shift(r,a,b,size,link=TRUE)
+    writing_edges(moved,r,before,after,link=TRUE)
+  })
   doc$pending <- lapply(doc$pending,function(r) {
     if (r$block!=block$id) return(r)
     if (!is.null(r$editorial)) r$conflict <- TRUE
-    writing_shift(r,a,b,nchar(value))
+    writing_edges(writing_shift(r,a,b,size),r,before,after,typed=typed)
   })
   doc$blocks[[i]] <- block
   doc
@@ -149,7 +222,7 @@ writing_change <- function(dir,old,x) {
             !identical(expected$changes[[1]]$before,r$before) || identical(block$style,"quotation"))
           stop("This suggestion changed. Ask again.")
       }
-      doc <- writing_replace(doc,i,r$from,r$to,r$after)
+      doc <- writing_replace(doc,i,r$from,r$to,r$after,function(r) writing_typed(dir,old$revision,r$id))
       for (attach in r$attach) {
         evidence <- r$evidence[[writing_index(r$evidence,attach$id)]]
         span <- writing_span(doc$blocks[[i]]$text,list(from=r$from+attach$from,to=r$from+attach$to))
@@ -201,7 +274,7 @@ writing_change <- function(dir,old,x) {
       span <- writing_span(block$text,x)
       value <- writing_text(x[["after"]])
       if (!identical(span$before,x[["before"]])) stop("This text has changed.")
-      doc <- writing_replace(doc,i,span$from,span$to,value)
+      doc <- writing_replace(doc,i,span$from,span$to,value,function(r) writing_typed(dir,old$revision,r$id))
       detail <- c(span,list(after=value))
     } else if (action %in% c("cite","relocate","unlink")) {
       if (action!="cite") {
