@@ -40,7 +40,12 @@ provider_integrity <- function(dir,db=file.path(dir,"reviews.sqlite3"),tables=re
     stop("A saved request or receipt is missing from the spending record. Restore a verified backup.")
   required <- c("provider_attempts","provider_receipts")
   if (!any(required %in% tables)) return(invisible(TRUE))
-  if (!all(required %in% tables)) stop("Incomplete provider receipt history.")
+  if (!all(required %in% tables)) {
+    # 0.0.1.9013 kept no receipts. Opening adds them, if no request exists.
+    if (!"provider_attempts" %in% tables || !empty_table(dir,"provider_attempts",db))
+      stop("Incomplete provider receipt history.")
+    return(invisible(TRUE))
+  }
   if (!"reservations" %in% tables) {
     if (trimws(sqlite(dir,"SELECT (SELECT count(*) FROM provider_attempts)+
                (SELECT count(*) FROM provider_receipts);",TRUE,db))!="0")

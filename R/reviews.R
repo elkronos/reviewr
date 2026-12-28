@@ -48,6 +48,9 @@ decision_count_sql <- function() {
          " AND name='count_decision' AND tbl_name='history')")
 }
 
+empty_table <- function(dir,name,db)
+  trimws(sqlite(dir,paste0("SELECT count(*) FROM ",name,";"),TRUE,db))=="0"
+
 # Citation corrections and the simulated ledger use the same rule. Each of
 # these tables has a row in row_counts and a trigger that updates it with the
 # insert. Databases from earlier builds have neither until they are opened.

@@ -68,8 +68,12 @@ verify_database <- function(dir, project, db=file.path(dir,"reviews.sqlite3"), p
   if ("reference_history" %in% tables)
     check_references(dir,plan,db,batches="library_history" %in% tables,counted=FALSE)
   if (any(c("library_history","library_head") %in% tables)) {
-    if (!all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
-    verify_library(dir,plan,db,references="reference_history" %in% tables)
+    # 0.0.1.9012 kept no head. Opening adds it, if no library change exists.
+    old <- !"library_head" %in% tables && empty_table(dir,"library_history",db) &&
+      (!"reference_history" %in% tables || trimws(sqlite(dir,"SELECT count(*) FROM reference_history
+        WHERE json_extract(body,'$.batch') IS NOT NULL;",TRUE,db))=="0")
+    if (!old && !all(c("library_history","library_head") %in% tables)) stop("Incomplete source library.")
+    if (!old) verify_library(dir,plan,db,references="reference_history" %in% tables)
   }
   optional <- intersect(tables,c("conversation","drafts","reference_history","writing","library_history"))
   if (length(optional)) {

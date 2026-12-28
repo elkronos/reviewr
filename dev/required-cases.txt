@@ -236,3 +236,4 @@ RV235 test-coded.R 3
 RV236 test-workflow-sweep.R 15
 RV238 test-library-sweep.R 12
 RV239 test-provider-sweep.R 11
+RV237 test-recovery.R 10
