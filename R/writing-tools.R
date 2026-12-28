@@ -1,9 +1,14 @@
 # Local checks are prompts for inspection, never a support verdict.
 writing_numbers <- function(text) {
-  value <- chartr("\u2212\u00b7\u22c5\u00b5","-..\u03bc",text)
+  # A middle dot before a power of ten multiplies. Elsewhere it is a point.
+  value <- gsub("(?<=[0-9])\\s*[\u00b7\u22c5]\\s*(?=10[\\^\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079])",
+                "x",text,perl=TRUE)
+  value <- gsub("\u00ba(?=\\s?[CF]\\b)","\u00b0",value,perl=TRUE)
+  value <- gsub("\u2109","\u00b0F",gsub("\u2103","\u00b0C",value,fixed=TRUE),fixed=TRUE)
+  value <- chartr("\u2212\u00b7\u22c5\u00b5","-..\u03bc",value)
   # Papers also set a minus as a dash. Directly after a digit, unit or word it
   # is a range, and with a space on each side it separates.
-  value <- gsub("(?<![\\p{L}\\p{N}%\u00b0)])[\u2010-\u2013](?=\\.?[0-9])",
+  value <- gsub("(?<![\\p{L}\\p{N}%\u00b0)])(?<![0-9%]\\s)[\u2010-\u2013](?=\\.?[0-9])",
                 "-",value,perl=TRUE)
   # Read a superscript as a power only on ten. Elsewhere it can mark a footnote.
   value <- writing_powers(value)
@@ -11,10 +16,12 @@ writing_numbers <- function(text) {
   value <- gsub("(?<=[0-9%])-(?=[0-9])"," ",value,perl=TRUE)
   # Keep this unit list aligned with the browser's tracked-change tokenizer.
   unit <- paste0("(?:percentage\\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|",
-    "thousand|million|billion|trillion|\u00b0\\s?[CF]|mmHg|mcg|IU|ppm|ppb|",
-    "[kmn\u03bcp]?mol|[kmcn\u03bc]?m|[km\u03bcnp]?g|[md\u03bcn]?[Ll]|[m\u03bcn]?M|[m\u03bcn]?s|",
+    "thousand|million|billion|trillion|\u00b0\\s?[CF]|mmHg|mcg|IU|k?U|[kMGT]B|ppm|ppb|",
+    "[kmn\u03bcp]?mol|[kmcn\u03bc]?m|[km\u03bcnp]?g|[md\u03bcn]?[Ll]|[m\u03bcnpf]?M|[m\u03bcn]?s|",
     "[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)(?:\u00b2|\u00b3)?\\b")
   value <- gsub(paste0("(*UCP)\\s*\\.?\\s*(",unit,")[\u207b-]\u00b9"),"/\\1",value,perl=TRUE)
+  value <- gsub(paste0("(*UCP)\\s*\\.?\\s*(",unit,")[\u207b-]([\u00b2\u00b3])"),"/\\1\\2",value,perl=TRUE)
+  value <- gsub(paste0("(*UCP)(?<=[0-9])[-\u2010\u2011](?=",unit,")"),"",value,perl=TRUE)
   number <- "(?:(?:[0-9]{1,3}(?:[\u2009\u202f\u00a0 ][0-9]{3}(?![0-9]))+|[0-9]+)(?:[.,][0-9]+)*|\\.[0-9]+)"
   power <- "(?:\\s*[x\u00d7*]\\s*10\\^[+-]?[0-9]+|\\^[+-]?[0-9]+)"
   pattern <- paste0("(*UCP)(?:[+-]\\s*)?",number,"(?:[eE][+-]?[0-9]+|",power,")?",
@@ -22,6 +29,11 @@ writing_numbers <- function(text) {
   hits <- regmatches(value,gregexpr(pattern,value,perl=TRUE))[[1L]]
   hits <- gsub("(*UCP)(?<=[^\\s])\\s*per\\s+","/",hits,perl=TRUE)
   hits <- chartr("*\u00d7","xx",gsub("(*UCP)\\s+","",hits,perl=TRUE))
+  # Full and short names of a period are the same unit.
+  periods <- c("s"="seconds?","min"="minutes?","h"="hours?|hrs?","d"="days?","wk"="weeks?",
+               "month"="months","yr"="years?")
+  for (short in names(periods)) hits <- gsub(paste0("(?<=[^\\p{L}])(?:",periods[[short]],")(?![\\p{L}])"),
+                                             short,hits,perl=TRUE)
   unique(sub("^[+-]?\\K\\.","0.",hits,perl=TRUE))
 }
 
@@ -36,6 +48,7 @@ writing_powers <- function(text) {
 
 # "p < 0.05" and "p > 0.05" share a figure but say opposite things.
 writing_limits <- function(text) {
+  text <- chartr("\u2a7d\u2a7e","\u2264\u2265",text)
   at <- gregexpr("[<>\u2264\u2265]=?\\s*(?=[-+\u2212\u2010-\u2013.0-9])",text,perl=TRUE)[[1L]]
   if (at[1L]<0L) return(character())
   first <- at+attr(at,"match.length")
@@ -116,8 +129,7 @@ writing_checks <- function(dir,row,offers=FALSE) {
     }
     if (!length(quotes)) next
     # A quotation block often has no marks of its own.
-    if (b$style=="quotation" && !length(quoted_text(b$text)) &&
-        !any(grepl(quote_fold(trimws(b$text)),quote_fold(quotes),fixed=TRUE)))
+    if (b$style=="quotation" && !quotation_found(b$text,quotes))
       flag("Quote","This quotation differs from the linked excerpts.")
     # A citation covering the whole paragraph already showed this warning.
     # Keep the complete set of checks for the machine-readable export.
@@ -131,21 +143,29 @@ writing_checks <- function(dir,row,offers=FALSE) {
 # Return one element per character so that a mark can be added or a character
 # replaced without moving the citation offsets. Escape only what a Markdown
 # reader would act on, so ordinary text stays readable in the file.
-markdown_characters <- function(text,heading=FALSE) {
+markdown_characters <- function(text,heading=FALSE,numbered=FALSE) {
   chars <- strsplit(text,"")[[1L]]
   if (!length(chars)) return(character())
   n <- nchar(text)
+  # A block mark also acts after a list marker, as in "- > 65 years".
+  start <- "^\\s*(?:(?:[-+]|[0-9]{1,9}[.)])[ \\t]+)*\\K"
   mark <- function(pattern) {
     at <- gregexpr(paste0("(*UCP)(?m)",pattern),text,perl=TRUE)[[1L]]
     at[at>0L & at<=n]
   }
   punctuation <- c("[\\\\`*]","(?<![\\p{L}\\p{N}])_|_(?![\\p{L}\\p{N}])","(?<=\\S)~|^ {0,3}\\K~",
     "<(?=[A-Za-z/!?])","&(?=(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);)",
-    "\\[(?=\\^)","\\](?=[(\\[])","^\\s*\\K\\[(?=[^\\]\\n]*\\]:)",
-    "^\\s*\\K#(?=#{0,5}(?:\\s|$))","^\\s*\\K>","^\\s*\\K[-+](?=\\s+[0-9.])",
-    "^\\s*[0-9]{3,9}\\K[.)](?=\\s|$)","^\\s*\\K[-=|:](?=[-=|: ]*$)")
+    "\\[(?=\\^)","\\](?=[(\\[])",paste0(start,"\\[(?=[^\\]]{0,999}\\]:)"),
+    paste0(start,"#(?=#{0,5}(?:\\s|$))"),paste0(start,">"),"^\\s*\\K[-+](?=\\s+[0-9.])",
+    if (!numbered) "^\\s*[0-9]{1,9}\\K[.)](?=\\s|$)",paste0(start,"[-=|:](?=[-=|: ]*$)"))
   if (heading) punctuation <- c(punctuation,"#(?=#*\\s*$)")
   at <- unique(unlist(lapply(punctuation,mark)))
+  # Readers link a plain web address as it stands. A mark at its end does not
+  # belong to the address.
+  address <- gregexpr(paste0("(*UCP)(?<![\\p{L}\\p{N}_])(?:(?:https?|ftp)://|www\\.)",
+    "[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+(?:[:/?#][^\\s<]*)?(?<![?!.,:*_~'\"])"),text,perl=TRUE)[[1L]]
+  if (address[1L]>0L)
+    at <- setdiff(at,unlist(Map(seq.int,address,length.out=attr(address,"match.length"))))
   # Four leading spaces or a tab would start a code block.
   indent <- gregexpr("(?m)^(?: {0,3}\\t| {4})[ \\t]*",text,perl=TRUE)[[1L]]
   drop <- if (indent[1L]>0L) unlist(Map(seq.int,indent,length.out=attr(indent,"match.length")))
@@ -159,19 +179,35 @@ markdown_label <- function(x) {
   paste(markdown_characters(gsub("[\r\n]+"," ",x)),collapse="")
 }
 
+# Readers renumber a list from its first item. Return the last number of a run
+# that keeps its own numbers, NA for a run that would change, or NULL.
+markdown_numbers <- function(text,last=NULL) {
+  at <- regmatches(text,gregexpr("(?m)^\\s*\\K[0-9]{1,9}(?=[.)](?:\\s|$))",text,perl=TRUE))[[1L]]
+  if (!length(at)) return(NULL)
+  n <- as.numeric(at)
+  if (nchar(at[1L])>2L || any(diff(n)!=1) || (!is.null(last) && n[1L]!=last+1)) return(NA_real_)
+  n[length(n)]
+}
+
 writing_markdown <- function(doc,checks) {
   labels <- checks$links
   ids <- vapply(labels,function(x) x$id,"")
+  last <- NULL
   lines <- vapply(doc$blocks,function(b) {
     text <- b$text
+    plain <- b$style=="paragraph"
+    number <- markdown_numbers(text,if (plain) last)
+    numbered <- !is.null(number) && !is.na(number)
+    last <<- if (plain && numbered) number
     # A range excludes the quotation marks. Keep the footnote outside
     # the closing mark without changing the stored Unicode offsets.
     positions <- vapply(b$links,function(x) {
       if (x$from==0L || x$to<=x$from) return(x$to)
       marks <- paste0(substr(text,x$from,x$from),substr(text,x$to+1L,x$to+1L))
-      x$to+as.integer(marks %in% c("\u201c\u201d","\"\"","\u00ab\u00bb","\u2018\u2019"))
+      x$to+as.integer(marks %in% c("\u201c\u201d","\"\"","\u00ab\u00bb","\u2018\u2019",
+        "\u00bb\u00ab","\u2039\u203a","\u203a\u2039","\u201e\u201c","\u201a\u2018","\u300c\u300d"))
     },numeric(1))
-    chars <- c(markdown_characters(text,b$style %in% c("heading","subheading")),"")
+    chars <- c(markdown_characters(text,b$style %in% c("heading","subheading"),numbered),"")
     for (at in unique(positions)) {
       notes <- match(vapply(b$links[positions==at],function(x) x$id,""),ids)
       # A bracket or colon here would turn the footnote into a link or a definition.

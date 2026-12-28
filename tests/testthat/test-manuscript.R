@@ -137,8 +137,9 @@ test_that("RV212 a citation at the cursor stays with the words before it", {
 test_that("RV213 joining text to a cited or suggested figure asks for a check", {
   at <- function(text,from,to,a,b,value) {
     r <- list(from=from,to=to)
-    doc <- list(blocks=list(list(id="x",text=text,links=list(c(r,recheck=FALSE)))),
-                pending=list(c(r,block="x",conflict=FALSE)))
+    words <- substr(text,from+1L,to)
+    doc <- list(blocks=list(list(id="x",text=text,links=list(c(r,recheck=FALSE,anchor=words)))),
+                pending=list(c(r,block="x",conflict=FALSE,before=words)))
     z <- writing_replace(doc,1L,a,b,value)
     link <- z$blocks[[1]]$links[[1]]
     list(substr(z$blocks[[1]]$text,link$from+1L,link$to),link$recheck,z$pending[[1]]$conflict)
@@ -147,15 +148,31 @@ test_that("RV213 joining text to a cited or suggested figure asks for a check", 
   changed <- function(x,...) expect_identical(at(...),list(x,TRUE,TRUE),info=x)
   same <- function(x,...) expect_identical(at(...),list(x,FALSE,FALSE),info=x)
   changed("5230",text,4,7,7,7,"0")
-  changed("1523",text,4,7,4,4,"1")
+  changed("523",text,4,7,4,4,"1")
+  changed("523",text,4,7,4,4,"1\u202f")
   changed("523.5",text,4,7,7,7,".5")
   changed("523,000",text,4,7,7,7,",000")
   changed("523%",text,4,7,7,7,"%")
-  changed("\u2212523",text,4,7,4,4,"\u2212")
+  changed("523",text,4,7,4,4,"\u2212")
   changed("523now",text,4,7,7,8,"")
   changed("12.5","saw 12.",4,6,7,7,"5")
-  changed("insignificant","a significant b",2,13,2,2,"in")
+  changed("significant","a significant b",2,13,2,2,"in")
   changed("cafe\u0301","a cafe b",2,6,6,6,"\u0301")
+  # A word typed before the figure can be saved before its space.
+  words <- "523"
+  doc <- list(blocks=list(list(id="x",text=text,links=list(list(from=4,to=7,recheck=FALSE,anchor=words)))),
+              pending=list(list(from=4,to=7,block="x",conflict=FALSE,before=words)))
+  half <- writing_replace(doc,1L,4L,4L,"abo")
+  expect_true(half$pending[[1]]$conflict)
+  whole <- writing_replace(half,1L,7L,7L,"ut ")
+  link <- whole$blocks[[1]]$links[[1]]
+  expect_identical(substr(whole$blocks[[1]]$text,link$from+1L,link$to),"523")
+  expect_false(link$recheck)
+  expect_false(whole$pending[[1]]$conflict)
+  # A changed figure keeps its request.
+  other <- writing_replace(writing_replace(half,1L,8L,9L,"9"),1L,7L,7L,"ut ")
+  expect_true(other$blocks[[1]]$links[[1]]$recheck)
+  expect_true(other$pending[[1]]$conflict)
   same("523",text,4,7,7,7,". Next")
   same("523",text,4,7,7,7," more")
   same("523",text,4,7,4,4,"about ")
@@ -188,6 +205,19 @@ test_that("RV214 exported Markdown shows the characters in the manuscript", {
   expect_identical(md("    four"),"four")
   expect_identical(md("Cohort #\nTwo #","heading"),"# Cohort \\# Two \\#")
   expect_identical(md("a\n> b","quotation"),"> a\n> \\> b")
+  # A list marker does not hide the mark that follows it.
+  expect_identical(md("- > 65 years"),"- \\> 65 years")
+  expect_identical(md("1. # of visits"),"1. \\# of visits")
+  expect_identical(md("- [1]: Smith"),"- \\[1]: Smith")
+  # Readers renumber a list, so keep a marker only where the numbers survive.
+  expect_identical(md("1. Visits\n2. Hours"),"1. Visits\n2. Hours")
+  expect_identical(md("12. Visits\n15. Hours"),"12\\. Visits\n15\\. Hours")
+  blocks <- function(...) sub("\n\n\\[\\^1\\].*","",writing_markdown(list(blocks=lapply(c(...),function(x)
+    list(text=x,style="paragraph"))),refs))
+  expect_identical(blocks("3. X","7. Y"),"3. X\n\n7\\. Y")
+  expect_identical(blocks("1. X","2. Y"),"1. X\n\n2. Y")
+  # An address works as typed. Marks around it are still text.
+  expect_identical(md("*See http://www.x.example/~smith/_a_*b?c*"),"\\*See http://www.x.example/~smith/_a_*b?c\\*")
   # Ordinary prose is unchanged and footnotes keep their exact place.
   plain <- "Visits rose 5-7% (n = 12), i.e. \u201cmore\u201d."
   expect_identical(md(plain),plain)

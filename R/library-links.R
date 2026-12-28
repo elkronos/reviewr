@@ -12,39 +12,48 @@ library_pages <- function(dir,p) {
   checked_output(dir,2L,paste0("pages-",p$index,".json"))
 }
 
-# Papers keep figures and units together with fixed spaces. Read each one as
-# an ordinary space for matching only, so every offset still fits the page.
-plain_spaces <- function(text) {
-  fixed <- "\u00a0\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
-  chartr(fixed,strrep(" ",nchar(fixed)),text)
+# Papers keep figures and units together with fixed spaces, sometimes several.
+# Match any of them for an ordinary space and leave the page text alone, so
+# every offset and saved character still fits the page.
+fixed_spaces <- "\u00a0\u2000-\u200a\u202f\u205f\u3000"
+spaced_words <- function(text) {
+  words <- strsplit(trimws(gsub(paste0("[[:space:]",fixed_spaces,"]+")," ",text,perl=TRUE))," ",fixed=TRUE)[[1L]]
+  words[nzchar(words)]
+}
+spaced_pattern <- function(words) {
+  literal <- gsub("\\E","\\E\\\\E\\Q",words,fixed=TRUE)
+  paste0("(?=(",paste0("\\Q",literal,"\\E",collapse=paste0("[ ",fixed_spaces,"]{1,8}")),"))")
 }
 
 library_matches <- function(pages,quote) {
-  needle <- trimws(gsub("[[:space:]]+"," ",plain_spaces(library_string(quote,4000L,TRUE))))
+  words <- spaced_words(library_string(quote,4000L,TRUE))
+  if (!length(words)) stop("Check the required fields and their lengths.")
   sizes <- vapply(pages,nchar,integer(1))
   if (!any(sizes>0)) stop("No readable text. Inspect the original for image-only pages.")
   original <- paste(unlist(pages),collapse=" ")
-  text <- plain_spaces(original)
   ends <- cumsum(sizes+1L)-1L
   starts <- ends-sizes
   # Look ahead so that two overlapping occurrences remain distinct.
-  literal <- gsub("\\E","\\E\\\\E\\Q",needle,fixed=TRUE)
-  # Avoid allocating one offset for every character in a very common match.
-  pattern <- paste0("(?=\\Q",literal,"\\E)")
+  pattern <- spaced_pattern(words)
+  width <- sum(nchar(words))+8L*(length(words)-1L)
+  lengths <- integer()
   positions <- integer()
   offset <- 0L
-  size <- nchar(text)
+  size <- nchar(original)
   while (offset<size) {
     stop_at <- min(offset+65536L,size)
-    chunk <- substr(text,offset+1L,min(stop_at+nchar(needle)-1L,size))
+    chunk <- substr(original,offset+1L,min(stop_at+width-1L,size))
     hits <- gregexpr(pattern,chunk,perl=TRUE)[[1L]]
-    positions <- c(positions,offset+hits[hits>0L & hits<=stop_at-offset])
+    keep <- hits>0L & hits<=stop_at-offset
+    positions <- c(positions,offset+hits[keep])
+    lengths <- c(lengths,attr(hits,"capture.length")[keep])
     if (length(positions)>60L) stop("More than 60 matches. Include more of the surrounding wording.")
     offset <- stop_at
   }
   if (!length(positions)) stop("No match. Copy the wording from the page text, including page numbers.")
-  lapply(positions-1L,function(first) {
-    last <- first+nchar(needle)
+  lapply(seq_along(positions),function(k) {
+    first <- positions[k]-1L
+    last <- first+lengths[k]
     spans <- lapply(which(ends>first & starts<last),function(i) {
       left <- max(0L,first-starts[i])
       right <- min(sizes[i],last-starts[i])

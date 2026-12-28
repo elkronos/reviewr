@@ -92,7 +92,7 @@ test_that("RV211 powers, dashes, small units and limits stay part of a figure", 
   expect_identical(n("12 \u2013 15 mg"),c("12","15mg"))
   expect_identical(n("5 mg\u20137 mg and 5%\u20137%"),c("5mg","7mg","5%","7%"))
   expect_identical(n("5 \u00b5g"),n("5 \u03bcg"))
-  expect_identical(n("5 mL per hour"),"5mL/hour")
+  expect_identical(n("5 mL per hour"),"5mL/h")
   expect_identical(n("5 mg kg\u207b\u00b9 h\u207b\u00b9"),"5mg/kg/h")
   expect_identical(n("In 2019 450 visits, and 1 523 more"),c("2019","450","1523"))
   expect_identical(n("Five hosts, 5 hosts and 5 dogs"),"5")
@@ -104,9 +104,22 @@ test_that("RV211 powers, dashes, small units and limits stay part of a figure", 
     expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
     expect_false(differs(p[1],p[1]),info=p[1])
   }
+  # A middle dot multiplies, one character can hold a temperature unit and a
+  # negative power divides.
+  pairs <- list(c("2.1\u00b710\u2075","2.1\u00b710\u2078"),c("2 \u22c5 10\u2075","2 \u22c5 10\u2078"),
+    c("38\u2103","38\u2109"),c("38 \u00baC","38 \u00baF"),c("5 kg m\u207b\u00b2","5 kg m\u207b\u00b3"),
+    c("a 5-mg dose","a 5-\u00b5g dose"),c("5 U","5 kU"),c("5 pM","5 fM"),c("5 GB","5 MB"))
+  for (p in pairs) {
+    expect_true(differs(p[1],p[2]),info=paste(p,collapse=" / "))
+    expect_false(differs(p[1],p[1]),info=p[1])
+  }
+  same <- list(c("38\u2103","38 \u00b0C"),c("5 kg m\u207b\u00b2","5 kg/m\u00b2"),c("5 mg per day","5 mg/d"),
+    c("5 \u20137 mg","5\u20137 mg"),c("a 30-day stay","30 days"),c("2.1\u00b710\u2075","2.1 \u00d7 10\u2075"))
+  for (p in same) expect_false(differs(p[1],p[2]),info=paste(p,collapse=" / "))
   sign <- function(a,b) "Sign" %in% vapply(passage_checks(a,b),function(x) x$type,"")
   expect_true(sign("p < 0.05","p > 0.05"))
   expect_true(sign("n \u2265 30","n \u2264 30"))
+  expect_true(sign("n \u2a7e 30","n \u2a7d 30"))
   expect_false(sign("p < 0.05","p<0.05"))
   expect_false(sign("p < 0.05","p was below 0.05"))
 })

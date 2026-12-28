@@ -183,6 +183,19 @@ test_that("RV215 fixed spaces in a paper match an ordinary space without moving 
     expect_identical(found[[1]]$spans[[1]]$text,paste0("5",gap,"mg"))
     expect_identical(library_matches(list(text),found[[1]]$quote),found)
   }
+  # Several fixed spaces match as one, from either wording.
+  for (gap in c("\u00a0\u00a0"," \u00a0")) for (query in c("7 mg",paste0("7",gap,"mg"))) {
+    text <- paste0("Take 7",gap,"mg now.")
+    expect_identical(library_matches(list(text),query)[[1]]$quote,paste0("7",gap,"mg"))
+    hit <- paper_search_hits(list(text),query,1L,0L,5L)[[1]]$span
+    expect_identical(hit$text,paste0("7",gap,"mg"))
+    expect_equal(hit$to,10)
+  }
+  expect_error(library_matches(list("a"),"\u00a0"),"required")
+  # A match can cross the edge of a search chunk with a wide gap.
+  text <- paste0(strrep("x",65534L),"7",strrep("\u00a0",6L),"mg")
+  expect_equal(library_matches(list(text),"7 mg")[[1]]$spans[[1]]$to,65543)
+  expect_equal(paper_search_hits(list(text),"7 mg",1L,0L,5L)[[1]]$span$to,65543)
   d <- search_sample(list(c("Take 5\u202fmg daily.","Rest.")))
   out <- paper_search_results(search_complete(d,paper_search_start(d,"5 mg")))
   expect_length(out$hits,1L)

@@ -220,12 +220,12 @@ window.reviewrWriting = options => {
   function differences(original,revised) {
     // Match writing_numbers in R. Keep signed decimals and compound units
     // in one decision so a partial acceptance cannot manufacture a value.
-    const unit=/(?:percentage\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|thousand|million|billion|trillion|°\s?[CF]|mmHg|mcg|IU|ppm|ppb|[kmnµμp]?mol|[kmcnµμ]?m|[kmµμcnp]?g|[mdµμn]?[Ll]|[mµμn]?M|[mµμn]?s|[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)[²³]?(?![\p{L}\p{M}\p{N}_])/u.source;
+    const unit=/(?:percentage\s+points?|percent|hours?|minutes?|seconds?|days?|weeks?|months?|years?|thousand|million|billion|trillion|[°º]\s?[CF]|℃|℉|mmHg|mcg|IU|k?U|[kMGT]B|ppm|ppb|[kmnµμp]?mol|[kmcnµμ]?m|[kmµμcnp]?g|[mdµμn]?[Ll]|[mµμnpf]?M|[mµμn]?s|[kMG]?Hz|[khM]?Pa|[kM]?J|kcal|[kM]?W|[mk]?V|m?Sv|m?Gy|hrs?|min|h|d|wk|yr)[²³]?(?![\p{L}\p{M}\p{N}_])/u.source;
     const digits=/(?:(?:\d{1,3}(?:[ \u202f\u00a0\u2009]\d{3}(?!\d))+|\d+)(?:[.,·⋅]\d+)*|[.·⋅]\d+)/u.source;
     const raised="(?:\\^[+−-]?\\d+|[⁺⁻]?[⁰¹²³⁴-⁹]+)";
-    const number=String.raw`(?:[+−-]\s*|(?<![\p{L}\p{N}%°)])[‐-–])?`+digits+String.raw`(?:[eE][+−-]?\d+|\s*[x×*·⋅]\s*10`+raised+"|"+raised+")?";
-    const tokens=new RegExp(number+String.raw`(?:\s*(?:%|`+unit+String.raw`)(?:\s*(?:\/|per\s)\s*`+unit+
-      String.raw`|\s*[.·⋅]?\s*`+unit+String.raw`[⁻-]¹)*)?|\s+|[\p{L}\p{M}\p{N}]+|[^\s]`,"gu");
+    const number=String.raw`(?:[<>≤≥⩽⩾]=?\s*)?(?:[+−-]\s*|(?<![\p{L}\p{N}%°)]|\d\s)[‐-–])?`+digits+String.raw`(?:[eE][+−-]?\d+|\s*[x×*·⋅]\s*10`+raised+"|"+raised+")?";
+    const tokens=new RegExp(number+String.raw`(?:(?:\s*|[-‐‑])(?:%|`+unit+String.raw`)(?:\s*(?:\/|per\s)\s*`+unit+
+      String.raw`|\s*[.·⋅]?\s*`+unit+String.raw`[⁻-][¹²³])*)?|\s+|[\p{L}\p{M}\p{N}]+|[^\s]`,"gu");
     const parts=s=>s.match(tokens)||[];
     const a=parts(original), b=parts(revised);
     if(original===revised) return [];

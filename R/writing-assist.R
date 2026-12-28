@@ -40,15 +40,35 @@ writing_direction <- function(x) {
 # Quoted wording in the marks a writer is likely to use. An apostrophe in
 # or at the end of a word is not a quotation mark.
 quoted_text <- function(text) {
+  # German and Danish turn the angled marks around. The first one decides.
+  angled <- function(open,close) {
+    first <- regmatches(text,regexpr(paste0("[",open,close,"]"),text))
+    if (identical(first,close)) paste0(close,"[^",open,close,"]+",open) else paste0(open,"[^",close,"]+",close)
+  }
+  apostrophe <- "(?<!\\s)['\u2019](?!\\w)"
+  # "the libraries' visits" does not close a quotation that ends further on.
+  plural <- paste0("(?!(?<=[sS].)\\s+\\w(?s:(?:(?!(?<!\\w)['\u2018]\\w).)*?)",
+    "(?:(?<![sS\\s])['\u2019](?!\\w)|(?<=[sS])['\u2019](?!\\w|\\s+\\w)))")
   marked <- regmatches(text,gregexpr(paste0("(*UCP)\"[^\"]+\"|\u201c[^\u201c\u201d]+[\u201d\"]|",
-    "\u201e[^\u201c\u201d]+[\u201c\u201d]|\u00ab[^\u00bb]+\u00bb|",
-    "(?<!\\w)['\u2018](?![\\s0-9])(?s:.+?)(?<!\\s)['\u2019](?!\\w)"),text,perl=TRUE))[[1L]]
+    "\u201e[^\u201c\u201d]+[\u201c\u201d]|\u201a[^\u2018\u2019]+[\u2018\u2019](?!\\w)|\u300c[^\u300d]+\u300d|",
+    angled("\u00ab","\u00bb"),"|",angled("\u2039","\u203a"),"|",
+    "(?<!\\w)['\u2018](?![\\s0-9]|(?i:tis|twas|em|til|cause|n|bout|round)\\b)(?s:(?:(?!(?<!\\w)['\u2018]\\w).)+?)",
+    apostrophe,plural),text,perl=TRUE))[[1L]]
   trimws(substr(marked,2L,nchar(marked)-1L),whitespace="[\\h\\v]")
 }
 
 # Curly marks, line breaks and fixed-width spaces do not change the wording.
 quote_fold <- function(text) {
   gsub("(*UCP)\\s+"," ",chartr("\u2018\u2019\u201c\u201d","''\"\"",text),perl=TRUE)
+}
+
+# The whole block is quoted wording unless it opens with its own marks. It can
+# join sentences from several linked excerpts.
+quotation_found <- function(text,quotes) {
+  fold <- function(x) chartr("\"","'",quote_fold(x))
+  if (length(quoted_text(text)) && grepl("^\\s*[\"'\u2018\u201a\u201c\u201e\u00ab\u00bb\u2039\u203a\u300c]",text)) return(TRUE)
+  found <- function(x) any(grepl(fold(trimws(x)),fold(quotes),fixed=TRUE))
+  found(text) || all(vapply(strsplit(text,"(?<=[.!?])\\s+|\n+",perl=TRUE)[[1L]],found,logical(1)))
 }
 
 passage_checks <- function(text,quotes,passages=quotes) {

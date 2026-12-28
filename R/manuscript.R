@@ -79,33 +79,41 @@ writing_shift <- function(r,a,b,size,link=FALSE) {
 writing_joined <- function(text,at) {
   if (at<=0L || at>=nchar(text)) return(FALSE)
   left <- substr(text,max(1L,at-1L),at)
-  right <- substr(text,at+1L,at+2L)
+  right <- substr(text,at+1L,at+5L)
   has <- function(x,pattern) grepl(paste0("(*UCP)",pattern),x,perl=TRUE)
   unspaced <- "[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}\\p{Lao}\\p{Khmer}\\p{Myanmar}]"
   if (has(right,"^\\p{M}")) return(TRUE)
   if (has(left,"[\\p{L}\\p{M}\\p{N}_]$") && has(right,"^[\\p{L}\\p{N}_]"))
     return(!has(left,paste0(unspaced,"\\p{M}*$")) && !has(right,paste0("^",unspaced)))
   mark <- "[.,\u00b7\u22c5]"
+  # A fixed space inside a figure separates its thousands.
+  gap <- "[\u00a0\u2009\u202f]"
+  if ((has(left,"[0-9]$") && has(right,paste0("^",gap,"[0-9]{3}(?![0-9])"))) ||
+      (has(left,paste0("[0-9]",gap,"$")) && has(right,"^[0-9]{3}(?![0-9])"))) return(TRUE)
   (has(left,"[0-9]$") && has(right,paste0("^(?:",mark,"[0-9]|%)"))) ||
     (has(left,paste0(mark,"$")) && has(left,paste0("^(?:[0-9]|",mark,"$|\\s)")) && has(right,"^[0-9]")) ||
     (has(left,"^(?:[^\\p{L}\\p{N}%)]?)[-+\u2212\u2010-\u2013]$") && has(right,"^[.]?[0-9]"))
 }
 
 # A new character against either edge can change the cited word or figure
-# without entering its range. Take in the whole word and ask for a check.
+# without entering its range, so ask for a check. A new word joins the next one
+# until its space is typed, and an autosave can fall in between. Remove that
+# request once the wording stands alone again and is unchanged.
 writing_edges <- function(r,old,before,after,link=FALSE) {
   point <- r$from==r$to
   right <- !writing_joined(before,old$to) && writing_joined(after,r$to)
-  left <- !point && !writing_joined(before,old$from) && writing_joined(after,r$from)
-  if (!left && !right) return(r)
-  if (!link) {
-    r$conflict <- TRUE
-    return(r)
+  was <- !point && writing_joined(before,old$from)
+  now <- !point && writing_joined(after,r$from)
+  flag <- if (link) "recheck" else "conflict"
+  if (right || (now && !was)) r[[flag]] <- TRUE
+  else if (was && !now && !writing_joined(after,r$to) && is.null(r$editorial) &&
+           !isTRUE(r$author %in% c("local rules","harnessr")) &&
+           identical(writing_span(after,r)$before,if (link) r$anchor else r$before)) r[[flag]] <- FALSE
+  # Keep the footnote after the whole word.
+  if (link && right) {
+    while (writing_joined(after,r$to)) r$to <- r$to+1L
+    if (point) r$from <- r$to
   }
-  if (right) while (writing_joined(after,r$to)) r$to <- r$to+1L
-  if (left) while (writing_joined(after,r$from)) r$from <- r$from-1L
-  if (point) r$from <- r$to
-  r$recheck <- TRUE
   r
 }
 
