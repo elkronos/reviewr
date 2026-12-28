@@ -214,3 +214,36 @@ test_that("RV218 a write that runs out of space never replaces or claims a saved
   expect_identical(flow_finish(d)$state,"complete")
   expect_length(catalogue(d)$claims,1L)
 })
+
+test_that("RV219 a start interrupted before its worker leaves the review ready to start", {
+  begin <- function(d,record) {
+    id <- short_id()
+    private_dir(file.path(d,id))
+    if (record) write_json(file.path(d,id,"attempt.json"),list(state="dispatching",attempt=id,step=2L,first=2L))
+    file.path(d,id)
+  }
+  for (record in c(FALSE,TRUE)) {
+    root <- private_dir(tempfile())
+    d <- job_path(root,new_plan(root,"How did weekend visits change?",example_files()))
+    open_project(d)
+    begin(d,record)
+    expect_identical(job_status(d)$state,"planned")
+    open_project(d)
+    copy <- job_path(root,restore_project(backup_project(d),root,TRUE))
+    expect_identical(flow_finish(d)$state,"complete")
+    open_project(copy)
+    expect_identical(flow_finish(copy)$state,"complete")
+  }
+  # Linked revisions begin with a planned record.
+  child <- fork9(flow_fixture())
+  begin(child,TRUE)
+  expect_identical(job_status(child)$state,"planned")
+  expect_identical(flow_finish(child)$state,"complete")
+  # A lost record after work began still needs a backup.
+  unlink(file.path(d,"status.json"))
+  expect_error(job_status(d),"missing")
+  root <- private_dir(tempfile())
+  e <- job_path(root,new_plan(root,"How did weekend visits change?",example_files()))
+  replace_text(file.path(begin(e,TRUE),"worker.log"),"Started")
+  expect_error(job_status(e),"missing")
+})
