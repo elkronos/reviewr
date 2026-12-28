@@ -561,6 +561,7 @@
         c.invalidLink=data.links.some(l=>l.target===c.id && !l.current);
         c.links=data.links.filter(l=>l.target===c.id).map(l=>l.id);
         c.verdict=c.recheck?"needs_investigation":latest.saved;
+        c.judged=latest.saved!=="unreviewed";
         badgeFor(c);
         if (target?.id===c.id) {
           updateEvidenceButton(c);
@@ -898,6 +899,7 @@
     drafts.delete(target.id);
     target.recheck=target.invalidLink || (row.revision>0 && differentLinks(row.context?.links,target.links));
     target.verdict=target.recheck?"needs_investigation":row.status;
+    target.judged=row.status!=="unreviewed";
     form.status.value=target.verdict;
     updateEvidenceButton(target);
     target.noted=!!row.notes?.trim();
@@ -974,6 +976,7 @@
     target.recheck=data.recheck;
     target.invalidLink=data.invalidLink;
     target.verdict=target.recheck?"needs_investigation":data.review.status;
+    target.judged=data.review.status!=="unreviewed";
     target.noted=!!data.review.notes?.trim();
     const panel=$("companion");
     panel.hidden=false;

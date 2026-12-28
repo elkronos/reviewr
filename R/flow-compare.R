@@ -31,7 +31,7 @@ flow_results <- function(dir,p) {
   extracted <- stage_data(dir,4L)
   job <- catalogue(dir)
   outstanding <- function(items) sum(vapply(items,function(x)
-    x$verdict=="unreviewed" || x$pending,logical(1)))
+    !isTRUE(x$judged) || x$pending,logical(1)))
   summary$metrics <- as.list(c(paste(length(pages),"sources"),
     paste(sum(vapply(pages,function(x) x$count,numeric(1))),"pages"),
     paste(sum(vapply(screen,function(x) x$decision=="include",logical(1))),"matched"),

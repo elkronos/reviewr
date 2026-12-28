@@ -53,7 +53,13 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   await reload();await until('document.getElementById("note")||document.getElementById("open-claim-1")');
   if(!await js('!!document.getElementById("note")'))await click("#open-claim-1");
   await until('document.getElementById("note")?.value==="Rate was 12 per 1000."');
-  console.log("PASS  pasted null characters do not shorten a saved note");
+  // The total follows a saved verdict at once, and its undo.
+  const total=n=>until('document.getElementById("coverage").textContent.includes("'+n+' of 2 claims reviewed")');
+  await total(0);
+  await js('(()=>{const v=document.getElementById("verdict");v.value="verified";v.dispatchEvent(new Event("change",{bubbles:true}));})()');
+  await click("#save");await total(1);
+  await click("#undo");await total(0);
+  console.log("PASS  pasted null characters do not shorten a saved note and the review total stays current");
 
   // A changed source asks for a check. Nobody has reviewed the claim yet.
   const counts=await js("(()=>{const job={completed:5,state:'complete',papers:[{decision:'include',count:1}],"+
