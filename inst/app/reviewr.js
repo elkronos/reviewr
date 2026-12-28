@@ -84,6 +84,18 @@
     node.value=clean(node.value);
     if (node.selectionStart!=null) node.setSelectionRange(from,to);
   },true);
+  // Nothing can be saved once the server stops. An open dialog covers the
+  // page, so say it there too.
+  window.jQuery(document).on("shiny:disconnected",()=>{
+    if (document.querySelector(".stopped")) return;
+    for (const place of [document.body,...document.querySelectorAll("dialog")]) {
+      const note=el("div",null,"stopped");
+      note.setAttribute("role","alert");
+      note.append(el("strong","reviewr has stopped. New changes are not being saved."),
+        el("span","Copy any text you still need, open reviewr again and reload this page."));
+      place.prepend(note);
+    }
+  });
   const runMap=window.reviewrMap({el,button,current:()=>job,inspect,
     ready:()=>!busy && !needsBackup() && !incoming && !intake.active() && !writer.unsaved(),
     open:id=>{if(leaveProject())send("open",{id});}});

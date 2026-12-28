@@ -39,6 +39,7 @@ header{border-bottom:1px solid var(--edge);padding:12px max(var(--gutter),calc((
 #history button{width:100%;text-align:left;border-color:transparent;overflow-wrap:anywhere;padding:10px}
 #history small{display:block;margin-top:6px}
 #warning{padding:14px 5%;background:#fff0db;color:var(--rust);display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+.stopped{position:sticky;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:4px 14px;padding:14px 5%;background:#fff0db;color:var(--rust);border-bottom:1px solid currentColor}
 main{max-width:var(--max);margin:auto;padding:0 var(--gutter) 5rem}
 h1,h2,p{margin:0}
 h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;line-height:1.14;letter-spacing:-.035em;overflow-wrap:anywhere}

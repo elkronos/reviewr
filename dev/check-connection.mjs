@@ -61,4 +61,19 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   await until('!document.getElementById("warning").hidden');
   await js('document.querySelector("#warning button").click()');
   console.log("PASS  a request that fails after the dialog closes is still reported");
+
+  await click("#tools");
+  const ended=new Promise(done=>server.once("exit",done));
+  server.kill("SIGINT");await ended;
+  await until('document.querySelector("#utility[open] .stopped")');
+  assert.match(await js('document.querySelector("#utility .stopped").innerText'),/not being saved/);
+  await screenshot("stopped-dialog");
+  await js('document.getElementById("utility").close();window.scrollTo(0,400)');
+  for(const width of [1190,360]) {
+    await resize(width);
+    assert.equal(await js('(()=>{const n=document.querySelector("body>.stopped"),r=n.getBoundingClientRect();'+
+      'return r.top>=0 && r.bottom<=innerHeight && n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()'),true);
+    await screenshot("stopped-"+width);
+  }
+  console.log("PASS  a stopped server is reported on the page and inside an open dialog");
 }
