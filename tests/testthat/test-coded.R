@@ -98,3 +98,20 @@ test_that("RV41 only unambiguous wording survives typography normalization", {
   expect_null(env$locate_quote(page,"rate fell -4.2%"))
   expect_null(env$locate_quote(paste(page,page),"rate fell 4.2%"))
 })
+
+test_that("RV235 one short coded passage goes to manual review without stopping the others", {
+  root <- private_dir(tempfile())
+  short <- tempfile(fileext=".txt")
+  writeLines("Rate was 12%. The branch counted every weekend visit by hand.",short)
+  files <- data.frame(name=c(example_files()$name[2],"short.txt"),datapath=c(example_files()$datapath[2],short))
+  claim <- coded_record("c","A comparison was made.","The comparison used two six-week windows.")
+  finding <- coded_record("f","People arrived later.","The authors recorded a shift toward later arrivals.")
+  brief <- coded_record("b","The rate was 12%.","Rate was 12%.")
+  files$coding <- list(coded_pair("study",1L,claim,finding,"Read in context."),
+                       coded_pair("other",1L,brief,coded_record("r","The same rate.","Rate was 12%."),"Read in context."))
+  d <- run_coded(root,new_plan(root,"How did weekend visits change?",files))
+  papers <- catalogue(d)$papers
+  expect_identical(vapply(papers,function(x) x$decision,""),c("include","unclear"))
+  expect_match(papers[[2]]$reason,"too short")
+  expect_identical(resolve_claim(d,"claim-1")$quote,claim$quote)
+})
