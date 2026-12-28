@@ -74,14 +74,56 @@ writing_shift <- function(r,a,b,size,link=FALSE) {
   r
 }
 
+# Does this position fall inside one word, number or signed value? Scripts
+# written without spaces have no such boundary to read.
+writing_joined <- function(text,at) {
+  if (at<=0L || at>=nchar(text)) return(FALSE)
+  left <- substr(text,max(1L,at-1L),at)
+  right <- substr(text,at+1L,at+2L)
+  has <- function(x,pattern) grepl(paste0("(*UCP)",pattern),x,perl=TRUE)
+  unspaced <- "[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}\\p{Lao}\\p{Khmer}\\p{Myanmar}]"
+  if (has(right,"^\\p{M}")) return(TRUE)
+  if (has(left,"[\\p{L}\\p{M}\\p{N}_]$") && has(right,"^[\\p{L}\\p{N}_]"))
+    return(!has(left,paste0(unspaced,"\\p{M}*$")) && !has(right,paste0("^",unspaced)))
+  mark <- "[.,\u00b7\u22c5]"
+  (has(left,"[0-9]$") && has(right,paste0("^(?:",mark,"[0-9]|%)"))) ||
+    (has(left,paste0(mark,"$")) && has(left,paste0("^(?:[0-9]|",mark,"$|\\s)")) && has(right,"^[0-9]")) ||
+    (has(left,"^(?:[^\\p{L}\\p{N}%)]?)[-+\u2212\u2010-\u2013]$") && has(right,"^[.]?[0-9]"))
+}
+
+# A new character against either edge can change the cited word or figure
+# without entering its range. Take in the whole word and ask for a check.
+writing_edges <- function(r,old,before,after,link=FALSE) {
+  point <- r$from==r$to
+  right <- !writing_joined(before,old$to) && writing_joined(after,r$to)
+  left <- !point && !writing_joined(before,old$from) && writing_joined(after,r$from)
+  if (!left && !right) return(r)
+  if (!link) {
+    r$conflict <- TRUE
+    return(r)
+  }
+  if (right) while (writing_joined(after,r$to)) r$to <- r$to+1L
+  if (left) while (writing_joined(after,r$from)) r$from <- r$from-1L
+  if (point) r$from <- r$to
+  r$recheck <- TRUE
+  r
+}
+
 writing_replace <- function(doc,i,a,b,value) {
   block <- doc$blocks[[i]]
-  block$text <- paste0(substr(block$text,1L,a),value,substring(block$text,b+1L))
-  block$links <- lapply(block$links,writing_shift,a=a,b=b,size=nchar(value),link=TRUE)
+  before <- block$text
+  block$text <- after <- paste0(substr(before,1L,a),value,substring(before,b+1L))
+  size <- nchar(value)
+  block$links <- lapply(block$links,function(r) {
+    # A citation at the cursor belongs to the words already before it.
+    stays <- a==b && r$from==a && r$to==a && nzchar(trimws(substr(before,1L,a)))
+    moved <- if (stays) r else writing_shift(r,a,b,size,link=TRUE)
+    writing_edges(moved,r,before,after,link=TRUE)
+  })
   doc$pending <- lapply(doc$pending,function(r) {
     if (r$block!=block$id) return(r)
     if (!is.null(r$editorial)) r$conflict <- TRUE
-    writing_shift(r,a,b,nchar(value))
+    writing_edges(writing_shift(r,a,b,size),r,before,after)
   })
   doc$blocks[[i]] <- block
   doc

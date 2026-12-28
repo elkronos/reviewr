@@ -46,6 +46,8 @@ RV45 test-sweep-coded.R 6
 RV46 test-manuscript.R 16
 RV47 test-manuscript.R 16
 RV48 test-manuscript.R 19
+RV212 test-manuscript.R 6
+RV213 test-manuscript.R 18
 RV49 test-writing-sweep.R 7
 RV50 test-writing-sweep.R 6
 RV51 test-writing-sweep.R 6

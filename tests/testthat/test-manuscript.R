@@ -111,3 +111,61 @@ test_that("RV48 moves and copied projects retain evidence and clean exports excl
   writeLines("Changed",file.path(out$folder,"manuscript.md"))
   expect_error(verify_bundle(out),"changed")
 })
+
+test_that("RV212 a citation at the cursor stays with the words before it", {
+  d <- writing_fixture()
+  write_action(d,"edit",from=0,to=0,before="",after="Visits rose.")
+  write_action(d,"cite",target="finding-1",from=12,to=12)
+  a <- write_action(d,"edit",from=12,to=12,before="",after=" Our budget fell.")
+  link <- a$doc$blocks[[1]]$links[[1]]
+  expect_equal(c(link$from,link$to),c(12,12))
+  expect_false(link$recheck)
+  expect_match(writing_markdown(a$doc,writing_checks(d,a)),"Visits rose.[^1] Our budget fell.",fixed=TRUE)
+  # Accepting an insertion at the same point follows the same rule.
+  p <- write_action(d,"propose",changes=list(list(from=12,to=12,before="",after=" Hours grew.")),reason="Add")
+  b <- write_action(d,"accept",proposal=p$doc$pending[[1]]$id)
+  expect_equal(b$doc$blocks[[1]]$links[[1]]$to,12)
+  # Finishing the word before the citation moves it to the end of that word.
+  k <- write_action(d,"add",text="Visits rose")$block
+  write_action(d,"cite",block=k,target="finding-1",from=11,to=11)
+  e <- write_action(d,"edit",block=k,from=11,to=11,before="",after="s fast")
+  link <- e$doc$blocks[[2]]$links[[1]]
+  expect_equal(c(link$from,link$to),c(12,12))
+  expect_true(link$recheck)
+})
+
+test_that("RV213 joining text to a cited or suggested figure asks for a check", {
+  at <- function(text,from,to,a,b,value) {
+    r <- list(from=from,to=to)
+    doc <- list(blocks=list(list(id="x",text=text,links=list(c(r,recheck=FALSE)))),
+                pending=list(c(r,block="x",conflict=FALSE)))
+    z <- writing_replace(doc,1L,a,b,value)
+    link <- z$blocks[[1]]$links[[1]]
+    list(substr(z$blocks[[1]]$text,link$from+1L,link$to),link$recheck,z$pending[[1]]$conflict)
+  }
+  text <- "saw 523 now"
+  changed <- function(x,...) expect_identical(at(...),list(x,TRUE,TRUE),info=x)
+  same <- function(x,...) expect_identical(at(...),list(x,FALSE,FALSE),info=x)
+  changed("5230",text,4,7,7,7,"0")
+  changed("1523",text,4,7,4,4,"1")
+  changed("523.5",text,4,7,7,7,".5")
+  changed("523,000",text,4,7,7,7,",000")
+  changed("523%",text,4,7,7,7,"%")
+  changed("\u2212523",text,4,7,4,4,"\u2212")
+  changed("523now",text,4,7,7,8,"")
+  changed("12.5","saw 12.",4,6,7,7,"5")
+  changed("insignificant","a significant b",2,13,2,2,"in")
+  changed("cafe\u0301","a cafe b",2,6,6,6,"\u0301")
+  same("523",text,4,7,7,7,". Next")
+  same("523",text,4,7,7,7," more")
+  same("523",text,4,7,4,4,"about ")
+  same("523",text,4,7,7,7,", then")
+  same("12","saw 12",4,6,4,4,"10-")
+  same("\u6570\u636e","x \u6570\u636e",2,4,4,4,"\u5f88")
+  d <- writing_fixture()
+  write_action(d,"edit",from=0,to=0,before="",after=text)
+  p <- write_action(d,"propose",changes=list(list(from=4,to=7,before="523",after="450")),reason="Check")
+  write_action(d,"edit",from=7,to=7,before="",after="0")
+  expect_error(write_action(d,"accept",proposal=p$doc$pending[[1]]$id),"overlaps")
+  expect_identical(writing_read(d)$doc$blocks[[1]]$text,"saw 5230 now")
+})
