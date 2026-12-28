@@ -1,11 +1,12 @@
-sweep_repo <- function(before="f <- function(x) x + 1",after="f <- function(x) x + 2") {
+sweep_repo <- function(before="f <- function(x) x + 1",after="f <- function(x) x + 2",other=list()) {
   dir <- private_dir(tempfile())
   private_dir(file.path(dir,"R"))
   git <- function(...) patch_git(dir,...)
   git(c("init","-q","--template="))
   file <- file.path(dir,"R","score.R")
   replace_text(file,before)
-  git(c("add","R"))
+  for (name in names(other)) replace_text(file.path(private_dir(dirname(file.path(dir,name))),basename(name)),other[[name]])
+  git(c("add","."))
   tree <- trimws(git("write-tree"))
   person <- "Fixture <fixture@example.invalid> 1609459200 +0000"
   id <- trimws(git(c("hash-object","-w","-t","commit","--stdin"),
@@ -168,6 +169,27 @@ test_that("RV209 a function that reuses a base name is never checked against bas
   expect_identical(alone$values,"3")
   plain <- sweep_evaluate(list("R/a.R"="score <- function(x) round(x)"),list(case("a","R/a.R","score",2.5)))
   expect_identical(plain$values,"2")
+})
+
+test_that("RV224 a base name defined in an unchanged file stops the patch at registration", {
+  own <- "round <- function(x) floor(x + 0.5)"
+  try_with <- function(text,file="R/utils.R",after="f <- function(x) round(x)",before="f <- function(x) x + 1")
+    sweep_register(sweep_repo(before,after,stats::setNames(list(text),file)))
+  refused <- function(...) expect_error(try_with(...),"calls round, which R/")
+  refused(own)
+  refused("`round` = function(x) x")
+  refused("assign('round',function(x) x)")
+  refused("# \u00e9\nround <- function(x) x\nthis is not R")
+  refused(own,file="R/a b.R")
+  # The original function can be the one that calls it.
+  refused(own,before="f <- function(x) round(x)",after="f <- function(x) x")
+  # Another meaning, another folder or an unused name changes nothing here.
+  ready <- function(...) expect_identical(patch_view(try_with(...))$status,"ready")
+  ready("rounded <- function(x) x\ng <- function(round) round")
+  ready("g <- function(x) { round <- 1; x }")
+  ready(own,file="tests/helper.R")
+  ready(own,after="f <- function(x) floor(x)")
+  ready("not R at all (",file="R/broken.R")
 })
 
 test_that("RV210 a returned decimal keeps its last digit without extended precision", {

@@ -193,6 +193,41 @@ patch_index <- function(pin,selected) {
   list(selected=as.list(selected),tree=expected,patch=final,hash=patch_hash(final),sources=source)
 }
 
+# The runner never sees unchanged files. One of them can define its own round()
+# or abs(), so a checked function that calls it would be judged by base R.
+patch_base_names <- c("abs","sqrt","round","floor","ceiling","sign","min","max","is.na","is.finite",
+  "+","-","*","/","%%","%/%","^","<","<=",">",">=","==","!=","!","&","|","&&","||","if","(","{")
+patch_defined <- function(text) {
+  code <- tryCatch(parse(text=text,keep.source=FALSE),error=function(e) NULL)
+  # Read a file that this R cannot parse line by line instead.
+  if (is.null(code)) return(gsub("[`\"' ]","",regmatches(text,gregexpr(
+    "(?m)^\\s*\\K[`\"']?[^\\s`\"'(]+[`\"']?(?=\\s*(?:<<?-|=)\\s*(?:function|\\\\))",text,perl=TRUE,useBytes=TRUE))[[1L]],useBytes=TRUE))
+  unlist(lapply(code,function(x) if (is.call(x) && length(x)>=3L) {
+    to <- if (as.character(x[[1L]])[1L] %in% c("<-","=","<<-","assign","setGeneric")) x[[2L]]
+    if (is.symbol(to) || is.character(to)) as.character(to)
+  }),use.names=FALSE)
+}
+patch_unseen <- function(git,base,index,sources,chunks) {
+  entries <- strsplit(index,"\n",fixed=TRUE)[[1L]]
+  # Git quotes a path that has unusual characters.
+  files <- sub("^[^\t]*\t\"?","",entries)
+  code <- Filter(function(f) !endsWith(f,".csv"),names(sources))
+  if (!length(code)) return(invisible())
+  after <- vapply(code,function(f)
+    patch_lines(sources[[f]],Filter(function(h) h$file==f,chunks),TRUE),"")
+  used <- intersect(patch_base_names,unlist(lapply(c(unlist(sources[code]),after),function(text)
+    tryCatch(all.names(parse(text=text,keep.source=FALSE)),error=function(e) character()))))
+  # A script normally loads the project's functions from R or beside itself.
+  where <- if (any(startsWith(code,"scripts/"))) "^(?:R|scripts)/[^/]+[.][RrSsq]\"?$" else "^R/[^/]+[.][RrSsq]\"?$"
+  for (i in which(grepl(where,files,perl=TRUE,useBytes=TRUE) & !files %in% names(sources))) {
+    blob <- strsplit(entries[i],"[ \t]")[[1L]]
+    if (blob[2L]!="blob" || blob[1L]=="120000") next
+    own <- intersect(used,patch_defined(git(c("cat-file","blob",blob[3L]))))
+    if (length(own)) stop("This patch calls ",own[1L],", which ",sub("\"$","",files[i]),
+      " defines for the project. The checker can only run the base R version. Test this patch in the project.",call.=FALSE)
+  }
+}
+
 register_patch <- function(root,repo,ref,manifest,patch,example=FALSE,run=NULL) {
   patch_contract(manifest)
   chunks <- patch_split(patch)
@@ -214,6 +249,7 @@ register_patch <- function(root,repo,ref,manifest,patch,example=FALSE,run=NULL) 
     value
   })
   names(sources) <- files
+  patch_unseen(git,base,index,sources,chunks)
   dirty <- nzchar(git(c("status","--porcelain","--untracked-files=normal")))
   id <- short_id()
   pin <- list(id=id,format=1L,example=example,repository=if (example) "Weekend tools" else basename(normalizePath(repo)),

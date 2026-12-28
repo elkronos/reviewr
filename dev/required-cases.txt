@@ -49,13 +49,13 @@ RV46 test-manuscript.R 16
 RV47 test-manuscript.R 16
 RV48 test-manuscript.R 19
 RV212 test-manuscript.R 6
-RV213 test-manuscript.R 18
-RV214 test-manuscript.R 15
+RV213 test-manuscript.R 25
+RV214 test-manuscript.R 23
 RV49 test-writing-sweep.R 7
 RV50 test-writing-sweep.R 6
 RV51 test-writing-sweep.R 6
 RV52 test-writing-sweep.R 10
-RV211 test-writing-sweep.R 37
+RV211 test-writing-sweep.R 62
 RV53 test-context.R 22
 RV54 test-context.R 14
 RV55 test-context.R 20
@@ -76,6 +76,7 @@ RV69 test-patch-sweep.R 4
 RV208 test-patch-sweep.R 7
 RV209 test-patch-sweep.R 5
 RV210 test-patch-sweep.R 8
+RV224 test-patch-sweep.R 11
 RV70 test-workflow.R 19
 RV71 test-workflow.R 9
 RV72 test-workflow.R 8
@@ -136,7 +137,7 @@ RV126 test-writing-assist.R 17
 RV127 test-writing-assist.R 22
 RV128 test-writing-assist.R 7
 RV129 test-writing-assist.R 6
-RV216 test-writing-assist.R 16
+RV216 test-writing-assist.R 31
 RV130 test-assist-sweep.R 12
 RV131 test-assist-sweep.R 6
 RV132 test-assist-sweep.R 9
@@ -216,6 +217,6 @@ RV203 test-paper-search.R 14
 RV204 test-paper-search.R 9
 RV205 test-paper-search.R 6
 RV206 test-paper-search.R 10
-RV215 test-paper-search.R 29
+RV215 test-paper-search.R 44
 RV207 test-release.R 10
 RV217 test-release.R 23
