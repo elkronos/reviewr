@@ -169,3 +169,29 @@ test_that("RV213 joining text to a cited or suggested figure asks for a check", 
   expect_error(write_action(d,"accept",proposal=p$doc$pending[[1]]$id),"overlaps")
   expect_identical(writing_read(d)$doc$blocks[[1]]$text,"saw 5230 now")
 })
+
+test_that("RV214 exported Markdown shows the characters in the manuscript", {
+  refs <- list(links=list(list(id="a",label="a_b *c*.pdf",page=2L,current=TRUE,support=list())))
+  md <- function(text,style="paragraph",from=0L,to=0L,cite=FALSE) {
+    links <- if (cite) list(list(id="a",from=from,to=to))
+    lines <- writing_markdown(list(blocks=list(list(text=text,style=style,links=links))),refs)
+    sub("\n\n[^1]: a_b \\*c\\*.pdf, p. 2","",lines,fixed=TRUE)
+  }
+  expect_identical(md("3*4*5 mg"),"3\\*4\\*5 mg")
+  expect_identical(md("p<alpha and b>c, 5 < 6"),"p\\<alpha and b>c, 5 < 6")
+  expect_identical(md("2019. That year"),"2019\\. That year")
+  expect_identical(md("# is the count"),"\\# is the count")
+  expect_identical(md("[^1]: Smith 2020"),"\\[^1]: Smith 2020")
+  expect_identical(md("a [b](c) and AT&amp;T"),"a [b\\](c) and AT\\&amp;T")
+  expect_identical(md("a_b _c_"),"a_b \\_c\\_")
+  expect_identical(md("x\n---"),"x\n\\---")
+  expect_identical(md("    four"),"four")
+  expect_identical(md("Cohort #\nTwo #","heading"),"# Cohort \\# Two \\#")
+  expect_identical(md("a\n> b","quotation"),"> a\n> \\> b")
+  # Ordinary prose is unchanged and footnotes keep their exact place.
+  plain <- "Visits rose 5-7% (n = 12), i.e. \u201cmore\u201d."
+  expect_identical(md(plain),plain)
+  expect_identical(md("2*3*4 rose: yes",to=5L,cite=TRUE),"2\\*3\\*4[^1] rose: yes")
+  expect_identical(md("Seen: x",to=4L,cite=TRUE),"Seen[^1]\\: x")
+  expect_identical(md("Seen*",to=4L,cite=TRUE),"Seen[^1]\\*")
+})

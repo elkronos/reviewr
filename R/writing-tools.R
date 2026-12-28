@@ -128,6 +128,37 @@ writing_checks <- function(dir,row,offers=FALSE) {
   list(flags=flags,links=unname(refs),unchecked="Possible contradictions use direction words. Check meaning, causality and scientific validity yourself.")
 }
 
+# Return one element per character so that a mark can be added or a character
+# replaced without moving the citation offsets. Escape only what a Markdown
+# reader would act on, so ordinary text stays readable in the file.
+markdown_characters <- function(text,heading=FALSE) {
+  chars <- strsplit(text,"")[[1L]]
+  if (!length(chars)) return(character())
+  n <- nchar(text)
+  mark <- function(pattern) {
+    at <- gregexpr(paste0("(*UCP)(?m)",pattern),text,perl=TRUE)[[1L]]
+    at[at>0L & at<=n]
+  }
+  punctuation <- c("[\\\\`*]","(?<![\\p{L}\\p{N}])_|_(?![\\p{L}\\p{N}])","(?<=\\S)~|^ {0,3}\\K~",
+    "<(?=[A-Za-z/!?])","&(?=(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);)",
+    "\\[(?=\\^)","\\](?=[(\\[])","^\\s*\\K\\[(?=[^\\]\\n]*\\]:)",
+    "^\\s*\\K#(?=#{0,5}(?:\\s|$))","^\\s*\\K>","^\\s*\\K[-+](?=\\s+[0-9.])",
+    "^\\s*[0-9]{3,9}\\K[.)](?=\\s|$)","^\\s*\\K[-=|:](?=[-=|: ]*$)")
+  if (heading) punctuation <- c(punctuation,"#(?=#*\\s*$)")
+  at <- unique(unlist(lapply(punctuation,mark)))
+  # Four leading spaces or a tab would start a code block.
+  indent <- gregexpr("(?m)^(?: {0,3}\\t| {4})[ \\t]*",text,perl=TRUE)[[1L]]
+  drop <- if (indent[1L]>0L) unlist(Map(seq.int,indent,length.out=attr(indent,"match.length")))
+  chars[at] <- paste0("\\",chars[at])
+  chars[drop] <- ""
+  if (heading) chars[chars=="\n"] <- " "
+  chars
+}
+
+markdown_label <- function(x) {
+  paste(markdown_characters(gsub("[\r\n]+"," ",x)),collapse="")
+}
+
 writing_markdown <- function(doc,checks) {
   labels <- checks$links
   ids <- vapply(labels,function(x) x$id,"")
@@ -140,19 +171,22 @@ writing_markdown <- function(doc,checks) {
       marks <- paste0(substr(text,x$from,x$from),substr(text,x$to+1L,x$to+1L))
       x$to+as.integer(marks %in% c("\u201c\u201d","\"\"","\u00ab\u00bb","\u2018\u2019"))
     },numeric(1))
-    for (i in rev(order(positions))) {
-      link <- b$links[[i]]
-      n <- match(link$id,ids)
-      text <- paste0(substr(text,1L,positions[i]),"[^",n,"]",substring(text,positions[i]+1L))
+    chars <- c(markdown_characters(text,b$style %in% c("heading","subheading")),"")
+    for (at in unique(positions)) {
+      notes <- match(vapply(b$links[positions==at],function(x) x$id,""),ids)
+      # A bracket or colon here would turn the footnote into a link or a definition.
+      if (chars[at+1L] %in% c("(","[",":")) chars[at+1L] <- paste0("\\",chars[at+1L])
+      chars[at+1L] <- paste0(paste0("[^",notes,"]",collapse=""),chars[at+1L])
     }
+    text <- paste(chars,collapse="")
     switch(b$style,heading=paste("#",text),subheading=paste("##",text),
            quotation=paste0("> ",gsub("\n","\n> ",text,fixed=TRUE)),text)
   },"")
   notes <- vapply(seq_along(labels),function(i) {
     x <- labels[[i]]
-    extra <- vapply(x$support,function(l) paste0(gsub("[\r\n]+"," ",l$label),", p. ",
+    extra <- vapply(x$support,function(l) paste0(markdown_label(l$label),", p. ",
       paste(unlist(l$pages),collapse=", "),if (!l$current) " (source changed)" else ""),"")
-    paste0("[^",i,"]: ",gsub("[\r\n]+"," ",x$label),", p. ",x$page,
+    paste0("[^",i,"]: ",markdown_label(x$label),", p. ",x$page,
            if (!x$current) " (source changed)" else "",
            if (length(extra)) paste0(". Additional evidence \u00b7 ",paste(extra,collapse=". ")) else "")
   },"")
