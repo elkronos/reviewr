@@ -114,3 +114,28 @@ test_that("RV129 moving a citation cannot borrow the next source's figures or di
   expect_match(checks$unchecked,"yourself")
   expect_identical(get_review(d,"finding-1")$status,"unreviewed")
 })
+
+test_that("RV216 altered quotations are checked in every mark the export recognises", {
+  source <- "Staff doubled their Saturday hours."
+  flagged <- function(text) "Quote" %in% vapply(passage_checks(text,source),function(x) x$type,"")
+  marks <- list(c("\u201c","\u201d"),c("\"","\""),c("\u2018","\u2019"),c("'","'"),
+                c("\u00ab","\u00bb"),c("\u201e","\u201c"))
+  for (m in marks) {
+    expect_true(flagged(paste0("They said ",m[1],"doubled its Saturday staff",m[2],".")),info=m[1])
+    expect_false(flagged(paste0("They said ",m[1],"doubled their Saturday hours",m[2],".")),info=m[1])
+  }
+  # Apostrophes do not open or close a quotation.
+  expect_false(flagged("The libraries\u2019 visits and the users\u2019 time didn't change."))
+  expect_false(flagged("The libraries' visits and the users' time."))
+  d <- flow_fixture(TRUE)
+  save <- function(action,...) writing_save(d,list(project=basename(d),action=action,
+    block="opening",revision=writing_read(d)$revision,...))
+  words <- resolve_claim(d,"finding-1")$quote
+  quote_flags <- function(row) sum(vapply(writing_checks(d,row)$flags,function(x) x$type=="Quote",logical(1)))
+  save("edit",from=0,to=0,before="",after=words)
+  save("style",style="quotation")
+  row <- save("cite",target="finding-1",from=0,to=nchar(words))
+  expect_identical(quote_flags(row),0L)
+  row <- save("edit",from=0,to=0,before="",after="Reportedly, ")
+  expect_identical(quote_flags(row),1L)
+})

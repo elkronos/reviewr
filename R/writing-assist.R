@@ -37,12 +37,26 @@ writing_direction <- function(x) {
   if (sum(matches)==1L) names(patterns)[matches]
 }
 
+# Quoted wording in the marks a writer is likely to use. An apostrophe in
+# or at the end of a word is not a quotation mark.
+quoted_text <- function(text) {
+  marked <- regmatches(text,gregexpr(paste0("(*UCP)\"[^\"]+\"|\u201c[^\u201c\u201d]+[\u201d\"]|",
+    "\u201e[^\u201c\u201d]+[\u201c\u201d]|\u00ab[^\u00bb]+\u00bb|",
+    "(?<!\\w)['\u2018](?![\\s0-9])(?s:.+?)(?<!\\s)['\u2019](?!\\w)"),text,perl=TRUE))[[1L]]
+  trimws(substr(marked,2L,nchar(marked)-1L),whitespace="[\\h\\v]")
+}
+
+# Curly marks, line breaks and fixed-width spaces do not change the wording.
+quote_fold <- function(text) {
+  gsub("(*UCP)\\s+"," ",chartr("\u2018\u2019\u201c\u201d","''\"\"",text),perl=TRUE)
+}
+
 passage_checks <- function(text,quotes,passages=quotes) {
   issues <- list()
   add <- function(type,msg) issues[[length(issues)+1L]] <<- list(type=type,message=msg)
   if (!length(quotes) || !nzchar(trimws(text))) return(issues)
-  for (q in regmatches(text,gregexpr("[\"\u201c][^\"\u201d]+[\"\u201d]",text,perl=TRUE))[[1L]]) {
-    if (!any(grepl(substr(q,2,nchar(q)-1L),quotes,fixed=TRUE)))
+  for (q in quoted_text(text)) {
+    if (!any(grepl(quote_fold(q),quote_fold(quotes),fixed=TRUE)))
       add("Quote","A quotation differs from the linked excerpts.")
   }
   # A quotation can continue across pages. Read figures and direction

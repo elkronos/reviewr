@@ -115,6 +115,10 @@ writing_checks <- function(dir,row,offers=FALSE) {
              current=l$current,pages=lapply(l$spans,function(s) s$page)))
     }
     if (!length(quotes)) next
+    # A quotation block often has no marks of its own.
+    if (b$style=="quotation" && !length(quoted_text(b$text)) &&
+        !any(grepl(quote_fold(trimws(b$text)),quote_fold(quotes),fixed=TRUE)))
+      flag("Quote","This quotation differs from the linked excerpts.")
     # A citation covering the whole paragraph already showed this warning.
     # Keep the complete set of checks for the machine-readable export.
     for (issue in passage_checks(b$text,quotes,passages)) {
