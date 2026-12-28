@@ -38,7 +38,10 @@ export async function checkConnection({js,click,until,call,reload,resize,screens
   console.log("PASS  a page from another address cannot open a session or frame the app");
 
   // A null character ended a saved note without a warning.
-  await click("#new");await until('!document.getElementById("welcome").hidden');
+  // Startup can still be opening the last project behind the first screen.
+  await until('!document.getElementById("project").hidden || document.activeElement.id==="question"');
+  await click("#new");
+  await until('!document.getElementById("welcome").hidden && document.activeElement.id==="question" && !document.getElementById("example").disabled');
   await click("#example");await until('document.querySelector("#manual") && !document.getElementById("project").hidden');
   await click("#controls .primary");await until('document.querySelectorAll(".citation").length===2');
   await click("#open-claim-1");await until('document.getElementById("note")');
