@@ -9,7 +9,7 @@ sqlite <- function(dir, sql, readonly = FALSE, db = file.path(dir, "reviews.sqli
   write_bytes(input,text_bytes(c(".bail on", ".timeout 3000", "PRAGMA trusted_schema=OFF;", sql)))
   out <- processx::run(command, c("-batch", "-noheader", "-init", "/dev/null",
                    if (readonly) c("-readonly","-safe"), db), stdin = input, env = local_env(),
-                   timeout = 6000, error_on_status = FALSE)
+                   timeout = 60, error_on_status = FALSE)
   if (out$status != 0L && readonly) stop("The database is unreadable or has the wrong format.")
   if (out$status != 0L) stop("Review storage is unavailable. Your note has not been saved.")
   out$stdout

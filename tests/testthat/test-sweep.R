@@ -114,3 +114,22 @@ test_that("RV30 source identity follows the target when a saved hash is for a di
   expect_error(open_project(d),"source|evidence")
   expect_identical(readLines(file.path(d,"reviews.jsonl")),old)
 })
+
+test_that("RV230 every limit on a local command is given in seconds", {
+  # processx counts seconds. Two of these limits were written in milliseconds.
+  limits <- function(code) {
+    if (!is.call(code) && !is.expression(code) && !is.pairlist(code)) return(NULL)
+    own <- if (is.call(code) && identical(deparse1(code[[1L]]),"processx::run")) list(code[["timeout"]])
+    c(own,unlist(lapply(as.list(code),function(x) if (!missing(x)) limits(x)),recursive=FALSE))
+  }
+  space <- asNamespace("reviewr")
+  code <- lapply(ls(space,all.names=TRUE),function(x) if (is.function(space[[x]])) body(space[[x]]))
+  code <- c(code,lapply(list.files(assets("worker"),"[.]R$",full.names=TRUE),parse))
+  found <- Filter(is.numeric,unlist(lapply(code,limits),recursive=FALSE))
+  expect_gt(length(found),1L)
+  expect_true(all(unlist(found)<=600))
+  expect_identical(patch_engine()$timeout,5L)
+  # The patch runner uses the limit that its request records.
+  runner <- limits(parse(assets("worker","check-patch.R")))
+  expect_identical(lapply(runner,deparse1),list("request$engine$timeout"))
+})

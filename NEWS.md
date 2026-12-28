@@ -1,3 +1,7 @@
+# reviewr 0.0.1.9034
+
+* A patch check stops each run after five seconds, as the guide says. A mistaken unit had allowed over an hour. The page now says when a version ran past the limit. The patch supervisor changed, so register open code tasks again.
+
 # reviewr 0.0.1.9033
 
 * **Check & export** and **Compare passages** read powers of ten, micro and nano units, temperatures, hours and days, millions, compound units, written unit names, folds, currencies, minus signs set as a dash and the direction of a limit. A figure that differed only in one of these was reported as found. A tracked change keeps the whole figure together. Altered quotations are caught in single, angled and low marks and in Quotation paragraphs. Suggested wording edits skip all of them.

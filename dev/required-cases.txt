@@ -227,3 +227,4 @@ RV215 test-paper-search.R 46
 RV207 test-release.R 10
 RV217 test-release.R 23
 RV225 test-release.R 7
+RV230 test-sweep.R 4

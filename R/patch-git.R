@@ -14,7 +14,7 @@ patch_git <- function(dir,args,input=NULL) {
   }
   res <- processx::run(Sys.which("git"),c("--no-pager","-c","core.hooksPath=/dev/null",
       "-c","core.fsmonitor=false","-c","core.autocrlf=false","-c","core.quotePath=true",args),
-    wd=dir,env=env,stdin=if (!is.null(input)) path,timeout=10000,error_on_status=FALSE,
+    wd=dir,env=env,stdin=if (!is.null(input)) path,timeout=60,error_on_status=FALSE,
     encoding="UTF-8")
   if (res$status!=0L) stop("Git could not verify this revision or apply the selected changes to the pinned base.")
   res$stdout

@@ -510,3 +510,11 @@ The first version of all five manuscript fixes failed its independent check. An 
 Deliberate faults in the code showed that no test refused to resume a paused review after its worker changed. [RV227](../tests/testthat/test-workflow-sweep.R) now does.
 
 Checking the PDF column fix found two faults in that fix. Right-to-left pages lost every quotation, and then an accent stored as a separate character counted as right-to-left. [RV228 and RV229](../tests/testthat/test-evidence-sweep.R) cover both. Some right-to-left passages with Latin words, Arabic-Indic digits or superscripts still go to manual review.
+
+## 28 December 2026 · Remaining lower severity findings
+
+The adversarial review left these for later. Each test below failed on the merged revision before its fix.
+
+| Finding | Correction and evidence |
+|---|---|
+| Limits meant as seconds were written in milliseconds, so a patch that never ended could run for over an hour. | [Use the recorded five seconds](../inst/worker/check-patch.R), and 60 seconds for Git and SQLite. [RV230](../tests/testthat/test-sweep.R) |
