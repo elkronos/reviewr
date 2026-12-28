@@ -4,7 +4,7 @@
 
 ## When GitHub loses a runner
 
-The first attempt uses Apple silicon. Retries alternate between the [standard Intel and Apple silicon Mac pools](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). The job has two hours to finish. A separate [recovery workflow](../.github/workflows/recover-application.yml) reads GitHub metadata on Ubuntu without checking out project code. It asks GitHub to rerun the same revision when GitHub reports that no Mac picked up the job or that the runner disconnected. It can recover a job-level timeout once. A scheduled check looks for missed events on the latest push to main. Recovery stops after five total attempts.
+The first attempt uses an Intel Mac because the Apple silicon pool often has no machine free, and GitHub marks a job that never starts as failed. Retries alternate between the [standard Apple silicon and Intel Mac pools](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). The job has two hours to finish. A separate [recovery workflow](../.github/workflows/recover-application.yml) reads GitHub metadata on Ubuntu without checking out project code. It asks GitHub to rerun the same revision when GitHub reports that no Mac picked up the job or that the runner disconnected. It can recover a job-level timeout once. A scheduled check looks for missed events on the latest push to main. Recovery stops after five total attempts.
 
 An application failure or a manual cancellation stays visible. Recovery checks that the branch or pull request is still current and that a new attempt has not already started. Only a complete application pass counts. CI archives record the architecture they were tested on. Release installers still require native Apple silicon.
 

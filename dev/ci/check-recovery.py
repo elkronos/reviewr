@@ -15,7 +15,7 @@ count = 0
 
 
 def check(expect, *, event="push", scheduled=False, stale=False, status="completed",
-          result="cancelled", note=missing, steps=(), attempt=1, pool="macos-latest",
+          result="cancelled", note=missing, steps=(), attempt=1, pool="macos-26-intel",
           race=False, other=False, closed=False, multiple=False):
     global count
     count += 1
@@ -59,7 +59,7 @@ def check(expect, *, event="push", scheduled=False, stale=False, status="complet
 
 check(True)
 check(True, scheduled=True)
-check(True, attempt=2, pool="macos-26-intel")
+check(True, attempt=2, pool="macos-latest")
 check(True, result="failure", note=lost, steps=["success", None])
 check(True, result="timed_out", note="", steps=["success", "cancelled"])
 check(True, note="The job exceeded the maximum execution time of 120 minutes.", steps=["cancelled"])

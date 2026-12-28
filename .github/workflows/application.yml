@@ -17,7 +17,7 @@ permissions:
 jobs:
   application:
     name: Full application checks
-    runs-on: ${{ contains(fromJSON('["2","4","6","8","10"]'), github.run_attempt) && 'macos-26-intel' || 'macos-latest' }}
+    runs-on: ${{ contains(fromJSON('["2","4","6","8","10"]'), github.run_attempt) && 'macos-latest' || 'macos-26-intel' }}
     timeout-minutes: 120
     defaults:
       run:

@@ -14,7 +14,7 @@ def verify(workflow)
   required(!workflow.key?("concurrency"), "Do not replace pending runs")
   job=workflow.fetch("jobs").fetch("application")
   required((job.keys-%w[name runs-on timeout-minutes defaults env steps]).empty?, "An optional job cannot certify the build")
-  runner=%q!${{ contains(fromJSON('["2","4","6","8","10"]'), github.run_attempt) && 'macos-26-intel' || 'macos-latest' }}!
+  runner=%q!${{ contains(fromJSON('["2","4","6","8","10"]'), github.run_attempt) && 'macos-latest' || 'macos-26-intel' }}!
   required(job["runs-on"]==runner && job["timeout-minutes"]==120, "Keep both Mac pools and the full check budget")
   required(job.dig("defaults","run")=={"shell"=>"bash","working-directory"=>"reviewr"}, "Check the app workspace")
   required(job.dig("env","CI_BASE").to_s.include?("pull_request.base.sha") &&
