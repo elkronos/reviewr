@@ -61,15 +61,23 @@ workspace_summary <- function(index) {
        fingerprint=fingerprint)
 }
 
+# Name the item, so one damaged review can be repaired or moved aside.
+workspace_state <- function(kind,id,read) {
+  tryCatch(read(),error=function(e) stop("The ",kind," in folder ",id,
+    " could not be read. Restore it, or move that folder somewhere safe outside the projects folder, then try again. ",
+    conditionMessage(e),call.=FALSE))
+}
+
 workspace_idle <- function(root) {
   for (id in list.files(root,pattern="^[0-9a-f]{20}$")) {
     path <- job_path(root,id)
-    state <- job_status(path)[["state"]]
+    state <- workspace_state("review",id,function() job_status(path)[["state"]])
     if (!isTRUE(state %in% c("planned","paused","stopped","complete","interrupted","failed")))
       stop("A review may still be running. Reopen it, wait for it to settle and stop the server.")
   }
   for (id in list.files(patch_dir(root),pattern="^[0-9a-f]{20}$")) {
-    item <- read_json(file.path(patch_dir(root),id,"review.json"))
+    item <- workspace_state("code task",paste0("Code reviews/",id),
+      function() read_json(file.path(patch_dir(root),id,"review.json")))
     if (!isTRUE(item[["status"]] %in% c("ready","passed","incomplete","blocked","approved","declined","repair")))
       stop("A code check may still be running. Reopen the task and wait for a final result.")
   }
