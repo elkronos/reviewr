@@ -20,6 +20,10 @@ export async function checkFigures({js,click,until,resize,screenshot}) {
   await click("#backToDraft");
   await until('document.getElementById("companion").hidden');
   await resize(360,570);
+  // The layer keeps its old width until the page handles a resize. It must not
+  // widen the page in between, however slow the computer is.
+  assert.deepEqual(await js('(()=>{const l=document.querySelector(".figure-layer"),was=l.style.width,d=document.documentElement;'+
+    'l.style.width="1100px";const over=d.scrollWidth-d.clientWidth;l.style.width=was;return [over,l.getBoundingClientRect().width>0];})()'),[0,true]);
   assert.equal(await js('document.querySelector(".figure-note").getBoundingClientRect().right<=innerWidth'),true);
   await resize(1200);
   // The clean copy starts with the list of open items. Leave without one.

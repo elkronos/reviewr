@@ -14,7 +14,7 @@
 .manuscript-input{display:block;width:100%;padding:6px 0;min-height:52px;max-height:60vh;resize:none;overflow:auto;font:20px/1.65 Georgia,serif;border:0;background:transparent;outline:none}
 .manuscript-input:focus-visible{outline:none}
 .manuscript-field{position:relative}
-.figure-layer{position:absolute;top:0;left:0;padding:6px 0;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;font:20px/1.65 Georgia,serif;color:transparent;pointer-events:none;user-select:none}
+.figure-layer{position:absolute;top:0;left:0;max-width:100%;padding:6px 0;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;font:20px/1.65 Georgia,serif;color:transparent;pointer-events:none;user-select:none}
 .figure-layer.heading{font:30px/1.25 Georgia,serif}
 .figure-layer.subheading{font:600 22px/1.4 Georgia,serif}
 .figure-layer.quotation{font-style:italic;padding-left:22px}

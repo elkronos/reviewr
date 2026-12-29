@@ -556,6 +556,7 @@ Checking reviewr against harnessr `9b749fe4` showed that both packages had to ag
 | Changed source | A correct figure or quotation was called unsupported or different. | Say that the source changed and give no verdict. RV253, RV257, RV259 and RV260. |
 | Clean copy | The list was empty after cited wording changed or a quotation was altered. | List both, with possible contradictions. Count uncited figures. RV251 and RV252. |
 | Failed check | All marks disappeared without a message. | Say that figures could not be checked. RV258 and the [browser walkthrough](../dev/check-figures.mjs). |
+| Window made narrower | The underline layer kept its old width until the page caught up, so the page was briefly too wide. CI found this on a slow machine. | The layer is never wider than its paragraph. The browser walkthrough. |
 | Narrow window | Underlines drifted from their figures because the layer used a rounded width. | Both texts wrap alike at every tested width. The browser walkthrough. |
 
 **Limits.** Matching is literal. "1204" for "1,204" is marked, and so is "percent" for "%". A few currency warnings on adjacent amounts have no mark. Two altered quotations under one citation share one line in the clean copy list. A figure that appears in the evidence can still be the wrong figure for the sentence.
