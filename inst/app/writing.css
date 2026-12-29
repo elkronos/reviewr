@@ -13,6 +13,21 @@
 .writing-block:focus-within{border-color:var(--green)}
 .manuscript-input{display:block;width:100%;padding:6px 0;min-height:52px;max-height:60vh;resize:none;overflow:auto;font:20px/1.65 Georgia,serif;border:0;background:transparent;outline:none}
 .manuscript-input:focus-visible{outline:none}
+.manuscript-field{position:relative}
+.figure-layer{position:absolute;top:0;left:0;max-width:100%;padding:6px 0;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;font:20px/1.65 Georgia,serif;color:transparent;pointer-events:none;user-select:none}
+.figure-layer.heading{font:30px/1.25 Georgia,serif}
+.figure-layer.subheading{font:600 22px/1.4 Georgia,serif}
+.figure-layer.quotation{font-style:italic;padding-left:22px}
+.figure-mark{text-decoration:underline 2px var(--rust);text-underline-offset:4px}
+.figure-mark.elsewhere,.figure-mark.split{text-decoration-style:dashed}
+.figure-mark.unlinked,.figure-mark.unavailable{text-decoration:underline dotted 2px var(--sub)}
+.figure-notes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;overflow-wrap:anywhere}
+.figure-notes[hidden]{display:none}
+.figure-note{font-size:13px;padding:6px 9px;border:1px solid var(--rust);border-radius:6px;color:var(--rust);background:#fff2de;text-align:left;max-width:100%}
+.figure-notes details{width:100%}
+.figure-notes details .figure-note{margin:6px 6px 0 0}
+.clean-list{padding-left:20px;max-height:40vh;overflow:auto}
+@media(forced-colors:active){.figure-layer{display:none}}
 .manuscript-input.heading,.version.heading{font:30px/1.25 Georgia,serif}
 .manuscript-input.subheading,.version.subheading{font:600 22px/1.4 Georgia,serif}
 .manuscript-input.quotation,.version.quotation{font-style:italic;padding-left:22px}
@@ -45,7 +60,8 @@
 .source-choice small{display:block}
 .source-choice p{font:17px/1.5 Georgia,serif;margin-top:6px}
 @media(max-width:800px){
-  .manuscript-input{font-size:18px}
+  .manuscript-input,.figure-layer{font-size:18px}
+  .figure-note{min-height:44px}
   .write-tools button,.linked-source,.link-options{min-height:44px}
   .writing-block{padding-left:7px}
 }

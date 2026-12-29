@@ -1,3 +1,9 @@
+# reviewr 0.0.1.9037
+
+* **Write** underlines each figure that its linked evidence does not support. A label under the paragraph gives the reason. Choose it to select the figure and open the cited passage. A figure with no linked evidence has a dotted underline. The marks follow your saved text. They are prompts to look, not verdicts.
+* An exported manuscript says whether a person has verified each cited claim or finding. A status does not cover the sentence around the citation. For a copy without status, choose **Make a clean copy**. It first lists the citations that are not verified, cited wording that changed after the citation was made, and the figures, quotations and contradictions to check. `manifest.json` records the choice.
+* The currency check reads "0.05, $20" as two figures. It once gave the first figure the second one's currency and missed a mismatch.
+
 # reviewr 0.0.1.9036
 
 * The installer and application CI use harnessr 0.9.0 or the development build 0.9.0.9001, which replaces 0.9.0.9000. The code is the same as the build tested with 0.0.1.9035. The new number tells it apart from an earlier development build. A review planned with 0.9.0.9000 opens for reading but cannot start or resume with 0.9.0.9001. Finish it in the earlier installation or start a new review.

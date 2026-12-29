@@ -9,6 +9,7 @@ import {checkNavigation} from "./check-navigation.mjs";
 import {checkRepository,checkRegistered} from "./check-repository.mjs";
 import {checkEditing} from "./check-editing.mjs";
 import {checkComparison} from "./check-comparison.mjs";
+import {checkFigures} from "./check-figures.mjs";
 import {checkPaperSearch} from "./check-paper-search.mjs";
 import {checkConnection} from "./check-connection.mjs";
 import {chromePipe,startChrome,patience} from "./chrome-pipe.mjs";
@@ -504,6 +505,7 @@ try{
   await js('document.querySelector(".manuscript-input").select()');
   await click("#writeCite");await click("#cite-finding-1");
   await until('document.querySelector(".linked-source")');
+  await checkFigures({js,click,until,resize,screenshot});
   await click("#writeCheck");await click(".check-quote");
   await until('document.querySelector("#writeDialog[open] #writeAccept")');
   assert.equal(await js('document.querySelector("#writeBody del").textContent'),suspect);
@@ -609,6 +611,8 @@ try{
   const manuscriptFolder=join(root,"Manuscripts",readdirSync(join(root,"Manuscripts")).find(x=>!x.startsWith(".")));
   const md=readFileSync(join(manuscriptFolder,"manuscript.md"),"utf8");
   assert(md.includes("Weekend entries") && md.includes("Harbor.pdf") && !md.includes("remained stable"));
+  assert.match(md,/^\*Review status: \d+ citations?\. /);
+  assert.match(md,/Harbor\.pdf, p\. 2\. Status: /);
   assert(!readFileSync(join(manuscriptFolder,"changes.jsonl"),"utf8").includes("Visits count entries"));
   await click("#writeClose");await reload();
   await until('document.querySelector(".writing-block:last-child .linked-source")');

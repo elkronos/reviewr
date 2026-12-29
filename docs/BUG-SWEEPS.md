@@ -543,3 +543,20 @@ Checking reviewr against harnessr `9b749fe4` showed that both packages had to ag
 | The writing checks accepted 0.41 for -0.41 and flagged the correct figure. | [Read the sign in saved quotations too](../R/writing-tools.R). [RV243](../tests/testthat/test-writing-sweep.R) |
 
 "5 mg minus 3 mg" also sends a coded passage that starts at "3 mg" to manual review. "Negative 0.41" is not recognized.
+
+## 28 December 2026 · Figure marks and review status in the manuscript
+
+**Scope.** The starting point was `d22e860`, version 0.0.1.9036. The sweep covered the new figure marks, the review status in exports, the clean copy and the existing writing checks they share. The corrected build is 0.0.1.9037. Separate readers tried to break each version before the next one.
+
+| Scenario | Observed | Required outcome and regression test |
+|---|---|---|
+| Currency after a comma, starting build | "0.05, $20" gave the dollar sign to 0.05 and missed a mismatch at 20. | Read two figures. RV246. |
+| Several citations for one sentence | A supported figure was marked because another citation lacked it, or was marked twice. | One supporting citation is enough. RV248 and RV256. |
+| Opposite limits | "p < 0.05" and "p > 0.05" were both marked. A source with only the number could then hide a wrong direction. | Mark the wrong direction only. Keep the mark when a citation around the figure contradicts the direction and none of them gives it. RV249 and RV256. |
+| Changed source | A correct figure or quotation was called unsupported or different. | Say that the source changed and give no verdict. RV253, RV257, RV259 and RV260. |
+| Clean copy | The list was empty after cited wording changed or a quotation was altered. | List both, with possible contradictions. Count uncited figures. RV251 and RV252. |
+| Failed check | All marks disappeared without a message. | Say that figures could not be checked. RV258 and the [browser walkthrough](../dev/check-figures.mjs). |
+| Window made narrower | The underline layer kept its old width until the page caught up, so the page was briefly too wide. CI found this on a slow machine. | The layer is never wider than its paragraph. The browser walkthrough. |
+| Narrow window | Underlines drifted from their figures because the layer used a rounded width. | Both texts wrap alike at every tested width. The browser walkthrough. |
+
+**Limits.** Matching is literal. "1204" for "1,204" is marked, and so is "percent" for "%". A few currency warnings on adjacent amounts have no mark. Two altered quotations under one citation share one line in the clean copy list. A figure that appears in the evidence can still be the wrong figure for the sentence.

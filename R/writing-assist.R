@@ -72,14 +72,12 @@ quotation_found <- function(text,quotes) {
   found(text) || all(vapply(strsplit(text,"(?<=[.!?])\\s+|\n+",perl=TRUE)[[1L]],found,logical(1)))
 }
 
-passage_checks <- function(text,quotes,passages=quotes) {
+figure_issues <- function(text,passages) remember("issues",read_figure_issues,text,passages)
+
+read_figure_issues <- function(text,passages) {
   issues <- list()
-  add <- function(type,msg) issues[[length(issues)+1L]] <<- list(type=type,message=msg)
-  if (!length(quotes) || !nzchar(trimws(text))) return(issues)
-  for (q in quoted_text(text)) {
-    if (!any(grepl(quote_fold(q),quote_fold(quotes),fixed=TRUE)))
-      add("Quote","A quotation differs from the linked excerpts.")
-  }
+  add <- function(type,value,by,message,sign=NULL)
+    issues[[length(issues)+1L]] <<- list(type=type,value=value,by=by,message=message,sign=sign)
   # A quotation can continue across pages. Read figures and direction
   # separately so the next page cannot supply a unit, digits or a sign.
   nums <- excerpt_numbers(passages)
@@ -88,22 +86,39 @@ passage_checks <- function(text,quotes,passages=quotes) {
     matches <- nums[magnitude(nums)==magnitude(n)]
     type <- if (!length(matches)) "Number" else
       if (!any(startsWith(matches,"-")==startsWith(n,"-"))) "Sign" else "Unit or sign"
-    add(type,paste("Check",n,"against the cited wording."))
+    add(type,n,"number",paste("Check",n,"against the cited wording."))
   }
   limits <- writing_limits(text)
   source <- writing_limits(paste(passages,collapse="\n"))
   for (i in seq_along(limits)) {
     same <- names(source)[source==limits[[i]]]
     if (length(same) && !names(limits)[i] %in% same)
-      add("Sign",paste("Check the direction of the limit",limits[[i]],"against the cited wording."))
+      add("Sign",limits[[i]],"limit",paste("Check the direction of the limit",limits[[i]],"against the cited wording."),
+          names(limits)[i])
   }
   money <- writing_currency(text)
   source <- writing_currency(paste(passages,collapse="\n"))
   for (i in seq_along(money)) {
     same <- names(source)[source==money[[i]]]
     if (length(same) && !names(money)[i] %in% same)
-      add("Unit or sign",paste("Check the currency of",money[[i]],"against the cited wording."))
+      add("Unit or sign",money[[i]],"currency",paste("Check the currency of",money[[i]],"against the cited wording."),
+          names(money)[i])
   }
+  issues
+}
+
+passage_checks <- function(text,quotes,passages=quotes)
+  remember("checks",read_passage_checks,text,quotes,passages)
+
+read_passage_checks <- function(text,quotes,passages) {
+  issues <- list()
+  add <- function(type,msg) issues[[length(issues)+1L]] <<- list(type=type,message=msg)
+  if (!length(quotes) || !nzchar(trimws(text))) return(issues)
+  for (q in quoted_text(text)) {
+    if (!any(grepl(quote_fold(q),quote_fold(quotes),fixed=TRUE)))
+      add("Quote","A quotation differs from the linked excerpts.")
+  }
+  for (x in figure_issues(text,passages)) add(x$type,x$message)
   direction <- writing_direction(text)
   for (q in unique(passages)) {
     other <- writing_direction(q)
