@@ -1,6 +1,9 @@
 # A citation can have several passages, and one passage can span pages.
 # Keep page text local to the comparison. The export refers to saved link IDs.
-passage_comparison <- function(text,link,valid,extra,details=FALSE) {
+passage_comparison <- function(text,link,valid,extra,details=FALSE)
+  remember("comparison",compare_passages,text,link,valid,extra,details)
+
+compare_passages <- function(text,link,valid,extra,details) {
   selected <- nzchar(trimws(text))
   numbers <- writing_numbers(text)
   one <- function(id,kind,page,current,quote) {

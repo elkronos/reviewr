@@ -23,6 +23,10 @@ window.reviewrWriting = options => {
   const changed=new Map();
   let nextToken=0, pending=null, timer, afterSave=null, failure=null, moving=null;
   let composing=null;
+  // Figure marks belong to one saved text. Keep that text beside them so that
+  // typing can move or drop a mark before the next answer arrives.
+  const marks=new Map();
+  let markToken=0, markTimer, markSent=0, markTook=0;
   const unsaved=()=>!!pending || !!changed.size || !!failure || !!composing;
   const inEditor=()=>!!place()?.writing;
   const caret=(b=active())=>{
@@ -51,7 +55,7 @@ window.reviewrWriting = options => {
     t.style.height=(t.scrollHeight+3)+"px";
   }
   function resize() {
-    for(const t of document.querySelectorAll(".manuscript-input")) if(t.clientWidth) size(t);
+    for(const t of document.querySelectorAll(".manuscript-input")) if(t.clientWidth) {size(t);fitLayer(t);}
   }
   window.addEventListener("resize",resize);
   function returnHere() {
@@ -139,6 +143,105 @@ window.reviewrWriting = options => {
     return {from:left,to:a.length-right,before:a.slice(left,a.length-right).join(""),
       after:b.slice(left,b.length-right).join("")};
   }
+  const figureNote={absent:"not found as written in the linked evidence",
+    sign:"sign or direction differs from the linked evidence",
+    unit:"unit or currency is written differently in the linked evidence",
+    elsewhere:"in another linked passage, not the one cited here",
+    split:"read from separate passages. Compare their context",
+    unlinked:"no linked evidence",unavailable:"its source changed or is unavailable"};
+  const layer=t=>t.parentElement.querySelector(".figure-layer");
+  // The layer repeats the paragraph with invisible letters, so an underline
+  // falls under the same characters. A scrollbar narrows the text beside it.
+  function fitLayer(t) {
+    const l=layer(t);
+    // Whole pixels can wrap a line that only just fits. Keep the fraction.
+    l.style.width=t.getBoundingClientRect().width-(t.offsetWidth-t.clientWidth)+"px";
+    l.style.height=t.clientHeight+"px";
+    l.scrollTop=t.scrollTop;
+  }
+  function placed(id,text) {
+    const saved=marks.get(id);
+    if(!saved) return [];
+    if(saved.text===text) return saved.rows;
+    const d=delta(saved.text,text), shift=[...d.after].length-[...d.before].length;
+    return saved.rows.flatMap(f=>f.to<d.from?[f]:f.from>d.to?[{...f,from:f.from+shift,to:f.to+shift}]:[]);
+  }
+  function drawMarks(id) {
+    const t=area(id), note=$("figures-"+id);
+    if(!t || !note) return;
+    const rows=placed(id,t.value), chars=Array.from(t.value), l=layer(t);
+    l.replaceChildren();
+    let at=0;
+    for(const f of rows) {
+      if(f.from<at) continue;
+      const m=el("span",chars.slice(f.from,f.to).join(""),"figure-mark "+f.state);
+      l.append(chars.slice(at,f.from).join(""),m);
+      at=f.to;
+    }
+    // A final line break needs something after it to take up its line.
+    if(rows.length) l.append(chars.slice(at).join("")+"\u200b");
+    fitLayer(t);
+    const quiet=rows.filter(f=>f.state==="unlinked" || f.state==="unavailable"), open=rows.filter(f=>!quiet.includes(f));
+    const items=open.map((f,i)=>{
+      const b=action(f.text+" · "+figureNote[f.state],"figure-"+id+"-"+i,()=>checkFigure(id,f),"figure-note");
+      b.setAttribute("aria-label","Check figure "+f.text+" · "+figureNote[f.state]);
+      return b;
+    });
+    const focused=note.contains(document.activeElement)?document.activeElement.id:null;
+    if(items.length>4) {
+      const more=el("details"), wasOpen=note.querySelector("details")?.open;
+      more.open=!!wasOpen;
+      more.append(el("summary",(items.length-3)+" more figures to check"),...items.slice(3));
+      note.replaceChildren(...items.slice(0,3),more);
+    } else note.replaceChildren(...items);
+    if(quiet.length) note.append(el("small",quiet.length+(quiet.length===1?" figure: ":" figures: ")+figureNote[quiet[0].state],"muted"));
+    note.hidden=!rows.length;
+    if(focused) $(focused)?.focus({preventScroll:true});
+  }
+  // Select the figure as it stands now, then open the passage to compare.
+  function checkFigure(id,f) {
+    ready(()=>{
+      const b=block(id), t=area(id);
+      const now=b && placed(id,b.text).filter(x=>x.text===f.text && x.state===f.state)
+        .sort((x,y)=>Math.abs(x.from-f.from)-Math.abs(y.from-f.from))[0];
+      if(!t || !now) return message("This figure changed. Wait for the marks to update.");
+      const chars=Array.from(b.text), start=chars.slice(0,now.from).join("").length;
+      t.focus({preventScroll:true});
+      t.setSelectionRange(start,start+chars.slice(now.from,now.to).join("").length);
+      caret(b);
+      const l=b.links.find(x=>x.id===now.link), item=l && source(l.target);
+      if(l && (f.state==="unavailable" || !item?.available))
+        return message("The source of this figure changed or is unavailable. Restore the original, or check the citation in Check & export.");
+      if(!item?.available || !canSwitch(true)) return;
+      place().link=l.id;
+      openSource(item);
+    });
+  }
+  // Reading marks never blocks a save. Ask only about text that is saved.
+  function askMarks(wait=400) {
+    clearTimeout(markTimer);
+    markTimer=setTimeout(()=>{
+      if(!current()?.manuscript || !$("writingSheet") || failure) return;
+      if(unsaved()) return askMarks();
+      markSent=performance.now();
+      Shiny.setInputValue("figures",{project:current().id,revision:revision(),token:++markToken},{priority:"event"});
+    },Math.max(wait,Math.min(5000,3*markTook)));
+  }
+  Shiny.addCustomMessageHandler("figures",msg=>{
+    if(msg.project!==current()?.id || msg.token!==markToken) return;
+    markTook=performance.now()-markSent;
+    // Another window can save between the question and the answer.
+    if(msg.revision!==revision() || !(msg.figures || msg.failed)) return;
+    marks.clear();
+    const note=$("figureState");
+    if(note) {
+      note.hidden=!msg.failed;
+      note.textContent=msg.failed?"Figures could not be checked. Open Check & export to see why.":"";
+    }
+    if(msg.failed) {for(const b of doc().blocks) drawMarks(b.id);return;}
+    for(const b of doc().blocks) marks.set(b.id,{text:b.text,rows:msg.figures.filter(f=>f.block===b.id)});
+    for(const b of doc().blocks) drawMarks(b.id);
+  });
   function flush() {
     clearTimeout(timer);
     if(pending || failure || composing) return;
@@ -148,6 +251,7 @@ window.reviewrWriting = options => {
       send("edit",{block:id,...delta(original,value)},()=>{
         if(changed.get(id)===value) changed.delete(id);
         links(block(id));
+        askMarks();
         flush();
       });
       return;
@@ -483,13 +587,39 @@ window.reviewrWriting = options => {
         }
       }
       content.append(el("p","Markdown includes current text and citations. The separate JSON files include the full history, rejected and pending suggestions, and checks. Personal review notes stay out.","hint"),
-        action("Create local export","writeExport",()=>send("export",{},meta=>{
-          show("Manuscript saved");
-          content.append(el("p","Version "+meta.revision+" · "+meta.pending+" pending suggestions"),
-            el("p","Saved in your project folder under Manuscripts/"+meta.id,"muted"),
-            action("Download ZIP","writeZip",()=>$("writingDownload").click(),"primary"));
-        }),"primary"));
+        el("p","Each footnote says whether a person has verified the cited claim or finding.","hint"),
+        bar(action("Create local export","writeExport",()=>send("export",{},exported),"primary"),
+          action("Make a clean copy","writeClean",()=>send("clean",{},clean),"quiet")));
     });
+  }
+  function exported(meta) {
+    show("Manuscript saved");
+    content.append(el("p","Version "+meta.revision+" · "+meta.pending+" pending suggestions"),
+      el("p",meta.status_labels?"Footnotes show review status.":"Clean copy. Footnotes do not show review status. manifest.json records this choice."),
+      el("p","Saved in your project folder under Manuscripts/"+meta.id,"muted"),
+      action("Download ZIP","writeZip",()=>$("writingDownload").click(),"primary"));
+  }
+  // A clean copy hides what is still open, so show that list first.
+  function clean(open) {
+    show("Make a clean copy");
+    const total=open.citations.length+open.figures.length+open.warnings.length;
+    const some=(n,one,many)=>n+" "+(n===1?one:many);
+    content.append(el("p",total?"The clean copy leaves out review status. These items are still open:":
+      !open.cited?"This manuscript has no citations, so no review status is left out.":
+      "Every citation is verified, and the checks marked no cited figure or quotation. The clean copy leaves out review status."));
+    const list=el("ul",null,"clean-list");
+    for(const c of open.citations) list.append(el("li","¶ "+c.position+" · "+c.label+", p. "+c.page+" · "+c.status));
+    for(const f of open.figures) list.append(el("li","¶ "+f.position+" · "+f.text+" · "+figureNote[f.state]));
+    for(const w of open.warnings) list.append(el("li","¶ "+w.position+" · "+w.type+" · "+w.message));
+    if(total) content.append(list);
+    const loose=open.uncited, notes=[];
+    if(loose.paragraphs) notes.push(some(loose.paragraphs,"paragraph has","paragraphs have")+" no linked evidence, with "+
+      some(loose.figures,"figure","figures")+" that nobody can compare.");
+    if(open.causal) notes.push(some(open.causal,"cited paragraph uses","cited paragraphs use")+" causal wording. Check that the study design supports it.");
+    for(const n of notes) content.append(el("p",n,"clean-count"));
+    content.append(bar(action(total?"Make clean copy anyway":"Make clean copy","writeCleanConfirm",
+      ()=>send("export",{status:false,seen:open.key},exported),total?"":"primary"),
+      action("Export with status","writeWithStatus",()=>send("export",{},exported),total?"primary":"quiet")));
   }
   function blockMenu(b) {
     const n=doc().blocks.indexOf(b);
@@ -558,6 +688,7 @@ window.reviewrWriting = options => {
         if(area(b.id)!==t)return;
         changed.set(b.id,t.value);
         size(t);
+        drawMarks(b.id);
         if(document.activeElement===t) caret(b);
         clearTimeout(timer);
         if(!failure && !composing) timer=setTimeout(flush,350);
@@ -577,10 +708,20 @@ window.reviewrWriting = options => {
       };
       const citations=el("div",null,"writing-links");
       citations.id="links-"+b.id;
-      wrap.append(t,citations);sheet.append(wrap);
+      const field=el("div",null,"manuscript-field"), shown=el("div",null,"figure-layer "+b.style);
+      shown.setAttribute("aria-hidden","true");
+      t.onscroll=()=>fitLayer(t);
+      field.append(t,shown);
+      const note=el("div",null,"figure-notes");
+      note.id="figures-"+b.id;note.hidden=true;
+      note.setAttribute("role","group");note.setAttribute("aria-label","Figures to check in paragraph "+(i+1));
+      wrap.append(field,note,citations);sheet.append(wrap);
       links(b);
     });
-    resize();status();
+    resize();
+    for(const b of doc().blocks) drawMarks(b.id);
+    askMarks(50);
+    status();
     if(place().source && !$("companion").hidden) locate();
     if(failure)message("Save needs attention. Choose Review changes to compare versions.");
   }
@@ -594,10 +735,12 @@ window.reviewrWriting = options => {
     controls.classList.add("write-tools","document-tools");
     head.classList.add("manuscript-head");
     const error=el("p",null,"writing-warning");error.id="writingError";error.hidden=true;
+    const unread=el("p",null,"writing-warning");
+    unread.id="figureState";unread.hidden=true;unread.setAttribute("role","status");
     const sheet=el("div");sheet.id="writingSheet";
     const mast=el("div",null,"manuscript-tools");
     mast.append(head,controls);
-    box.append(mast,error,sheet);
+    box.append(mast,error,unread,sheet);
     draw();
   }
   function switchView(value,id) {
@@ -637,6 +780,7 @@ window.reviewrWriting = options => {
     clearTimeout(timer);
     composing=null;
     changed.clear();pending=null;failure=null;afterSave=null;moving=null;
+    clearTimeout(markTimer);marks.clear();markToken++;
     if(modal.open)modal.close();
   }
   // Never redraw under the cursor. Offer the newer version instead.
@@ -649,5 +793,5 @@ window.reviewrWriting = options => {
   }
   return {inEditor,elsewhere,showWriter,tabs,backlinks,unsaved,reset,returnHere,locate,
     fromDiscussion:(id,choice)=>mutate("fromDiscussion",{turn:id,choice},reviewGroup),
-    refresh:()=>{if(inEditor())doc().blocks.forEach(links);}};
+    refresh:()=>{if(inEditor()){doc().blocks.forEach(links);askMarks();}}};
 };
